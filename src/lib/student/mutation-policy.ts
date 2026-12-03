@@ -1,5 +1,6 @@
 export type MutationPolicy =
   | 'school-registration-anonymous'
+  | 'school-registration-invitation'
   | 'school-registration'
   | 'commerce-payment'
   | 'marketplace-start'
@@ -13,7 +14,9 @@ export type MutationPolicy =
   | 'referral'
   | 'communication';
 export const limits: Record<MutationPolicy, number> = {
-  'school-registration-anonymous': 60,
+  // High shared circuit breaker; invitation-specific buckets isolate tenants below.
+  'school-registration-anonymous': 12000,
+  'school-registration-invitation': 60,
   'school-registration': 20,
   'marketplace-start': 20,
   'marketplace-onboarding': 60,

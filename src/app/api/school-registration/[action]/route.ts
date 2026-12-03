@@ -3,6 +3,10 @@ import { studentResponse, requestBody, privateJson } from '@/lib/student/http';
 import { getDatabase } from '@/lib/db/client';
 import { SchoolRegistration } from '@/lib/school-registration/student';
 import {
+  claimSchoolRegistration,
+  limitSchoolExchange,
+} from '@/lib/school-registration/requests';
+import {
   schoolActor,
   schoolBrowser,
   setSchoolBrowser,
@@ -23,10 +27,6 @@ async function handler(
       const { action } = await params,
         r = new SchoolRegistration(getDatabase());
       if (action === 'exchange' && request.method === 'POST') {
-        await mutationLimiter.check(
-          'school-public',
-          'school-registration-anonymous',
-        );
         const body = await requestBody(request);
         if (
           !body ||
@@ -36,8 +36,10 @@ async function handler(
           typeof (body as { token?: unknown }).token !== 'string'
         )
           throw new StudentError('NOT_FOUND');
+        const token = (body as { token: string }).token;
+        await limitSchoolExchange(token, r, mutationLimiter);
         const owner = await r.exchange(
-          (body as { token: string }).token,
+          token,
           (await schoolBrowser()) || undefined,
           (await schoolActor())?.id,
         );
@@ -46,9 +48,19 @@ async function handler(
       }
       const browser = await schoolBrowser();
       if (!browser) throw new StudentError('NOT_FOUND');
+      if (action === 'claim' && request.method === 'POST')
+        return Response.json(
+          await claimSchoolRegistration(
+            request,
+            r,
+            browser,
+            async () => (await schoolActor())?.id || null,
+            mutationLimiter,
+          ),
+          { headers: schoolHeaders },
+        );
       const actor = await schoolActor();
       if (action === 'status' && request.method === 'GET') {
-        if (actor) await r.claim(browser, actor.id);
         return Response.json(await r.read(browser, actor?.id), {
           headers: schoolHeaders,
         });

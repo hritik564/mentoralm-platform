@@ -84,17 +84,28 @@ export async function schoolBrowser(
           url.pathname.startsWith('/api/school-registration/') &&
           options.registration
         ) {
-          const student = new SchoolRegistration(f.db, now);
-          result = body
-            ? await student.submit(
-                options.registration.browser,
-                options.registration.userId!,
-                body,
-              )
-            : await student.read(
-                options.registration.browser,
-                options.registration.userId,
-              );
+          const student = new SchoolRegistration(f.db, now),
+            action = url.pathname.split('/').at(-1);
+          if (req.method() === 'POST' && action === 'claim') {
+            await student.claim(
+              options.registration.browser,
+              options.registration.userId!,
+            );
+            result = await student.read(
+              options.registration.browser,
+              options.registration.userId,
+            );
+          } else if (body) {
+            result = await student.submit(
+              options.registration.browser,
+              options.registration.userId!,
+              body,
+            );
+          } else
+            result = await student.read(
+              options.registration.browser,
+              options.registration.userId,
+            );
         } else if (p[0] === 'school-registration') {
           const c = adminId('course', p[1]),
             b = adminId('batch', p[2]),

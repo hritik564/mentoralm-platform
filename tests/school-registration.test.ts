@@ -9,6 +9,12 @@ import {
 } from './helpers/school-registration';
 import { RegistrationAdmin } from '../src/lib/school-registration/admin';
 import { SchoolRegistration } from '../src/lib/school-registration/student';
+import {
+  claimSchoolRegistration,
+  limitSchoolExchange,
+} from '../src/lib/school-registration/requests';
+import { LocalMutationLimiter } from '../src/lib/student/abuse';
+import { trustedRequestOrigin } from '../src/lib/platform/domains';
 import { digest } from '../src/lib/school-registration/core';
 import { safeRoute, logRecord } from '../src/lib/production/log-record';
 import { dashboardDestination } from '../src/lib/auth/redirects';
@@ -24,6 +30,143 @@ import { isolatedDatabase } from './helpers/d4-database';
 import { migrationManifest } from '../src/lib/production/migrations';
 const denies = (p: Promise<unknown>, code: string) =>
   assert.rejects(p, (e: unknown) => (e as { code?: string }).code === code);
+
+function claimRequest(origin?: string, body = '{}') {
+  const host = new URL(
+    process.env.NEXT_PUBLIC_SITE_URL || 'http://127.0.0.1:3000',
+  ).host;
+  return new Request(
+    `${trustedRequestOrigin(host)}/api/school-registration/claim`,
+    {
+      method: 'POST',
+      headers: {
+        host,
+        origin: origin || trustedRequestOrigin(host),
+        'content-type': 'application/json',
+      },
+      body,
+    },
+  );
+}
+
+test('registration status is read-only; identity claim requires authenticated same-origin POST', async () => {
+  const f = await registrationFixture();
+  try {
+    const i = await f.invite(),
+      browser = await f.registration.exchange(i.token),
+      appBefore = await f.application(browser),
+      auditBefore = await f.db.academicAudit.count();
+    const status = await f.registration.read(browser, f.student.id);
+    assert.equal(status.canClaim, true);
+    assert.equal(status.canSubmit, false);
+    const appAfter = await f.application(browser);
+    assert.equal(appAfter.userId, appBefore.userId);
+    assert.equal(appAfter.claimedAt, appBefore.claimedAt);
+    assert.equal(appAfter.revision, appBefore.revision);
+    assert.equal(await f.db.academicAudit.count(), auditBefore);
+
+    let actorResolutions = 0,
+      limited = 0;
+    await denies(
+      claimSchoolRegistration(
+        claimRequest('https://attacker.example'),
+        f.registration,
+        browser,
+        async () => {
+          actorResolutions++;
+          return f.student.id;
+        },
+        { check: async () => void limited++ },
+      ),
+      'FORBIDDEN',
+    );
+    assert.equal(actorResolutions, 0);
+    assert.equal(limited, 0);
+    await denies(
+      claimSchoolRegistration(
+        claimRequest(),
+        f.registration,
+        browser,
+        async () => null,
+        { check: async () => void limited++ },
+      ),
+      'UNAUTHENTICATED',
+    );
+    assert.equal(limited, 0);
+
+    const request = claimRequest();
+    const views = await Promise.all(
+      Array.from({ length: 2 }, () =>
+        claimSchoolRegistration(
+          request.clone(),
+          f.registration,
+          browser,
+          async () => f.student.id,
+          {
+            check: async (id, policy) => {
+              assert.equal(id, f.student.id);
+              assert.equal(policy, 'school-registration');
+              limited++;
+            },
+          },
+        ),
+      ),
+    );
+    assert.equal(
+      views.every((v) => v.canSubmit),
+      true,
+    );
+    const claimed = await f.application(browser);
+    assert.equal(claimed.userId, f.student.id);
+    assert.ok(claimed.claimedAt);
+    assert.equal(
+      await f.db.academicAudit.count({
+        where: { action: 'SchoolRegistrationClaimed' },
+      }),
+      1,
+    );
+    assert.equal(limited, 2);
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test('anonymous exchange limits isolate invitations and retain a high global circuit breaker', async () => {
+  const f = await registrationFixture();
+  try {
+    const first = await f.invite(),
+      second = await f.invite(),
+      limiter = new LocalMutationLimiter(),
+      asyncLimiter = {
+        check: async (
+          id: string,
+          policy: Parameters<typeof limiter.check>[1],
+        ) => limiter.check(id, policy),
+      };
+    for (let n = 0; n < 60; n++)
+      await limitSchoolExchange(first.token, f.registration, asyncLimiter);
+    await denies(
+      limitSchoolExchange(first.token, f.registration, asyncLimiter),
+      'RATE_LIMITED',
+    );
+    await limitSchoolExchange(second.token, f.registration, asyncLimiter);
+    for (let n = 62; n < 12000; n++)
+      limiter.check('global', 'school-registration-anonymous');
+    await denies(
+      Promise.resolve().then(() =>
+        limiter.check('global', 'school-registration-anonymous'),
+      ),
+      'RATE_LIMITED',
+    );
+    assert.equal(
+      (await f.registration.exchangeScope(first.token)) !==
+        (await f.registration.exchangeScope(second.token)),
+      true,
+    );
+  } finally {
+    await f.cleanup();
+  }
+});
 test('School invitation lifecycle, minimal onboarding and manual authorization', async (t) => {
   const f = await registrationFixture(),
     { db, registrationAdmin: admin, registration: r } = f;
@@ -71,20 +214,26 @@ test('School invitation lifecycle, minimal onboarding and manual authorization',
           await db.user.findUniqueOrThrow({ where: { id: f.student.id } })
         ).studentId;
         await denies(
-          r.submit(browser, f.student.id, {
+          r.submit(browser, f.student.id, acknowledgement),
+          'FORBIDDEN',
+        );
+        assert.equal((await f.application(browser)).claimedAt, null);
+        assert.equal((await f.application(browser)).userId, null);
+        await denies(
+          f.submit(browser, f.student.id, {
             ...acknowledgement,
             role: 'ADMIN',
           }),
           'INVALID_INPUT',
         );
         await denies(
-          r.submit(browser, f.student.id, {
+          f.submit(browser, f.student.id, {
             ...acknowledgement,
             acknowledged: false,
           }),
           'INVALID_INPUT',
         );
-        const view = await r.submit(browser, f.student.id, acknowledgement);
+        const view = await f.submit(browser, f.student.id, acknowledgement);
         assert.equal(view.state, 'PENDING_APPROVAL');
         assert.equal(view.access, 'UNAVAILABLE');
         assert.equal(view.consent, 'REQUIRED');
@@ -103,10 +252,10 @@ test('School invitation lifecycle, minimal onboarding and manual authorization',
     await t.test(
       'replay and another invitation do not consume another seat/application',
       async () => {
-        await r.submit(browser, f.student.id, acknowledgement);
+        await f.submit(browser, f.student.id, acknowledgement);
         const another = await f.invite(),
           b = await r.exchange(another.token);
-        await r.submit(b, f.student.id, acknowledgement);
+        await f.submit(b, f.student.id, acknowledgement);
         assert.equal(
           await db.schoolRegistrationApplication.count({
             where: { userId: f.student.id },
@@ -213,7 +362,7 @@ test('School invitation lifecycle, minimal onboarding and manual authorization',
         const realAccountBoundary = await db.user.create({
           data: { clerkUserId: 'fixture_new_clerk_boundary' },
         });
-        await r.submit(b, realAccountBoundary.id, acknowledgement);
+        await f.submit(b, realAccountBoundary.id, acknowledgement);
         let a = await f.application(b);
         await denies(
           admin.review(f.course, f.batch, a.id, {
@@ -244,7 +393,7 @@ test('School invitation lifecycle, minimal onboarding and manual authorization',
         const i = await f.invite(),
           b = await r.exchange(i.token);
         await denies(
-          r.submit(b, f.instructor.id, acknowledgement),
+          f.submit(b, f.instructor.id, acknowledgement),
           'FORBIDDEN',
         );
         assert.equal(
@@ -295,7 +444,7 @@ test('School invitation lifecycle, minimal onboarding and manual authorization',
         await admin.revoke(f.course, f.batch, null);
         await denies(r.read(browser, f.student.id), 'NOT_FOUND');
         await denies(
-          r.submit(browser, f.student.id, acknowledgement),
+          f.submit(browser, f.student.id, acknowledgement),
           'NOT_FOUND',
         );
         assert.equal(
@@ -322,8 +471,8 @@ test('Invitation capacity and approval seats are PostgreSQL-authoritative under 
         data: { clerkUserId: 'capacity_second' },
       });
     const results = await Promise.allSettled([
-      f.registration.submit(a, f.student.id, acknowledgement),
-      f.registration.submit(b, other.id, acknowledgement),
+      f.submit(a, f.student.id, acknowledgement),
+      f.submit(b, other.id, acknowledgement),
     ]);
     assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
     assert.equal(
@@ -346,8 +495,8 @@ test('Invitation capacity and approval seats are PostgreSQL-authoritative under 
       d = await f.registration.exchange(second.token),
       s1 = await f.db.user.create({ data: { clerkUserId: 'seat_one' } }),
       s2 = await f.db.user.create({ data: { clerkUserId: 'seat_two' } });
-    await f.registration.submit(c, s1.id, acknowledgement);
-    await f.registration.submit(d, s2.id, acknowledgement);
+    await f.submit(c, s1.id, acknowledgement);
+    await f.submit(d, s2.id, acknowledgement);
     await f.verify(c);
     await f.verify(d);
     const apps = await Promise.all([f.application(c), f.application(d)]);
@@ -372,7 +521,7 @@ test('School consent, sponsorship revocation, exact scope and existing histories
   try {
     const i = await f.invite(),
       b = await f.registration.exchange(i.token);
-    await f.registration.submit(b, f.student.id, acknowledgement);
+    await f.submit(b, f.student.id, acknowledgement);
     await f.verify(b);
     const a = await f.application(b),
       s = await f.sponsor();
@@ -586,7 +735,7 @@ test('School-approved independent Enrollment provenance survives commercial refu
     });
     const i = await f.invite(),
       browser = await f.registration.exchange(i.token);
-    await f.registration.submit(browser, f.student.id, acknowledgement);
+    await f.submit(browser, f.student.id, acknowledgement);
     await f.verify(browser);
     const a = await f.application(browser),
       s = await f.sponsor();
@@ -648,7 +797,7 @@ test('A revoke committed while approval waits cannot be bypassed through an old 
   try {
     const i = await f.invite(),
       browser = await f.registration.exchange(i.token);
-    await f.registration.submit(browser, f.student.id, acknowledgement);
+    await f.submit(browser, f.student.id, acknowledgement);
     await f.verify(browser);
     const a = await f.application(browser),
       s = await f.sponsor();
@@ -708,7 +857,7 @@ test('Rejection, stale review, row invariants, scoped roster and paginated listi
   try {
     const i = await f.invite(),
       browser = await f.registration.exchange(i.token);
-    await f.registration.submit(browser, f.student.id, acknowledgement);
+    await f.submit(browser, f.student.id, acknowledgement);
     const a = await f.application(browser);
     await assert.rejects(
       f.db.schoolRegistrationApplication.update({
@@ -784,7 +933,7 @@ test('Consent context is claimed once without grants; a shared browser cannot re
       data: { clerkUserId: 'shared_browser_student' },
     });
     await denies(f.registration.claim(browser, other.id), 'FORBIDDEN');
-    await f.registration.submit(browser, f.student.id, acknowledgement);
+    await f.submit(browser, f.student.id, acknowledgement);
     const same = await f.registration.exchange(i.token, browser, f.student.id);
     assert.equal(same, browser);
     const reopened = await f.registration.exchange(
@@ -809,7 +958,7 @@ test('Explicit renewal under a new valid invitation keeps one pending applicatio
   try {
     const i = await f.invite(),
       browser = await f.registration.exchange(i.token);
-    await f.registration.submit(browser, f.student.id, acknowledgement);
+    await f.submit(browser, f.student.id, acknowledgement);
     await f.verify(browser);
     const original = await f.application(browser);
     await f.registrationAdmin.revoke(f.course, f.batch, original.invitationId);
@@ -820,7 +969,7 @@ test('Explicit renewal under a new valid invitation keeps one pending applicatio
       (await f.registration.read(newBrowser, f.student.id)).canSubmit,
       true,
     );
-    await f.registration.submit(newBrowser, f.student.id, acknowledgement);
+    await f.submit(newBrowser, f.student.id, acknowledgement);
     const same = await f.db.schoolRegistrationApplication.findUniqueOrThrow({
       where: { id: original.id },
     });

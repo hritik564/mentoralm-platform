@@ -8,6 +8,27 @@ export function RegistrationFlow({ initial }: { initial: View }) {
   const [v, setView] = useState(initial),
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState('');
+  async function claim() {
+    setBusy(true);
+    setNotice('');
+    try {
+      const r = await fetch('/api/school-registration/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+        cache: 'no-store',
+      });
+      if (!r.ok)
+        throw Error(
+          'This registration could not be linked to your account. Refresh or contact Support.',
+        );
+      setView(await r.json());
+    } catch (e) {
+      setNotice((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
@@ -54,8 +75,9 @@ export function RegistrationFlow({ initial }: { initial: View }) {
           <>
             <p>
               Use your existing MentoraLM account to continue. New account
-              creation through this school flow requires a recorded consent
-              check first. An invitation is not parental consent.
+              creation through this school flow remains unavailable until staff
+              record a pre-account consent attestation. That attestation is not
+              independent proof. An invitation is not parental consent.
             </p>
             <Link className="admin-button" href="/school-registration/sign-in">
               Sign in
@@ -65,18 +87,34 @@ export function RegistrationFlow({ initial }: { initial: View }) {
                 className="admin-button secondary"
                 href="/school-registration/sign-up"
               >
-                Create verified student account
+                Create account after staff review
               </Link>
             ) : (
               <p>
-                New student? Ask MentoraLM Support to verify the required
-                adult/guardian consent using your application reference before
-                signup. Do not send identity documents through this form.
+                New student? Ask MentoraLM Support to review the adult/guardian
+                consent process using your application reference before signup.
+                Do not send identity documents through this form.
               </p>
             )}
           </>
         ) : (
           <>
+            {v.canClaim && (
+              <div>
+                <p>
+                  Continue only if you want to associate this invitation with
+                  your signed-in MentoraLM account. This does not grant access.
+                </p>
+                <button
+                  className="admin-button"
+                  type="button"
+                  disabled={busy}
+                  onClick={claim}
+                >
+                  Continue with this account
+                </button>
+              </div>
+            )}
             {v.canSubmit ? (
               <form onSubmit={submit}>
                 <p>
@@ -99,8 +137,8 @@ export function RegistrationFlow({ initial }: { initial: View }) {
             ) : v.state === 'PENDING_APPROVAL' ? (
               <p>
                 Your application is pending authorized review.{' '}
-                {v.consent === 'VERIFIED'
-                  ? 'Consent verification is recorded.'
+                {v.consent === 'ATTESTED'
+                  ? 'A staff consent attestation is recorded; the underlying evidence is not independently proven by this system.'
                   : 'Required consent/identity verification remains pending.'}{' '}
                 This application does not grant Course Enrollment or LMS access.
               </p>

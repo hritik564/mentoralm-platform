@@ -328,8 +328,8 @@ export class RegistrationAdmin {
         registered: !!r.userId,
         consent: r.consentVerifiedAt
           ? r.consentBoundUserId === r.userId && r.userId
-            ? 'VERIFIED'
-            : 'SIGNUP_VERIFIED'
+            ? 'ATTESTED'
+            : 'SIGNUP_ATTESTED'
           : 'REQUIRED',
         submittedAt: r.submittedAt?.toISOString() || null,
         enrollment: r.enrollment?.status || null,

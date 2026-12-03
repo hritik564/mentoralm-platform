@@ -19,7 +19,6 @@ export default async function Page() {
     if (browser) {
       const actor = await schoolActor();
       const repo = new SchoolRegistration(getDatabase());
-      if (actor) await repo.claim(browser, actor.id);
       view = await repo.read(browser, actor?.id);
     }
   } catch {

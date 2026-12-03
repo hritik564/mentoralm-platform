@@ -17,7 +17,10 @@ export function SponsorshipForm({
 }) {
   const m = useAdminMutation(onSaved);
   return (
-    <AdminDialog title="Record verified school sponsorship" onClose={onClose}>
+    <AdminDialog
+      title="Record school sponsorship attestation"
+      onClose={onClose}
+    >
       <form
         className="admin-form"
         onSubmit={(e) => {
@@ -47,8 +50,8 @@ export function SponsorshipForm({
           <input name="expires" type="datetime-local" required />
         </Field>
         <label>
-          <input type="checkbox" required /> I independently verified the school
-          sponsorship, scope and seat limit under the manual-review policy.
+          <input type="checkbox" required /> I attest that I reviewed the
+          sponsorship authorization, scope and seat limit outside this form.
         </label>
         <p>
           Opaque reference only: do not enter document contents, URLs, identity
@@ -132,14 +135,14 @@ export function Applications({
                     setAction('VERIFY_CONSENT');
                   }}
                 >
-                  Verify Consent
+                  Record consent attestation
                 </button>
                 {a.state === 'PENDING_APPROVAL' && (
                   <>
                     <button
                       className="admin-button"
                       disabled={
-                        a.consent !== 'VERIFIED' ||
+                        a.consent !== 'ATTESTED' ||
                         !sponsors.length ||
                         !a.canReview
                       }
@@ -173,16 +176,16 @@ export function Applications({
         <Pager page={d.data.page} total={d.data.total} onPage={setPage} />
       )}
       <p>
-        Approval requires verified consent bound to the authenticated applicant
-        and a current, independently verified Batch sponsorship. Explicit
-        disabled access blocks approval. Existing memberships are never silently
-        reactivated.
+        Approval requires persisted staff attestations for consent bound to the
+        authenticated applicant and a current Batch sponsorship. These records
+        are not independently proven evidence. Explicit disabled access blocks
+        approval. Existing memberships are never silently reactivated.
       </p>
       {selected && (
         <AdminDialog
           title={
             action === 'VERIFY_CONSENT'
-              ? 'Record verified consent'
+              ? 'Record consent verification attestation'
               : 'Approve school Enrollment'
           }
           onClose={() => setSelected(null)}
@@ -214,8 +217,8 @@ export function Applications({
             <p>
               Application {selected.reference} ·{' '}
               {selected.registered
-                ? 'Verify the evidence belongs to this authenticated Student ID.'
-                : 'Pre-account check: repeat verification after the account application is submitted to bind its identity.'}
+                ? 'Record an attestation bound to this authenticated Student ID.'
+                : 'Pre-account check: repeat the attestation after the account application is submitted to bind its identity.'}
             </p>
             {action === 'VERIFY_CONSENT' ? (
               <>
@@ -228,24 +231,25 @@ export function Applications({
                     pattern="[A-Za-z0-9][A-Za-z0-9_-]{2,119}"
                   />
                 </Field>
-                <Field label="Verified basis">
+                <Field label="Attested basis">
                   <select name="kind">
                     <option value="GUARDIAN">
-                      Verified parent / lawful guardian consent
+                      Staff-attested parent / lawful guardian consent
                     </option>
                     <option value="ADULT">
-                      Verified adult consent and age
+                      Staff-attested adult consent and age
                     </option>
                   </select>
                 </Field>
                 <label>
-                  <input type="checkbox" required /> I verified the required
-                  evidence and its binding to this applicant outside this form.
+                  <input type="checkbox" required /> I attest that I reviewed
+                  the required evidence and its binding to this applicant
+                  outside this form.
                 </label>
               </>
             ) : (
               <>
-                <Field label="Verified sponsorship">
+                <Field label="Staff-attested sponsorship">
                   <select required name="sponsor">
                     <option value="">Choose a current authorization</option>
                     {sponsors.map((s) => (

@@ -49,7 +49,7 @@ for (const width of [1440, 820, 390])
     try {
       const issued = await f.invite(),
         browser = await f.registration.exchange(issued.token);
-      await f.registration.submit(browser, f.student.id, acknowledgement);
+      await f.submit(browser, f.student.id, acknowledgement);
       const errors = await schoolBrowser(page, f, bundle, css);
       await page.setViewportSize({ width, height: 1000 });
       await page.goto(
@@ -99,7 +99,7 @@ for (const width of [1440, 820, 390])
       ).toHaveCount(0);
       await page
         .getByRole('button', {
-          name: 'Record verified sponsorship',
+          name: 'Record sponsorship attestation',
           exact: true,
         })
         .click();
@@ -125,7 +125,10 @@ for (const width of [1440, 820, 390])
         row.getByRole('button', { name: 'Approve Enrollment', exact: true }),
       ).toBeDisabled();
       await row
-        .getByRole('button', { name: 'Verify Consent', exact: true })
+        .getByRole('button', {
+          name: 'Record consent attestation',
+          exact: true,
+        })
         .click();
       await dialog
         .getByLabel('Consent verification reference', { exact: true })
@@ -142,7 +145,7 @@ for (const width of [1440, 820, 390])
         .getByRole('button', { name: 'Approve Enrollment', exact: true })
         .click();
       await dialog
-        .getByLabel('Verified sponsorship', { exact: true })
+        .getByLabel('Staff-attested sponsorship', { exact: true })
         .selectOption({ index: 1 });
       await dialog.getByRole('checkbox').check();
       await dialog
@@ -203,7 +206,7 @@ for (const width of [1440, 820, 390])
       await f.cleanup();
     }
   });
-test('Existing student submits a pending application; anonymous signup waits for verified consent', async ({
+test('Existing student submits a pending application; anonymous signup waits for staff consent review', async ({
   page,
 }) => {
   const f = await registrationFixture();
@@ -214,7 +217,7 @@ test('Existing student submits a pending application; anonymous signup waits for
     await page.goto('/school-registration');
     await expect(
       page.getByRole('link', {
-        name: 'Create verified student account',
+        name: 'Create account after staff review',
         exact: true,
       }),
     ).toHaveCount(0);
@@ -225,7 +228,7 @@ test('Existing student submits a pending application; anonymous signup waits for
     await page.reload();
     await expect(
       page.getByRole('link', {
-        name: 'Create verified student account',
+        name: 'Create account after staff review',
         exact: true,
       }),
     ).toHaveAttribute('href', '/school-registration/sign-up');
@@ -234,6 +237,19 @@ test('Existing student submits a pending application; anonymous signup waits for
       registration: { browser, userId: f.student.id },
     });
     await page.goto('/school-registration');
+    expect((await f.application(browser)).claimedAt).toBeNull();
+    await expect(
+      page.getByRole('button', { name: 'Continue with this account' }),
+    ).toBeVisible();
+    await page
+      .getByRole('button', {
+        name: 'Continue with this account',
+        exact: true,
+      })
+      .click();
+    await expect(
+      page.getByRole('button', { name: 'Submit for review', exact: true }),
+    ).toBeVisible();
     await page.getByRole('checkbox').check();
     await page
       .getByRole('button', { name: 'Submit for review', exact: true })
@@ -241,6 +257,38 @@ test('Existing student submits a pending application; anonymous signup waits for
     await expect(page.getByRole('status')).toHaveText('PENDING APPROVAL');
     expect(await f.db.enrollment.count()).toBe(0);
     expect(await f.db.batchMembership.count()).toBe(0);
+  } finally {
+    await f.cleanup();
+  }
+});
+test('Cross-site navigation and status reads cannot claim identity; explicit account action is required', async ({
+  page,
+}) => {
+  const f = await registrationFixture();
+  try {
+    const i = await f.invite(),
+      browser = await f.registration.exchange(i.token);
+    await schoolBrowser(page, f, bundle, css, {
+      registration: { browser, userId: f.student.id },
+    });
+    await page.route('http://attacker.test/**', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<a href="http://127.0.0.1:3191/school-registration">Continue</a>',
+      }),
+    );
+    await page.goto('http://attacker.test/');
+    await page.getByRole('link', { name: 'Continue' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Continue with this account' }),
+    ).toBeVisible();
+    const before = await f.application(browser),
+      auditsBefore = await f.db.academicAudit.count();
+    expect(before.userId).toBeNull();
+    expect(before.claimedAt).toBeNull();
+    await page.reload();
+    expect((await f.application(browser)).claimedAt).toBeNull();
+    expect(await f.db.academicAudit.count()).toBe(auditsBefore);
   } finally {
     await f.cleanup();
   }

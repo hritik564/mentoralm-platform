@@ -37,7 +37,7 @@ export async function SchoolAuth({ signup = false }: { signup?: boolean }) {
         <Link href="/school-registration">Back to registration</Link>
         {!signup && v.canSignup && (
           <Link href="/school-registration/sign-up">
-            Create verified student account
+            Create account after staff review
           </Link>
         )}
       </section>

@@ -71,6 +71,14 @@ export async function registrationFixture() {
       verified: true,
     });
   }
+  async function submit(
+    browser: string,
+    userId: string,
+    input: unknown = acknowledgement,
+  ) {
+    await registration.claim(browser, userId);
+    return registration.submit(browser, userId, input);
+  }
   return {
     ...f,
     batch,
@@ -82,6 +90,7 @@ export async function registrationFixture() {
     sponsor,
     application,
     verify,
+    submit,
     expiresAt,
   };
 }

@@ -21,6 +21,15 @@ export class SchoolRegistration {
     private db: PrismaClient,
     private now = () => new Date(),
   ) {}
+  /** Resolve a valid token to a bounded tenant scope before applying its isolated exchange limit. */
+  async exchangeScope(token: string) {
+    const found = await this.db.schoolRegistrationInvitation.findUnique({
+      where: { tokenDigest: digest('invitation', token) },
+      select: { id: true },
+    });
+    if (!found) throw new StudentError('NOT_FOUND');
+    return `invitation:${found.id}`;
+  }
   async exchange(token: string, browser?: string, actorId?: string) {
     const hash = digest('invitation', token);
     const prior = browser
@@ -85,7 +94,8 @@ export class SchoolRegistration {
     return a;
   }
   async read(browser: string, userId?: string) {
-    let a = await this.context(browser);
+    const browserApplication = await this.context(browser);
+    let a = browserApplication;
     const i = await invitation(this.db, a.invitationId, this.now()),
       b = await schoolBatch(this.db, i.courseId, i.batchId);
     if (a.userId && userId && a.userId !== userId)
@@ -170,18 +180,25 @@ export class SchoolRegistration {
         i.usedCount < i.maxRegistrations &&
         !!a.consentVerifiedAt &&
         !a.consentBoundUserId,
+      canClaim:
+        !!userId && !browserApplication.claimedAt && !browserApplication.userId,
       consent:
         !userId && a.userId
           ? 'REQUIRED'
           : a.consentVerifiedAt
             ? a.consentBoundUserId && a.consentBoundUserId === a.userId
-              ? 'VERIFIED'
+              ? 'ATTESTED'
               : 'BINDING_REQUIRED'
             : 'REQUIRED',
       signedIn: !!userId,
       expiresAt: i.expiresAt.toISOString(),
       renewal,
-      canSubmit: !!userId && (a.state === 'INVITED' || renewal),
+      canSubmit:
+        !!userId &&
+        browserApplication.claimedAt !== null &&
+        (!browserApplication.userId || browserApplication.userId === userId) &&
+        a.userId === userId &&
+        (a.state === 'INVITED' || renewal),
     };
   }
   async claim(browser: string, userId: string) {
@@ -247,6 +264,8 @@ export class SchoolRegistration {
       const old = await tx.schoolRegistrationApplication.findUnique({
         where: { batchId_userId: { batchId: a.batchId, userId } },
       });
+      if (!a.claimedAt || (!a.userId && !old))
+        throw new StudentError('FORBIDDEN');
       let renewal = false;
       if (old && old.state !== 'INVITED') {
         const prior =

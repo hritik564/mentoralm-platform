@@ -31,8 +31,8 @@ export function SchoolRegistrationWorkspace({
     <section className="admin-card school-registration-workspace">
       <h3>Student Registration</h3>
       <p>
-        Manual review only. Invitation possession is not sponsorship approval,
-        verified consent or learning access.
+        Manual review only. Invitation possession is not sponsorship approval, a
+        consent attestation or learning access.
       </p>
       <State {...data} />
       {data.data &&
@@ -81,7 +81,7 @@ export function SchoolRegistrationWorkspace({
                     className="admin-button secondary"
                     onClick={() => setSponsoring(true)}
                   >
-                    Record verified sponsorship
+                    Record sponsorship attestation
                   </button>
                 )}
               </div>
@@ -158,11 +158,11 @@ export function SchoolRegistrationWorkspace({
                 </p>
               )}
               <Pager page={v.page} total={v.total} onPage={setPage} />
-              <h4>Verified sponsorship authorizations</h4>
+              <h4>Staff-attested sponsorship authorizations</h4>
               <p>
-                Record only an independently verified authorization. This
-                records an authorized staff decision; it does not verify funding
-                or parental consent automatically.
+                These references record staff attestations. MentoraLM has not
+                independently proven the underlying evidence, school identity,
+                funding or parental consent.
               </p>
               <ul>
                 {v.sponsors.rows.map((s) => (
@@ -257,7 +257,7 @@ export function SchoolRegistrationWorkspace({
                     <Field label="Sponsorship reference (optional)">
                       <select name="sponsor">
                         <option value="">
-                          No verified sponsorship yet — pending review only
+                          No staff attestation yet — pending review only
                         </option>
                         {v.personal &&
                           v.sponsors.rows
