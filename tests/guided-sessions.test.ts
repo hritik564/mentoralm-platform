@@ -776,7 +776,9 @@ test('Forward migration preserves populated pre-Sprint schema and matches pinned
       [],
     );
     assert.equal(await db.batchSessionLiveAccess.count(), 0);
-    const m = migrationManifest.at(-1)!;
+    const m = migrationManifest.find(
+      (m) => m.name === '20261203120000_guided_live_classes',
+    )!;
     assert.equal(m.name, '20261203120000_guided_live_classes');
     assert.equal(
       createHash('sha256')

@@ -1,4 +1,5 @@
 import 'server-only';
+import { randomUUID } from 'node:crypto';
 import { learnerIdentityWhere } from './entitlement';
 import { requireAdminPermission } from '../auth/admin-policy';
 import type {
@@ -52,6 +53,7 @@ export async function applyLmsAccessChange(
   } else if (command.kind === 'BATCH_ACCESS') {
     if (typeof command.value !== 'boolean')
       throw new StudentError('INVALID_INPUT');
+    await db.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`batch-schedule:${command.batchId}`},0))::text`;
     const batch = await db.batch.findUnique({
       where: { id: command.batchId },
       select: { lmsAccessEnabled: true },
@@ -61,7 +63,10 @@ export async function applyLmsAccessChange(
     targetId = command.batchId;
     await db.batch.update({
       where: { id: targetId },
-      data: { lmsAccessEnabled: command.value },
+      data: {
+        lmsAccessEnabled: command.value,
+        managementRevision: randomUUID(),
+      },
     });
   } else {
     if (![null, 'ENROLLED', 'IN_PROGRESS', 'COMPLETED'].includes(command.value))

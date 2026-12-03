@@ -23,6 +23,9 @@ export function SessionBuilder({
   onContent,
   initialTab,
   onTabChange,
+  initialBatch,
+  initialTimezone,
+  initialSchedule,
 }: {
   courseRef: string;
   section: Builder['sections'][number];
@@ -31,17 +34,26 @@ export function SessionBuilder({
   onItem: (item: { section: string; ref: string }) => void;
   onContent: () => void;
   initialTab?: string;
+  initialBatch?: string;
+  initialTimezone?: string;
+  initialSchedule?: string;
   onTabChange?: (tab: string) => void;
 }) {
+  const [specificOccurrence, setSpecificOccurrence] = useState(initialSchedule);
+  const scoped = !!initialBatch || !!initialSchedule;
   const path = `session-builder/${courseRef}/${section.ref}`,
-    data = useAdminData<View>(path);
+    query = new URLSearchParams({
+      ...(initialBatch ? { batch: initialBatch } : {}),
+      ...(specificOccurrence ? { occurrence: specificOccurrence } : {}),
+    }),
+    data = useAdminData<View>(query.size ? `${path}?${query}` : path);
   const mutation = useAdminMutation(() => {
     data.reload();
     onSaved();
   });
   const [tab, setTabState] = useState(initialTab || tabs[0]),
-    [batch, setBatch] = useState(''),
-    [selected, setSelected] = useState<string | null>(null),
+    [batch, setBatch] = useState(initialBatch || ''),
+    [selected, setSelected] = useState<string | null>(initialSchedule || null),
     [requestId, setRequestId] = useState(() => crypto.randomUUID()),
     [notice, setNotice] = useState('');
   function setTab(value: string) {
@@ -54,8 +66,9 @@ export function SessionBuilder({
   function choose(ref: string) {
     if (!ref) setRequestId(crypto.randomUUID());
     const r = v?.schedules.find((s) => s.ref === ref);
+    setSpecificOccurrence(scoped ? ref || undefined : undefined);
     setSelected(ref || null);
-    setBatch(r?.batchRef || '');
+    setBatch(r?.batchRef || initialBatch || '');
   }
   async function classStatus(status: 'HELD' | 'CANCELLED') {
     if (!row) return;
@@ -74,8 +87,9 @@ export function SessionBuilder({
     });
   }
   function newClass() {
+    setSpecificOccurrence(undefined);
     setSelected(null);
-    setBatch('');
+    setBatch(initialBatch || '');
     setRequestId(crypto.randomUUID());
     setTab(tabs[2]);
   }
@@ -259,6 +273,7 @@ export function SessionBuilder({
                                 },
                               );
                               if (r?.ref) {
+                                if (scoped) setSpecificOccurrence(r.ref);
                                 setSelected(r.ref);
                                 setTab(tabs[3]);
                                 setNotice(
@@ -361,6 +376,7 @@ export function SessionBuilder({
                                 maxLength={100}
                                 defaultValue={
                                   row?.timezone ||
+                                  initialTimezone ||
                                   Intl.DateTimeFormat().resolvedOptions()
                                     .timeZone ||
                                   'UTC'

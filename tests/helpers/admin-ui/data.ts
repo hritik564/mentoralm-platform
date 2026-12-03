@@ -453,6 +453,15 @@ export function responseFor(
       externalTargets: [],
       mediaAvailable: false,
     } satisfies ItemDetail;
+  if (pathname === '/api/admin/school-batches/fixture_course_1')
+    return {
+      page: 1,
+      total: 0,
+      courseRef: 'fixture_course_1',
+      courseTitle: 'Academic foundations',
+      programTitle: 'Learning',
+      rows: [],
+    };
   if (pathname === '/api/admin/academic/live-batches') {
     if (search.get('course') !== 'fixture_course_1')
       throw Error('Course batch fixture requires the selected Course.');

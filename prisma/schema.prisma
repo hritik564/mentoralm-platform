@@ -293,6 +293,9 @@ enum LessonFormat {
 }
 
 model Batch {
+  schoolName            String?
+  timezone              String?
+  managementRevision    String?                @db.Uuid
   id                    String                 @id @default(cuid())
   code                  String                 @unique
   name                  String
@@ -314,6 +317,7 @@ model Batch {
 
   @@index([programId])
   @@index([courseId])
+  @@index([courseId, status, id])
   @@index([status, startsAt])
 }
 

@@ -26,7 +26,7 @@ export async function adminRequest<T>(
     throw Error(data.error || 'Admin data is temporarily unavailable.');
   return data as T;
 }
-export function useAdminData<T>(path: string | null) {
+export function useAdminData<T>(path: string | null, refreshKey = '') {
   const [version, setVersion] = useState(0),
     [state, setState] = useState<{
       key: string;
@@ -37,7 +37,7 @@ export function useAdminData<T>(path: string | null) {
       key: '',
       path: null,
     });
-  const key = `${path}:${version}`;
+  const key = `${path}:${version}:${refreshKey}`;
   useEffect(() => {
     if (!path) return;
     const controller = new AbortController();

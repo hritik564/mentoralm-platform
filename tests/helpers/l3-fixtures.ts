@@ -183,6 +183,19 @@ export async function academicFixture(
     },
   });
   const batch = await db.batch.create({
+    select: {
+      id: true,
+      code: true,
+      name: true,
+      programId: true,
+      courseId: true,
+      startsAt: true,
+      endsAt: true,
+      status: true,
+      lmsAccessEnabled: true,
+      createdAt: true,
+      updatedAt: true,
+    },
     data: {
       code: `L3-${suffix.toUpperCase()}`,
       name: `Academic cohort ${suffix}`,

@@ -68,6 +68,7 @@ export function CourseBuilder({ courseRef }: { courseRef: string }) {
   );
   function sessionWorkspace(ref: string | null, schedule = false) {
     const next = new URLSearchParams(search.toString());
+    next.delete('occurrence');
     if (ref) {
       next.set('session', ref);
       if (schedule) next.set('sessionTab', 'Batch Scheduling');
@@ -398,10 +399,13 @@ export function CourseBuilder({ courseRef }: { courseRef: string }) {
       )}
       {selectedSession && !item && !structure && !courseEditor && (
         <SessionBuilder
-          key={selectedSession.ref}
+          key={`${selectedSession.ref}:${search.get('occurrence') || ''}`}
           courseRef={courseRef}
           section={selectedSession}
           initialTab={search.get('sessionTab') || undefined}
+          initialBatch={search.get('batch') || undefined}
+          initialSchedule={search.get('occurrence') || undefined}
+          initialTimezone={search.get('batchTimezone') || undefined}
           onTabChange={(tab) => {
             const next = new URLSearchParams(search.toString());
             next.set('sessionTab', tab);

@@ -6,6 +6,7 @@ test('A1 clean migration and recording constraints', async () => {
   const f = await isolatedDatabase();
   try {
     const batch = await f.db.batch.create({
+      select: { id: true },
       data: { code: 'MIG-A1', name: 'Migration fixture' },
     });
     const session = await f.db.batchSession.create({
@@ -66,6 +67,7 @@ test('A1 additive upgrade preserves existing session/student/enrollment without 
       },
     });
     const batch = await f.db.batch.create({
+      select: { id: true },
       data: { code: 'OLD-A1', name: 'Existing batch', courseId: course.id },
     });
     // Raw insert uses only the pre-A1 columns.

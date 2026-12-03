@@ -601,7 +601,7 @@ test('Course sections retain curriculum and scope existing review and certificat
   ]);
   for (const [key, label, heading] of [
     ['curriculum', 'Curriculum', 'Getting started'],
-    ['batches', 'Batches', 'Compatible batches'],
+    ['batches', 'Batches', 'School Batches'],
     ['classes', 'Classes', 'Course classes'],
     ['assignments', 'Assignments', 'Course assignments'],
     ['assessments', 'Assessments', 'Course assessments'],
@@ -660,7 +660,11 @@ test('Course sections retain curriculum and scope existing review and certificat
   ).toHaveAttribute('href', '/admin/attendance?course=fixture_course_1');
   await page.goto('/admin/courses/fixture_course_1?tab=batches');
   await ready(page);
-  await page.getByRole('link', { name: 'Open Batch →', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: 'Create School Batch', exact: true }),
+  ).toBeVisible();
+  // Course Batches now stays in Programs; the retained specialist URL remains functional.
+  await page.goto('/admin/batches/fixture_batch_1');
   await expect(page).toHaveURL(/\/admin\/batches\/fixture_batch_1$/);
   await ready(page);
   await expect(

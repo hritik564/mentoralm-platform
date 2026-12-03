@@ -84,7 +84,12 @@ export class GuidedSessions {
     if (!section) throw new StudentError('NOT_FOUND');
     return section;
   }
-  async view(courseId: string, sectionId: string) {
+  async view(
+    courseId: string,
+    sectionId: string,
+    batchId?: string,
+    sessionId?: string,
+  ) {
     const section = await this.context(courseId, sectionId);
     const manage = (
       await adminCapabilities(this.db, this.actorId)
@@ -92,7 +97,10 @@ export class GuidedSessions {
     const batches = manage
       ? await this.db.batch.findMany({
           where: {
-            status: { in: ['PLANNED', 'ACTIVE'] },
+            ...(batchId ? { id: batchId } : {}),
+            ...(!batchId
+              ? { status: { in: ['PLANNED' as const, 'ACTIVE' as const] } }
+              : {}),
             OR: [
               { courseId },
               ...(section.course.programId
@@ -109,8 +117,15 @@ export class GuidedSessions {
           orderBy: { id: 'asc' },
         })
       : [];
+    if (batchId && (!manage || !batches.length))
+      throw new StudentError(manage ? 'NOT_FOUND' : 'FORBIDDEN');
     const rows = await this.db.batchSession.findMany({
-      where: { courseId, item: { sectionId } },
+      where: {
+        courseId,
+        item: { sectionId },
+        ...(batchId ? { batchId } : {}),
+        ...(sessionId ? { id: sessionId } : {}),
+      },
       include: { batch: { select: { name: true } }, liveAccess: true },
       orderBy: { startsAt: 'asc' },
       take: 100,

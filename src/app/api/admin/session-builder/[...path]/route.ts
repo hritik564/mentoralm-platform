@@ -17,7 +17,18 @@ async function handler(
     adminResponse(async () => {
       const actor = await requireAdminActor(),
         { path } = await params;
-      if (new URL(request.url).search || path.length < 2)
+      const url = new URL(request.url);
+      if (
+        path.length < 2 ||
+        (url.search &&
+          (request.method !== 'GET' ||
+            [...url.searchParams.keys()].some(
+              (k) => !['batch', 'occurrence'].includes(k),
+            ) ||
+            [...url.searchParams.keys()].some(
+              (k) => url.searchParams.getAll(k).length !== 1,
+            )))
+      )
         throw new StudentError('INVALID_INPUT');
       const course = adminId('course', path[0]),
         section = adminId('section', path[1]),
@@ -28,7 +39,18 @@ async function handler(
           clerkDirectory,
         );
       if (request.method === 'GET' && path.length === 2)
-        return privateJson(await repo.view(course, section));
+        return privateJson(
+          await repo.view(
+            course,
+            section,
+            url.searchParams.has('batch')
+              ? adminId('batch', url.searchParams.get('batch')!)
+              : undefined,
+            url.searchParams.has('occurrence')
+              ? adminId('session', url.searchParams.get('occurrence')!)
+              : undefined,
+          ),
+        );
       await mutationLimiter.check(actor.id, 'academic');
       const body = await requestBody(request);
       if (!body || typeof body !== 'object' || Array.isArray(body))

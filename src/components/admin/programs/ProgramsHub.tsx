@@ -76,8 +76,8 @@ export function ProgramsHub() {
           <li>
             <strong>4. Create Batches</strong>
             <span>
-              Guided setup: future sprint. Existing Batch administration remains
-              available.
+              Open a Course’s Batches tab to create school Batches, assign
+              instructors and schedule existing curriculum.
             </span>
           </li>
           <li>
@@ -255,9 +255,8 @@ export function ProgramsHub() {
           <section className="admin-card programs-panel">
             <h2>Specialist administration</h2>
             <p>
-              Guided Batch creation and registration remain planned. Schedule
-              existing Batches in each Course’s session workspace, and use
-              specialist tools for supported legacy operations.
+              Create school Batches inside each Course. Registration remains
+              planned; specialist tools retain supported legacy operations.
             </p>
             <div className="academic-actions">
               <Link

@@ -1,5 +1,6 @@
 import 'server-only';
-import type { PrismaClient } from '../../generated/prisma/client';
+import { randomUUID } from 'node:crypto';
+import type { Prisma, PrismaClient } from '../../generated/prisma/client';
 import { StudentError } from '../student/errors';
 import { academicTransaction } from '../lms/completion';
 import { LmsAccessAdmin, applyLmsAccessChange } from '../lms/access-admin';
@@ -51,93 +52,9 @@ export class AdminOperations {
     });
   }
   async saveBatch(id: string | null, input: unknown) {
-    const c = parseInput(batchInput, input);
-    return academicTransaction(this.db, async (tx) => {
-      await requireAdminPermission(tx, this.actorId, 'BATCHES_MANAGE');
-      if (
-        c.courseId &&
-        !(await tx.course.findUnique({
-          where: { id: c.courseId },
-          select: { id: true },
-        }))
-      )
-        throw new StudentError('NOT_FOUND');
-      if (
-        c.programId &&
-        !(await tx.program.findUnique({
-          where: { id: c.programId },
-          select: { id: true },
-        }))
-      )
-        throw new StudentError('NOT_FOUND');
-      if (c.courseId && c.programId) {
-        const course = await tx.course.findUniqueOrThrow({
-          where: { id: c.courseId },
-        });
-        if (course.programId !== c.programId)
-          throw new StudentError('INVALID_INPUT');
-      }
-      const old = id ? await tx.batch.findUnique({ where: { id } }) : null;
-      if (id && !old) throw new StudentError('NOT_FOUND');
-      if (
-        await tx.batch.findFirst({
-          where: { code: c.code, ...(id ? { id: { not: id } } : {}) },
-          select: { id: true },
-        })
-      )
-        throw new StudentError('CONFLICT');
-      if (
-        old &&
-        (old.courseId !== c.courseId || old.programId !== c.programId) &&
-        (await tx.batchSession.count({
-          where: {
-            batchId: id!,
-            OR: [
-              { recording: { is: { status: 'PUBLISHED' } } },
-              { liveAccess: { isNot: null } },
-            ],
-          },
-        }))
-      )
-        throw new StudentError('CONFLICT');
-      const data = {
-        ...c,
-        lmsAccessEnabled: old?.lmsAccessEnabled || false,
-        startsAt: c.startsAt ? new Date(c.startsAt) : null,
-        endsAt: c.endsAt ? new Date(c.endsAt) : null,
-      };
-      const batch = id
-        ? await tx.batch.update({ where: { id }, data })
-        : await tx.batch.create({ data });
-      if (c.lmsAccessEnabled !== batch.lmsAccessEnabled)
-        await applyLmsAccessChange(tx, this.actorId, {
-          kind: 'BATCH_ACCESS',
-          batchId: batch.id,
-          value: c.lmsAccessEnabled,
-        });
-      await tx.academicAudit.create({
-        data: {
-          actorId: this.actorId,
-          action: id ? 'BatchUpdated' : 'BatchCreated',
-          targetId: batch.id,
-          details: {
-            before: old
-              ? {
-                  name: old.name,
-                  status: old.status,
-                  access: old.lmsAccessEnabled,
-                }
-              : null,
-            after: {
-              name: c.name,
-              status: c.status,
-              access: c.lmsAccessEnabled,
-            },
-          },
-        },
-      });
-      return batch.id;
-    });
+    return academicTransaction(this.db, (tx) =>
+      persistBatch(tx, this.actorId, id, input),
+    );
   }
   async batchAccess(id: string, value: boolean) {
     await this.authorize();
@@ -199,43 +116,9 @@ export class AdminOperations {
     });
   }
   async instructor(batchId: string, input: unknown) {
-    const c = parseInput(instructorInput, input);
-    return academicTransaction(this.db, async (tx) => {
-      await requireAdminPermission(tx, this.actorId, 'BATCHES_MANAGE');
-      if (
-        !(await tx.user.findFirst({
-          where: { id: c.instructorId, role: 'INSTRUCTOR' },
-          select: { id: true },
-        })) ||
-        !(await tx.batch.findUnique({
-          where: { id: batchId },
-          select: { id: true },
-        }))
-      )
-        throw new StudentError('NOT_FOUND');
-      const where = {
-          batchId_instructorId: { batchId, instructorId: c.instructorId },
-        },
-        before = !!(await tx.batchInstructor.findUnique({ where }));
-      if (c.assigned)
-        await tx.batchInstructor.upsert({
-          where,
-          create: { batchId, instructorId: c.instructorId },
-          update: {},
-        });
-      else
-        await tx.batchInstructor.deleteMany({
-          where: { batchId, instructorId: c.instructorId },
-        });
-      await tx.academicAudit.create({
-        data: {
-          actorId: this.actorId,
-          action: 'BatchInstructorChanged',
-          targetId: batchId,
-          details: { instructorId: c.instructorId, before, after: c.assigned },
-        },
-      });
-    });
+    return academicTransaction(this.db, (tx) =>
+      persistBatchInstructor(tx, this.actorId, batchId, input),
+    );
   }
   async session(batchId: string, id: string | null, input: unknown) {
     return academicTransaction(this.db, (tx) =>
@@ -383,4 +266,182 @@ export async function persistBatchSession(
     },
   });
   return session.id;
+}
+
+export async function lockBatch(tx: Prisma.TransactionClient, id: string) {
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`batch-schedule:${id}`},0))::text`;
+}
+export async function persistBatch(
+  tx: Prisma.TransactionClient,
+  actorId: string,
+  id: string | null,
+  input: unknown,
+) {
+  const c = parseInput(batchInput, input);
+  if (id) await lockBatch(tx, id);
+  await requireAdminPermission(tx, actorId, 'BATCHES_MANAGE');
+  if (
+    c.courseId &&
+    !(await tx.course.findUnique({
+      where: { id: c.courseId },
+      select: { id: true },
+    }))
+  )
+    throw new StudentError('NOT_FOUND');
+  if (
+    c.programId &&
+    !(await tx.program.findUnique({
+      where: { id: c.programId },
+      select: { id: true },
+    }))
+  )
+    throw new StudentError('NOT_FOUND');
+  if (c.courseId && c.programId) {
+    const course = await tx.course.findUniqueOrThrow({
+      where: { id: c.courseId },
+    });
+    if (course.programId !== c.programId)
+      throw new StudentError('INVALID_INPUT');
+  }
+  const old = id ? await tx.batch.findUnique({ where: { id } }) : null;
+  if (id && !old) throw new StudentError('NOT_FOUND');
+  if (
+    await tx.batch.findFirst({
+      where: { code: c.code, ...(id ? { id: { not: id } } : {}) },
+      select: { id: true },
+    })
+  )
+    throw new StudentError('CONFLICT');
+  if (
+    old &&
+    (old.schoolName || old.timezone) &&
+    (old.courseId !== c.courseId || old.programId !== c.programId)
+  )
+    throw new StudentError('CONFLICT');
+  if (
+    old &&
+    (old.courseId !== c.courseId || old.programId !== c.programId) &&
+    (await tx.batchSession.count({
+      where: {
+        batchId: id!,
+        OR: [
+          { recording: { is: { status: 'PUBLISHED' } } },
+          { liveAccess: { isNot: null } },
+        ],
+      },
+    }))
+  )
+    throw new StudentError('CONFLICT');
+  if (
+    old &&
+    (await tx.batchSession.count({
+      where: {
+        batchId: id!,
+        status: { not: 'CANCELLED' },
+        OR: [
+          ...(c.startsAt ? [{ startsAt: { lt: new Date(c.startsAt) } }] : []),
+          ...(c.endsAt ? [{ endsAt: { gt: new Date(c.endsAt) } }] : []),
+        ],
+      },
+    }))
+  )
+    throw new StudentError('CONFLICT');
+  const data = {
+    ...c,
+    managementRevision: randomUUID(),
+    lmsAccessEnabled: old?.lmsAccessEnabled || false,
+    startsAt: c.startsAt ? new Date(c.startsAt) : null,
+    endsAt: c.endsAt ? new Date(c.endsAt) : null,
+  };
+  const batch = id
+    ? await tx.batch.update({ where: { id }, data })
+    : await tx.batch.create({ data });
+  if (c.lmsAccessEnabled !== batch.lmsAccessEnabled)
+    await applyLmsAccessChange(tx, actorId, {
+      kind: 'BATCH_ACCESS',
+      batchId: batch.id,
+      value: c.lmsAccessEnabled,
+    });
+  await tx.academicAudit.create({
+    data: {
+      actorId: actorId,
+      action: id ? 'BatchUpdated' : 'BatchCreated',
+      targetId: batch.id,
+      details: {
+        before: old
+          ? {
+              name: old.name,
+              status: old.status,
+              access: old.lmsAccessEnabled,
+            }
+          : null,
+        after: {
+          name: c.name,
+          status: c.status,
+          access: c.lmsAccessEnabled,
+        },
+      },
+    },
+  });
+  return batch.id;
+}
+
+export async function persistBatchInstructor(
+  tx: Prisma.TransactionClient,
+  actorId: string,
+  batchId: string,
+  input: unknown,
+) {
+  const c = parseInput(instructorInput, input);
+  await lockBatch(tx, batchId);
+  await requireAdminPermission(tx, actorId, 'BATCHES_MANAGE');
+  if (
+    !(await tx.user.findFirst({
+      where: { id: c.instructorId, role: 'INSTRUCTOR' },
+      select: { id: true },
+    })) ||
+    !(await tx.batch.findUnique({
+      where: { id: batchId },
+      select: { id: true },
+    }))
+  )
+    throw new StudentError('NOT_FOUND');
+  if (
+    !c.assigned &&
+    (await tx.batchSession.count({
+      where: {
+        batchId,
+        instructorId: c.instructorId,
+        status: 'SCHEDULED',
+        endsAt: { gt: new Date() },
+      },
+    }))
+  )
+    throw new StudentError('CONFLICT');
+  await tx.batch.update({
+    where: { id: batchId },
+    data: { managementRevision: randomUUID() },
+  });
+  const where = {
+      batchId_instructorId: { batchId, instructorId: c.instructorId },
+    },
+    before = !!(await tx.batchInstructor.findUnique({ where }));
+  if (c.assigned)
+    await tx.batchInstructor.upsert({
+      where,
+      create: { batchId, instructorId: c.instructorId },
+      update: {},
+    });
+  else
+    await tx.batchInstructor.deleteMany({
+      where: { batchId, instructorId: c.instructorId },
+    });
+  await tx.academicAudit.create({
+    data: {
+      actorId: actorId,
+      action: 'BatchInstructorChanged',
+      targetId: batchId,
+      details: { instructorId: c.instructorId, before, after: c.assigned },
+    },
+  });
 }

@@ -2,8 +2,8 @@
 import Link from 'next/link';
 import { adminHref } from '@/lib/platform/domains';
 import { useAdminAccess } from '../AdminShell';
-import { useAdminData } from '../client';
-import { Pill, State } from '../Primitives';
+import { Pill } from '../Primitives';
+import { SchoolBatches } from '../programs/SchoolBatches';
 import type { Builder } from './types';
 
 export const courseSections = [
@@ -61,11 +61,6 @@ export function CourseContext({
   onSectionChange: (section: CourseSection) => void;
 }) {
   const { permissions } = useAdminAccess();
-  const batches = useAdminData<{ ref: string; name: string }[]>(
-    section === 'batches'
-      ? `academic/live-batches?course=${encodeURIComponent(course.ref)}`
-      : null,
-  );
   const courseQuery = new URLSearchParams({ course: course.ref }).toString(),
     items = course.sections.flatMap((s) =>
       s.items.map((item) => ({ ...item, sectionRef: s.ref, section: s.title })),
@@ -105,39 +100,7 @@ export function CourseContext({
         </div>
       </section>
     );
-  if (section === 'batches')
-    return (
-      <section className="admin-card learning-context-panel">
-        <h2>Compatible batches</h2>
-        <p className="admin-muted learning-context-note">
-          Batches available for this course’s live sessions, including course,
-          program and unscoped batches. Showing up to 50.
-        </p>
-        <State {...batches} />
-        {batches.data && (
-          <>
-            <ul className="learning-context-list">
-              {batches.data.map((batch) => (
-                <li className="learning-context-row" key={batch.ref}>
-                  <strong>{batch.name}</strong>
-                  {permissions.includes('BATCHES_MANAGE') && (
-                    <Link
-                      className="admin-text-link"
-                      href={adminHref(`/admin/batches/${batch.ref}`)}
-                    >
-                      Open Batch →
-                    </Link>
-                  )}
-                </li>
-              ))}
-            </ul>
-            {!batches.data.length && (
-              <p className="admin-empty">No compatible batches available.</p>
-            )}
-          </>
-        )}
-      </section>
-    );
+  if (section === 'batches') return <SchoolBatches course={course} />;
   if (section === 'certificates')
     return permissions.includes('CERTIFICATES_MANAGE') ? (
       <section className="admin-card learning-context-panel">
