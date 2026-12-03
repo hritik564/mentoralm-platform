@@ -99,10 +99,12 @@ export function TitleEditor({
 }
 export function CourseEditor({
   initial,
+  programId,
   onClose,
   onSaved,
 }: {
   initial?: Builder;
+  programId?: string;
   onClose: () => void;
   onSaved: (ref: string) => void;
 }) {
@@ -111,7 +113,7 @@ export function CourseEditor({
       `choices/programs?q=${encodeURIComponent(programQuery)}`,
     ),
     mutation = useAdminMutation(() => {}),
-    [program, setProgram] = useState(initial?.programRef || '');
+    [program, setProgram] = useState(initial?.programRef || programId || '');
   return (
     <AdminDialog
       title={initial ? 'Course metadata' : 'Create Course'}
