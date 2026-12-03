@@ -151,3 +151,11 @@
     width: 100%;
   }
 }
+
+.school-registration-workspace {
+  overflow-wrap: anywhere;
+}
+.school-registration-workspace .learning-context-row {
+  min-width: 0;
+  flex-wrap: wrap;
+}

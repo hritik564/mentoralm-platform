@@ -1,4 +1,6 @@
 export type MutationPolicy =
+  | 'school-registration-anonymous'
+  | 'school-registration'
   | 'commerce-payment'
   | 'marketplace-start'
   | 'marketplace-onboarding'
@@ -11,6 +13,8 @@ export type MutationPolicy =
   | 'referral'
   | 'communication';
 export const limits: Record<MutationPolicy, number> = {
+  'school-registration-anonymous': 60,
+  'school-registration': 20,
   'marketplace-start': 20,
   'marketplace-onboarding': 60,
   'marketplace-anonymous': 12000,

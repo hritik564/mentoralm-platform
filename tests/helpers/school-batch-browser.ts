@@ -1,6 +1,9 @@
+import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { AcademicAuthoring } from '../../src/lib/admin/academic/authoring';
 import { GuidedSessions } from '../../src/lib/admin/guided-sessions';
+import { SchoolRegistration } from '../../src/lib/school-registration/student';
+import { RegistrationAdmin } from '../../src/lib/school-registration/admin';
 import { GuidedBatches } from '../../src/lib/admin/guided-batches';
 import { adminId, adminHandle } from '../../src/lib/admin/handles';
 import { adminPermissions } from '../../src/lib/admin/permissions';
@@ -10,7 +13,10 @@ export async function schoolBrowser(
   f: Awaited<ReturnType<typeof schoolFixture>>,
   bundle: string,
   css: string,
-  options: { academicOnly?: boolean } = {},
+  options: {
+    academicOnly?: boolean;
+    registration?: { browser: string; userId?: string };
+  } = {},
 ) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -43,7 +49,8 @@ export async function schoolBrowser(
       () => new Date('2030-01-01T09:00Z'),
       directory,
     ),
-    batches = new GuidedBatches(f.db, actor.id, f.directory);
+    batches = new GuidedBatches(f.db, actor.id, f.directory),
+    registration = new RegistrationAdmin(f.db, actor.id, now);
   await page.clock.setFixedTime(now());
   await page.route('**/*', async (route) => {
     const req = route.request(),
@@ -51,6 +58,13 @@ export async function schoolBrowser(
     if (url.origin !== 'http://127.0.0.1:3191') {
       errors.push('Unexpected external request');
       await route.abort();
+      return;
+    }
+    if (url.pathname === '/brand/mentoralm-logo.jpeg') {
+      await route.fulfill({
+        contentType: 'image/jpeg',
+        body: await readFile('public/brand/mentoralm-logo.jpeg'),
+      });
       return;
     }
     if (url.pathname === '/fixture-bundle.js') {
@@ -66,7 +80,75 @@ export async function schoolBrowser(
         const p = url.pathname.split('/').slice(3),
           body = req.method() === 'POST' ? req.postDataJSON() : undefined;
         let result: unknown;
-        if (p[0] === 'school-batches') {
+        if (
+          url.pathname.startsWith('/api/school-registration/') &&
+          options.registration
+        ) {
+          const student = new SchoolRegistration(f.db, now);
+          result = body
+            ? await student.submit(
+                options.registration.browser,
+                options.registration.userId!,
+                body,
+              )
+            : await student.read(
+                options.registration.browser,
+                options.registration.userId,
+              );
+        } else if (p[0] === 'school-registration') {
+          const c = adminId('course', p[1]),
+            b = adminId('batch', p[2]),
+            q = Object.fromEntries(url.searchParams);
+          if (!body)
+            result =
+              p[3] === 'applications'
+                ? await registration.applications(c, b, q)
+                : await registration.view(c, b, q);
+          else if (p[3] === 'invitations' && !p[4]) {
+            const { sponsorshipRef, ...rest } = body;
+            const i = await registration.issue(c, b, {
+              ...rest,
+              sponsorshipId: sponsorshipRef
+                ? adminId('school-sponsor', sponsorshipRef)
+                : null,
+            });
+            result = {
+              ref: i.ref,
+              url: `http://127.0.0.1:3191/school-invite#invite=${i.token}`,
+            };
+          } else if (p[3] === 'invitations' || p[3] === 'close') {
+            await registration.revoke(
+              c,
+              b,
+              p[4] ? adminId('school-invitation', p[4]) : null,
+            );
+            result = { saved: true };
+          } else if (p[3] === 'sponsors' && !p[4])
+            result = { ref: await registration.sponsor(c, b, body) };
+          else if (p[3] === 'sponsors') {
+            await registration.revokeSponsor(
+              c,
+              b,
+              adminId('school-sponsor', p[4]),
+              body,
+            );
+            result = { saved: true };
+          } else if (p[3] === 'applications') {
+            const { sponsorshipRef, ...rest } = body;
+            await registration.review(
+              c,
+              b,
+              adminId('school-application', p[4]),
+              sponsorshipRef
+                ? {
+                    ...rest,
+                    sponsorshipId: adminId('school-sponsor', sponsorshipRef),
+                  }
+                : rest,
+            );
+            result = { saved: true };
+          }
+        } else if (p[0] === 'school-batches') {
           const c = adminId('course', p[1]),
             b = p[2] && p[2] !== 'instructors' ? adminId('batch', p[2]) : null,
             q = Object.fromEntries(url.searchParams);
@@ -180,6 +262,12 @@ export async function schoolBrowser(
     }
     if (req.isNavigationRequest()) {
       const fixture = JSON.stringify({
+        schoolRegistration: options.registration
+          ? await new SchoolRegistration(f.db, now).read(
+              options.registration.browser,
+              options.registration.userId,
+            )
+          : undefined,
         theme: 'light',
         access: {
           authority: 'SCOPED',

@@ -8,6 +8,7 @@ import { localTime } from '@/lib/lms/live-policy';
 import { useAdminData } from '../client';
 import { State, Pill, Pager } from '../Primitives';
 import { Field } from '../academic/forms';
+import { SchoolRegistrationWorkspace } from './SchoolRegistration';
 import { BatchForm } from './SchoolBatchForm';
 import { InstructorAssignments, BatchStudents } from './SchoolBatchPeople';
 export function BatchWorkspace({
@@ -83,7 +84,7 @@ export function BatchWorkspace({
                   'Instructors',
                   'Scheduled Sessions',
                   ...(b.canStudents ? ['Students'] : []),
-                  'Registration Readiness',
+                  'Student Registration',
                 ].map((t) => (
                   <button
                     key={t}
@@ -92,8 +93,8 @@ export function BatchWorkspace({
                   >
                     {t === 'Students'
                       ? 'View Students'
-                      : t === 'Registration Readiness'
-                        ? 'Prepare Registration'
+                      : t === 'Student Registration'
+                        ? 'Student Registration'
                         : t}
                   </button>
                 ))}
@@ -253,32 +254,12 @@ export function BatchWorkspace({
               {tab === 'Students' && b.canStudents && (
                 <BatchStudents path={path} />
               )}
-              {tab === 'Registration Readiness' && (
-                <section className="admin-card">
-                  <h3>Registration readiness</h3>
-                  <ul>
-                    <li>
-                      School metadata:{' '}
-                      {b.readiness.school ? 'Recorded' : 'Missing'}
-                    </li>
-                    <li>
-                      Batch dates: {b.readiness.dates ? 'Recorded' : 'Missing'}
-                    </li>
-                    <li>
-                      Timezone: {b.readiness.timezone ? 'Recorded' : 'Missing'}
-                    </li>
-                    <li>
-                      Instructor coverage:{' '}
-                      {b.readiness.instructorCoverage ? 'Assigned' : 'Missing'}
-                    </li>
-                  </ul>
-                  <p>
-                    Registration is not available in Sprint 03. No token,
-                    registration link, Enrollment or Marketplace entitlement has
-                    been created. These checks are informational, not
-                    registration approval.
-                  </p>
-                </section>
+              {tab === 'Student Registration' && (
+                <SchoolRegistrationWorkspace
+                  courseRef={course.ref}
+                  batchRef={b.ref}
+                  onChanged={data.reload}
+                />
               )}
               {edit && (
                 <BatchForm

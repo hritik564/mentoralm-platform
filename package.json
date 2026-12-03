@@ -89,7 +89,10 @@
     "db:migrate:programs:local": "tsx scripts/programs/migrate-local.ts",
     "db:migrate:programs:batches:local": "tsx scripts/programs/migrate-batches-local.ts",
     "test:school-batches:domain": "NODE_OPTIONS=--conditions=react-server tsx --test tests/school-batches.test.ts",
-    "test:school-batches": "NODE_OPTIONS=--conditions=react-server playwright test --config=playwright.school-batches.config.ts"
+    "test:school-batches": "NODE_OPTIONS=--conditions=react-server playwright test --config=playwright.school-batches.config.ts",
+    "db:migrate:programs:registration:local": "tsx scripts/programs/migrate-registration-local.ts",
+    "test:school-registration:domain": "NODE_OPTIONS=--conditions=react-server tsx --test tests/school-registration.test.ts",
+    "test:school-registration": "NODE_OPTIONS=--conditions=react-server playwright test --config=playwright.school-registration.config.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.9.8",

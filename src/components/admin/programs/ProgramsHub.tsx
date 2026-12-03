@@ -83,7 +83,8 @@ export function ProgramsHub() {
           <li>
             <strong>5. Configure Registration</strong>
             <span>
-              Future sprint. No school registration integration is enabled here.
+              Open Student Registration inside a school Batch. Invitations,
+              consent and Enrollment require explicit authorized review.
             </span>
           </li>
           <li>
@@ -255,8 +256,8 @@ export function ProgramsHub() {
           <section className="admin-card programs-panel">
             <h2>Specialist administration</h2>
             <p>
-              Create school Batches inside each Course. Registration remains
-              planned; specialist tools retain supported legacy operations.
+              Create school Batches and manage registration inside each Course.
+              Specialist tools retain supported legacy operations.
             </p>
             <div className="academic-actions">
               <Link

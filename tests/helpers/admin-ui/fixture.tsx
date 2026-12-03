@@ -10,6 +10,8 @@ import {
 import { AdminLists } from '@/components/admin/Lists';
 import { AdminBatchDetail } from '@/components/admin/BatchDetail';
 import { Settings, Users, Audit } from '@/components/admin/governance/Views';
+import { RegistrationFlow } from '@/components/school-registration/RegistrationFlow';
+import type { SchoolRegistration } from '@/lib/school-registration/student';
 import { LiveClassList } from '@/components/lms/LiveClassList';
 import type { LiveClassList as LiveRows } from '@/lib/lms/live-classes';
 import { ProgramsHub } from '@/components/admin/programs/ProgramsHub';
@@ -27,6 +29,7 @@ import { FixtureRouter, usePathname } from './runtime';
 type Fixture = {
   theme: 'light' | 'dark';
   liveClasses?: LiveRows;
+  schoolRegistration?: Awaited<ReturnType<SchoolRegistration['read']>>;
   access: { authority: AdminAuthority | null; permissions: AdminPermission[] };
 };
 const element = document.getElementById('fixture-root')!;
@@ -80,7 +83,10 @@ function Surface() {
 createRoot(element).render(
   <DashboardTheme initialTheme={fixture.theme}>
     <FixtureRouter>
-      {location.pathname.startsWith('/learn/') ? (
+      {location.pathname.startsWith('/school-registration') &&
+      fixture.schoolRegistration ? (
+        <RegistrationFlow initial={fixture.schoolRegistration} />
+      ) : location.pathname.startsWith('/learn/') ? (
         <LiveClassList classes={fixture.liveClasses || []} />
       ) : (
         <AdminShell user={account} access={fixture.access}>

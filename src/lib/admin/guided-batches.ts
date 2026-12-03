@@ -329,7 +329,7 @@ export class GuidedBatches {
         })),
       },
       readiness: {
-        registration: 'NOT_AVAILABLE_IN_SPRINT_03',
+        registration: 'MANUAL_REVIEW_REQUIRED',
         instructorCoverage: teachers.length > 0,
         dates: !!b.startsAt && !!b.endsAt,
         school: !!b.schoolName,

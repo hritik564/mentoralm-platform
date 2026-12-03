@@ -105,13 +105,13 @@ for (const width of [1440, 820, 390])
         .click();
       await expect.poll(() => f.db.batchInstructor.count()).toBe(1);
       await page
-        .getByRole('button', { name: 'Prepare Registration', exact: true })
+        .getByRole('button', { name: 'Student Registration', exact: true })
         .click();
       await expect(
-        page.getByText(/Registration is not available in Sprint 03/),
+        page.getByText(/Manual review only\. Invitation possession/),
       ).toBeVisible();
       await page
-        .getByRole('button', { name: 'Prepare Registration', exact: true })
+        .getByRole('button', { name: 'Student Registration', exact: true })
         .focus();
       await page.screenshot({
         path: `${output}/${width}-batch-workspace.png`,

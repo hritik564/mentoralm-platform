@@ -575,7 +575,9 @@ test('27th additive migration preserves populated Batch and canonical references
     assert.equal(b.managementRevision, null);
     assert.equal(b.name, 'Prior school label');
     assert.equal(b.lmsAccessEnabled, false);
-    const m = migrationManifest.at(-1)!;
+    const m = migrationManifest.find(
+      (m) => m.name === '20261203160000_guided_school_batches',
+    )!;
     assert.equal(m.name, '20261203160000_guided_school_batches');
     assert.equal(
       createHash('sha256')
