@@ -101,3 +101,16 @@
     padding: 18px;
   }
 }
+
+/* Keep all guided stages discoverable without horizontal clipping on small screens. */
+.session-builder .admin-tabs {
+  flex-wrap: wrap;
+  overflow: visible;
+  gap: 6px;
+}
+.session-builder .admin-tabs button {
+  flex: 1 1 125px;
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
+}

@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { SessionBuilder } from '../programs/SessionBuilder';
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { adminHref } from '@/lib/platform/domains';
@@ -58,6 +59,23 @@ export function CourseBuilder({ courseRef }: { courseRef: string }) {
     next.set('tab', section);
     next.delete('section');
     next.delete('item');
+    router.push(`${adminHref(`/admin/courses/${courseRef}`)}?${next}`, {
+      scroll: false,
+    });
+  }
+  const selectedSession = c?.sections.find(
+    (s) => s.ref === search.get('session'),
+  );
+  function sessionWorkspace(ref: string | null, schedule = false) {
+    const next = new URLSearchParams(search.toString());
+    if (ref) {
+      next.set('session', ref);
+      if (schedule) next.set('sessionTab', 'Batch Scheduling');
+      else next.delete('sessionTab');
+    } else {
+      next.delete('session');
+      next.delete('sessionTab');
+    }
     router.push(`${adminHref(`/admin/courses/${courseRef}`)}?${next}`, {
       scroll: false,
     });
@@ -175,6 +193,18 @@ export function CourseBuilder({ courseRef }: { courseRef: string }) {
                         <Pill>{s.published ? 'PUBLISHED' : 'DRAFT'}</Pill>
                       </div>
                       <div className="academic-actions">
+                        <button
+                          className="admin-button"
+                          onClick={() => sessionWorkspace(s.ref)}
+                        >
+                          Open session
+                        </button>
+                        <button
+                          className="admin-button secondary"
+                          onClick={() => sessionWorkspace(s.ref, true)}
+                        >
+                          Schedule Live Class
+                        </button>
                         <button
                           className="admin-button secondary"
                           disabled={mutation.busy || n === 0}
@@ -365,6 +395,29 @@ export function CourseBuilder({ courseRef }: { courseRef: string }) {
             />
           )}
         </>
+      )}
+      {selectedSession && !item && !structure && !courseEditor && (
+        <SessionBuilder
+          key={selectedSession.ref}
+          courseRef={courseRef}
+          section={selectedSession}
+          initialTab={search.get('sessionTab') || undefined}
+          onTabChange={(tab) => {
+            const next = new URLSearchParams(search.toString());
+            next.set('sessionTab', tab);
+            router.replace(
+              `${adminHref(`/admin/courses/${courseRef}`)}?${next}`,
+              { scroll: false },
+            );
+          }}
+
+          onClose={() => sessionWorkspace(null)}
+          onSaved={workspace.reload}
+          onItem={setItem}
+          onContent={() =>
+            setStructure({ kind: 'item', section: selectedSession })
+          }
+        />
       )}
       {item && (
         <ItemEditor

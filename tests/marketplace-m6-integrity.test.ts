@@ -541,9 +541,9 @@ test('M6 clean and pre-Marketplace populated upgrade preserve records and all 24
       finished_at: new Date(),
       rolled_back_at: null,
     }));
-    assert.deepEqual(requireMarketplaceHardeningBaseline(rows.slice(0, 24)), [
-      '20261119120000_marketplace_delivery_activation_guard',
-    ]);
+    // Historical task commands must refuse the new guided-session migration.
+    assert.throws(() => requireMarketplaceHardeningBaseline(rows.slice(0, 24)));
+    assert.throws(() => requireMarketplaceHardeningBaseline(rows.slice(0, 25)));
     assert.deepEqual(requireMarketplaceHardeningBaseline(rows), []);
     assert.throws(() => requireMarketplaceHardeningBaseline(rows.slice(0, 23)));
   } finally {

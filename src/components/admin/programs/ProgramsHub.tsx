@@ -89,8 +89,8 @@ export function ProgramsHub() {
           <li>
             <strong>6. Deliver Sessions</strong>
             <span>
-              Guided delivery: future sprint. Existing live-session tools remain
-              separate.
+              Open a Course’s session workspace to schedule Batches, configure
+              private live access and preview student visibility.
             </span>
           </li>
         </ol>
@@ -255,8 +255,9 @@ export function ProgramsHub() {
           <section className="admin-card programs-panel">
             <h2>Specialist administration</h2>
             <p>
-              The guided Batch, registration and delivery workflow is planned.
-              Use the existing tools for supported operations.
+              Guided Batch creation and registration remain planned. Schedule
+              existing Batches in each Course’s session workspace, and use
+              specialist tools for supported legacy operations.
             </p>
             <div className="academic-actions">
               <Link

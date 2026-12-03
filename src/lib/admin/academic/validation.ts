@@ -37,6 +37,7 @@ export const courseInput = z
   .strict();
 export const sectionInput = z
   .object({
+    objectives: z.array(text(300)).max(12).optional(),
     title: text(),
     description: text(2000).nullable(),
     published: z.boolean(),

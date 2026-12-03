@@ -126,6 +126,7 @@ export class AcademicCatalog extends AcademicCore {
         ref: h('section', s.id),
         title: s.title,
         description: s.description,
+        objectives: s.objectives,
         published: s.published,
         position: s.position,
         items: s.items.map((i) => ({

@@ -122,7 +122,9 @@ test(
         admin = await db.user.create({
           data: { clerkUserId: 'l4-admin', role: 'ADMIN' },
         });
-      const f = await academicFixture(db, A.id, 'l4domain');
+      const f = await academicFixture(db, A.id, 'l4domain', {
+        historicalSchema: isolated.schema,
+      });
       await db.batchInstructor.create({
         data: { batchId: f.batch.id, instructorId: I.id },
       });

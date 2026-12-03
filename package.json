@@ -83,7 +83,10 @@
     "test:m5": "playwright test --config=playwright.marketplace-m5.config.ts",
     "dev:marketplace-delivery": "NODE_OPTIONS=--conditions=react-server tsx scripts/marketplace/delivery-local.ts",
     "test:programs-v2:domain": "NODE_OPTIONS=--conditions=react-server tsx --test tests/programs-v2.test.ts",
-    "test:programs-v2": "NODE_OPTIONS=--conditions=react-server playwright test --config=playwright.programs-v2.config.ts"
+    "test:programs-v2": "NODE_OPTIONS=--conditions=react-server playwright test --config=playwright.programs-v2.config.ts",
+    "test:guided-sessions:domain": "NODE_OPTIONS=--conditions=react-server tsx --test tests/guided-sessions.test.ts",
+    "test:guided-sessions": "NODE_OPTIONS=--conditions=react-server playwright test --config=playwright.guided-sessions.config.ts",
+    "db:migrate:programs:local": "tsx scripts/programs/migrate-local.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.9.8",

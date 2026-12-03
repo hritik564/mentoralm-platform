@@ -125,4 +125,9 @@ export const migrationManifest = [
     checksum:
       'cc47eba37a962c018efe8d56d703b54d127dd1b95d34853058745d753f5cc827',
   },
+  {
+    name: '20261203120000_guided_live_classes',
+    checksum:
+      'fefdea44071dbb1f7a656ed32d21aa80a0c16bc2c44d30ad0f48830f891b8d51',
+  },
 ] as const;

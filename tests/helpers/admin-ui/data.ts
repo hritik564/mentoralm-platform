@@ -279,6 +279,7 @@ const courseDetail = {
     {
       ref: 'fixture_section_1',
       title: 'Getting started',
+      objectives: [],
       description: 'Learn, practise and apply.',
       published: true,
       position: 1,

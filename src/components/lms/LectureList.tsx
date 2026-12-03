@@ -11,7 +11,10 @@ export function LectureList({ courses }: { courses: LearningCourse[] }) {
     [status, setStatus] = useState('');
   const rows = courses.flatMap((course) =>
     course.sections.flatMap((section) =>
-      section.items.map((item) => ({ course, section, item })),
+      // Live classes use the separately authorized Batch schedule above.
+      section.items
+        .filter((item) => item.type !== 'LIVE_SESSION')
+        .map((item) => ({ course, section, item })),
     ),
   );
   const visible = rows.filter(

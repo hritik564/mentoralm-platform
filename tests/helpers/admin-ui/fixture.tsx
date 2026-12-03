@@ -10,6 +10,8 @@ import {
 import { AdminLists } from '@/components/admin/Lists';
 import { AdminBatchDetail } from '@/components/admin/BatchDetail';
 import { Settings, Users, Audit } from '@/components/admin/governance/Views';
+import { LiveClassList } from '@/components/lms/LiveClassList';
+import type { LiveClassList as LiveRows } from '@/lib/lms/live-classes';
 import { ProgramsHub } from '@/components/admin/programs/ProgramsHub';
 import { CourseBuilder } from '@/components/admin/academic/Builder';
 import { OperationalList } from '@/components/admin/operational/List';
@@ -24,6 +26,7 @@ import { FixtureRouter, usePathname } from './runtime';
 
 type Fixture = {
   theme: 'light' | 'dark';
+  liveClasses?: LiveRows;
   access: { authority: AdminAuthority | null; permissions: AdminPermission[] };
 };
 const element = document.getElementById('fixture-root')!;
@@ -77,9 +80,13 @@ function Surface() {
 createRoot(element).render(
   <DashboardTheme initialTheme={fixture.theme}>
     <FixtureRouter>
-      <AdminShell user={account} access={fixture.access}>
-        <Surface />
-      </AdminShell>
+      {location.pathname.startsWith('/learn/') ? (
+        <LiveClassList classes={fixture.liveClasses || []} />
+      ) : (
+        <AdminShell user={account} access={fixture.access}>
+          <Surface />
+        </AdminShell>
+      )}
     </FixtureRouter>
   </DashboardTheme>,
 );
