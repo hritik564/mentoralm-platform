@@ -267,6 +267,7 @@ const courseDetail = {
   title: 'AI Foundations',
   description: 'Build practical skills with guided learning and live classes.',
   programRef: 'fixture_program_1',
+  programTitle: 'AI Foundations',
   thumbnailPath: '/images/campus.webp',
   thumbnailAlt: 'Campus',
   publicPath: '/#programs',

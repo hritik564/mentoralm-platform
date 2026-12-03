@@ -15,6 +15,7 @@ import { State, Pill } from '../Primitives';
 import { CourseEditor, StructureEditor, Notice } from './forms';
 import { ItemEditor } from './ItemEditor';
 import type { Builder } from './types';
+import { curriculumGuide } from '@/lib/admin/curriculum-guide';
 export function CourseBuilder({ courseRef }: { courseRef: string }) {
   const search = useSearchParams(),
     router = useRouter(),
@@ -89,18 +90,20 @@ export function CourseBuilder({ courseRef }: { courseRef: string }) {
   }
   return (
     <>
-      <Link className="admin-back" href={adminHref('/admin/courses')}>
-        ← Programs &amp; Courses
+      <Link className="admin-back" href={adminHref('/admin/programs')}>
+        ← Programs
       </Link>
       <State {...workspace} />
       {c && (
         <>
           <div className="admin-page-heading">
             <div>
-              <span className="academic-eyebrow">Course workspace</span>
+              <span className="academic-eyebrow">
+                {c.programTitle || 'Independent Course'} / Course workspace
+              </span>
               <h1>{c.title}</h1>
               <p>
-                {c.sections.length} Sections ·{' '}
+                {c.sections.length} curriculum sessions ·{' '}
                 <Pill tone={c.published ? 'good' : 'neutral'}>
                   {c.published ? 'PUBLISHED' : 'DRAFT'}
                 </Pill>
@@ -123,6 +126,23 @@ export function CourseBuilder({ courseRef }: { courseRef: string }) {
             </div>
           </div>
           <Notice message={mutation.notice} />
+          <section
+            className="admin-card programs-readiness"
+            aria-label="Curriculum guidance"
+          >
+            <h2>Next: {curriculumGuide(c).next}</h2>
+            <p>
+              {curriculumGuide(c).sessions} curriculum sessions ·{' '}
+              {curriculumGuide(c).published} published ·{' '}
+              {curriculumGuide(c).drafts} drafts · {curriculumGuide(c).items}{' '}
+              content items
+            </p>
+            <p className="admin-muted">
+              Publish configured content, then its session, then the Course.
+              Draft content stays hidden. The server checks content validity on
+              publication; these counts are guidance, not approval.
+            </p>
+          </section>
           <CourseNavigation
             active={activeSection}
             certificates={certificates}
@@ -131,18 +151,24 @@ export function CourseBuilder({ courseRef }: { courseRef: string }) {
           {activeSection === 'curriculum' ? (
             <>
               <div className="academic-builder-note">
-                Course → Section → learning item. Publish configured items, then
-                Sections, then Course. Unpublished parents hide all descendants
-                from students. Learning history is retained; required content
-                changes can affect derived progress.
+                Organise your curriculum into sessions, then add lessons,
+                activities and resources. Curriculum sessions use existing
+                Sections; they do not schedule a live class. Live Session
+                content can have separate Batch occurrences in the existing
+                delivery tools. Unpublished parents hide descendants. Learning
+                history is retained.
               </div>
-              <div className="academic-builder" aria-label="Course curriculum">
+              <div
+                className="academic-builder"
+                role="region"
+                aria-label="Course curriculum"
+              >
                 {c.sections.map((s, n) => (
                   <section className="admin-card academic-section" key={s.ref}>
                     <header>
                       <div>
                         <span className="academic-eyebrow">
-                          Section {n + 1}
+                          Session {n + 1}
                         </span>
                         <h2>{s.title}</h2>
                         {s.description && <p>{s.description}</p>}
@@ -181,7 +207,7 @@ export function CourseBuilder({ courseRef }: { courseRef: string }) {
                             setStructure({ kind: 'section', section: s })
                           }
                         >
-                          Edit Section
+                          Edit session
                         </button>
                         <button
                           className="admin-button secondary"
@@ -195,8 +221,8 @@ export function CourseBuilder({ courseRef }: { courseRef: string }) {
                           }
                         >
                           {s.published
-                            ? 'Unpublish Section'
-                            : 'Publish Section'}
+                            ? 'Unpublish session'
+                            : 'Publish session'}
                         </button>
                         <button
                           className="admin-button secondary"
@@ -204,14 +230,14 @@ export function CourseBuilder({ courseRef }: { courseRef: string }) {
                             mutation.busy || s.published || s.items.length > 0
                           }
                           onClick={() => {
-                            if (confirm('Delete this empty draft Section?'))
+                            if (confirm('Delete this empty draft session?'))
                               void mutation.save(
                                 `${path}/sections/${s.ref}/delete`,
                                 { confirm: true },
                               );
                           }}
                         >
-                          Delete empty Section
+                          Delete empty session
                         </button>
                       </div>
                     </header>
@@ -283,28 +309,31 @@ export function CourseBuilder({ courseRef }: { courseRef: string }) {
                     </ol>
                     {!s.items.length && (
                       <p className="admin-empty">
-                        No learning items. Add and configure the first item.
+                        No content yet. Add and configure the first lesson or
+                        activity.
                       </p>
                     )}
                     <button
                       className="admin-button secondary"
                       onClick={() => setStructure({ kind: 'item', section: s })}
                     >
-                      Add learning item
+                      Add content
                     </button>
                   </section>
                 ))}
               </div>
               {!c.sections.length && (
                 <section className="admin-card">
-                  <p>No Sections yet. Start the curriculum below.</p>
+                  <p>
+                    No curriculum sessions yet. Start your first session below.
+                  </p>
                 </section>
               )}
               <button
                 className="admin-button academic-add-section"
                 onClick={() => setStructure({ kind: 'section' })}
               >
-                Add Section
+                Add session
               </button>
             </>
           ) : (
@@ -325,6 +354,7 @@ export function CourseBuilder({ courseRef }: { courseRef: string }) {
           {structure && (
             <StructureEditor
               kind={structure.kind}
+              sessionLabels
               courseRef={courseRef}
               sectionRef={structure.section?.ref}
               initial={

@@ -5,177 +5,315 @@ import { useRouter } from 'next/navigation';
 import { adminHref } from '@/lib/platform/domains';
 import { useAdminAccess } from '../AdminShell';
 import { useAdminData } from '../client';
-import { State, Pill } from '../Primitives';
+import { State, Pill, Pager } from '../Primitives';
 import { TitleEditor, CourseEditor } from '../academic/forms';
 import type { Programs, Courses } from '../academic/types';
 
 export function ProgramsHub() {
   const router = useRouter();
   const { permissions } = useAdminAccess();
-  const canManageAcademic = permissions.includes('ACADEMICS_MANAGE');
-  const canManageMarketplace = permissions.includes('MARKETPLACE_MANAGE');
-  const canManageBatches = permissions.includes('BATCHES_MANAGE');
+  const academic = permissions.includes('ACADEMICS_MANAGE');
   const [search, setSearch] = useState('');
-  const [submitted, setSubmitted] = useState('');
-  const [selected, setSelected] = useState<{ ref: string; title: string } | null>(null);
-  const [create, setCreate] = useState<'program' | 'course' | null>(null);
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [coursePage, setCoursePage] = useState(1);
+  const [selected, setSelected] = useState<{
+    ref: string;
+    title: string;
+  } | null>(null);
+  const [editor, setEditor] = useState<
+    'program' | 'edit-program' | 'course' | null
+  >(null);
   const programs = useAdminData<Programs>(
-    canManageAcademic ? `academic/programs?page=1&q=${encodeURIComponent(submitted)}` : null,
-  );
-  const courses = useAdminData<Courses>(
-    canManageAcademic && selected
-      ? `academic/courses?program=${encodeURIComponent(selected.ref)}&page=1`
+    academic
+      ? `academic/programs?page=${page}&q=${encodeURIComponent(query)}`
       : null,
   );
+  const courses = useAdminData<Courses>(
+    academic && selected
+      ? `academic/courses?program=${encodeURIComponent(selected.ref)}&page=${coursePage}`
+      : null,
+  );
+  function select(program: { ref: string; title: string }) {
+    setSelected(program);
+    setCoursePage(1);
+  }
   return (
-    <div className="marketplace-admin">
+    <div className="programs-workspace">
       <div className="admin-page-heading">
         <div>
-          <p className="admin-eyebrow">Learning operations</p>
+          <p className="admin-eyebrow">Learning / Programs</p>
           <h1>Programs</h1>
-          <p>One place to organise a program, its courses, school batches and teaching.</p>
+          <p>
+            Organise a learning pathway. Give each Course its own curriculum,
+            then deliver it to multiple Batches.
+          </p>
         </div>
-        {canManageAcademic && (
-          <button className="admin-button" type="button" onClick={() => setCreate('program')}>
-            + Create Program
+        {academic && (
+          <button className="admin-button" onClick={() => setEditor('program')}>
+            Create Program
           </button>
         )}
       </div>
-      <div className="admin-card" style={{ padding: 24, marginBottom: 20 }}>
-        <h2>How program setup works</h2>
-        <p className="admin-muted">
-          First create a Program. Add its Basic and Advanced Courses, then assign a Batch to
-          deliver the right curriculum to each school. Course publication and student
-          access remain separate, deliberate actions.
-        </p>
-        <ol style={{ display: 'grid', gap: 8, paddingLeft: 22, marginTop: 16 }}>
-          <li><strong>Program</strong> — name and organise the learning pathway.</li>
-          <li><strong>Courses</strong> — build and publish the curriculum.</li>
-          <li><strong>Batches</strong> — schedule school-specific teaching cohorts.</li>
-          <li><strong>Registration</strong> — school-specific enrollment links are being built; do not enroll students through an unapproved shortcut.</li>
-          <li><strong>Sessions</strong> — schedule classes and publish eligible learning materials.</li>
+      <section
+        className="admin-card programs-guide"
+        aria-label="Program setup guide"
+      >
+        <h2>Your setup journey</h2>
+        <ol>
+          <li>
+            <strong>1. Create Program</strong>
+            <span>Name the learning pathway.</span>
+          </li>
+          <li>
+            <strong>2. Add Courses</strong>
+            <span>Basic and Advanced can publish independently.</span>
+          </li>
+          <li>
+            <strong>3. Build Curriculum</strong>
+            <span>Organise sessions and configure learning content.</span>
+          </li>
+          <li>
+            <strong>4. Create Batches</strong>
+            <span>
+              Guided setup: future sprint. Existing Batch administration remains
+              available.
+            </span>
+          </li>
+          <li>
+            <strong>5. Configure Registration</strong>
+            <span>
+              Future sprint. No school registration integration is enabled here.
+            </span>
+          </li>
+          <li>
+            <strong>6. Deliver Sessions</strong>
+            <span>
+              Guided delivery: future sprint. Existing live-session tools remain
+              separate.
+            </span>
+          </li>
         </ol>
-      </div>
-      {!canManageAcademic ? (
-        <section className="admin-card" style={{ padding: 24 }}>
+      </section>
+      {!academic ? (
+        <section className="admin-card programs-panel">
           <h2>Academic management access required</h2>
-          <p>You need ACADEMICS_MANAGE to create Programs and Courses. Existing marketplace permissions do not grant academic rights.</p>
-          {canManageMarketplace && (
-            <Link className="admin-button secondary" href={adminHref('/admin/marketplace')}>
-              Open public catalogue
-            </Link>
-          )}
+          <p>Your permissions do not include Program or Course authoring.</p>
         </section>
       ) : (
         <>
-          <section className="admin-card" style={{ padding: 24, marginBottom: 20 }}>
-            <h2>Choose a Program</h2>
-            <form
-              className="admin-filters"
-              onSubmit={(event) => {
-                event.preventDefault();
-                setSubmitted(search);
-              }}
+          <div className="programs-layout">
+            <section
+              className="admin-card programs-panel"
+              aria-label="Program directory"
             >
-              <label className="admin-search-field">
-                <span className="sr-only">Search Programs</span>
-                <input value={search} maxLength={100}
-                  placeholder="Find a Program…" onChange={(event) => setSearch(event.target.value)} />
-              </label>
-              <button className="admin-button secondary">Search</button>
-            </form>
-            <State {...programs} />
-            <div style={{ display: 'grid', gap: 12, marginTop: 16 }}>
-              {programs.data?.rows.map((program) => (
-                <button key={program.ref} type="button"
-                  className="admin-card"
-                  aria-pressed={selected?.ref === program.ref}
-                  onClick={() => setSelected({ ref: program.ref, title: program.title })}
-                  style={{
-                    textAlign: 'left', padding: 16, cursor: 'pointer',
-                    outline: selected?.ref === program.ref ? '2px solid var(--admin-accent, #704ac5)' : undefined,
-                  }}>
-                  <strong>{program.title}</strong>
-                  <span className="admin-muted" style={{ display: 'block' }}>
-                    {program.courses} {program.courses === 1 ? 'course' : 'courses'} · Open program setup
-                  </span>
-                </button>
-              ))}
-            </div>
-            {programs.data && programs.data.rows.length === 0 && (
-              <p className="admin-empty">No matching Programs. Create one to begin.</p>
-            )}
-            {programs.data && programs.data.total > programs.data.rows.length && (
-              <p className="admin-muted">
-                Showing the first page. Search by name to find another Program.
-              </p>
-            )}
-          </section>
-          {selected && (
-            <section className="admin-card" style={{ padding: 24 }}>
-              <div className="admin-page-heading">
-                <div>
-                  <p className="admin-eyebrow">Selected Program</p>
-                  <h2>{selected.title}</h2>
-                  <p>Courses share a Program, but each keeps its own curriculum and publication status.</p>
-                </div>
-                <button className="admin-button" type="button" onClick={() => setCreate('course')}>
-                  + Add Course
-                </button>
-              </div>
-              <State {...courses} />
-              <div style={{ display: 'grid', gap: 10, marginTop: 12 }}>
-                {courses.data?.rows.map((course) => (
-                  <div className="admin-card" key={course.ref}
-                    style={{ padding: 16, display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-                    <div>
-                      <strong>{course.title}</strong>
-                      <div style={{ marginTop: 5 }}>
-                        <Pill tone={course.published ? 'good' : 'neutral'}>
-                          {course.published ? 'PUBLISHED' : 'DRAFT'}
-                        </Pill>
-                        <span className="admin-muted" style={{ marginLeft: 10 }}>
-                          {course.sections} sections
+              <h2>Choose a Program</h2>
+              <form
+                className="programs-search"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setQuery(search);
+                  setPage(1);
+                }}
+              >
+                <label htmlFor="program-search">Search Programs</label>
+                <input
+                  id="program-search"
+                  value={search}
+                  maxLength={100}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Find a Program…"
+                />
+                <button className="admin-button secondary">Search</button>
+              </form>
+              <State {...programs} />
+              {!programs.loading && !programs.error && programs.data && (
+                <>
+                  <div className="programs-list">
+                    {programs.data.rows.map((program) => (
+                      <button
+                        type="button"
+                        className="programs-choice"
+                        key={program.ref}
+                        aria-pressed={selected?.ref === program.ref}
+                        onClick={() => select(program)}
+                      >
+                        <strong>{program.title}</strong>
+                        <span>
+                          {program.courses}{' '}
+                          {program.courses === 1 ? 'Course' : 'Courses'}
                         </span>
-                      </div>
-                    </div>
-                    <Link className="admin-button secondary" href={adminHref(`/admin/courses/${course.ref}?tab=curriculum`)}>
-                      Build curriculum →
-                    </Link>
+                      </button>
+                    ))}
                   </div>
-                ))}
-              </div>
-              {courses.data && courses.data.rows.length === 0 && (
-                <p className="admin-empty">No Courses yet. Add Basic or Advanced to this Program.</p>
+                  {!programs.data.rows.length && (
+                    <p className="admin-empty">
+                      No matching Programs. Create one to begin.
+                    </p>
+                  )}
+                  <Pager
+                    page={page}
+                    total={programs.data.total}
+                    onPage={setPage}
+                  />
+                </>
               )}
-              <div className="academic-actions" style={{ marginTop: 20 }}>
-                {canManageBatches && (
-                  <Link className="admin-button secondary" href={adminHref('/admin/batches')}>
-                    Manage school batches →
-                  </Link>
-                )}
-                {canManageMarketplace && (
-                  <Link className="admin-button secondary" href={adminHref('/admin/marketplace')}>
-                    Manage public catalogue →
-                  </Link>
-                )}
-              </div>
-              <p className="admin-muted" style={{ marginTop: 12 }}>
-                Marketplace publication does not itself enroll students or grant LMS access.
-                School registration links and the unified delivery workflow will be enabled
-                only after their separate authorization and security checks pass.
-              </p>
             </section>
-          )}
+            <section
+              className="admin-card programs-panel"
+              aria-label="Selected Program"
+            >
+              {!selected ? (
+                <>
+                  <h2>Start with a Program</h2>
+                  <p>
+                    Choose a Program or create one, then add the Courses
+                    students will learn.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <div className="admin-page-heading">
+                    <div>
+                      <p className="admin-eyebrow">Selected Program</p>
+                      <h2>{selected.title}</h2>
+                      <p>
+                        Each Course owns its curriculum and publication status.
+                      </p>
+                    </div>
+                    <div className="academic-actions">
+                      <button
+                        className="admin-button secondary"
+                        onClick={() => setEditor('edit-program')}
+                      >
+                        Edit Program
+                      </button>
+                      <button
+                        className="admin-button"
+                        onClick={() => setEditor('course')}
+                      >
+                        Add Course
+                      </button>
+                    </div>
+                  </div>
+                  <State {...courses} />
+                  {!courses.loading && !courses.error && courses.data && (
+                    <>
+                      <ul className="programs-courses">
+                        {courses.data.rows.map((course) => (
+                          <li key={course.ref}>
+                            <div>
+                              <h3>{course.title}</h3>
+                              <Pill
+                                tone={course.published ? 'good' : 'neutral'}
+                              >
+                                {course.published ? 'PUBLISHED' : 'DRAFT'}
+                              </Pill>
+                              <p className="admin-muted">
+                                {course.sections} curriculum sessions ·{' '}
+                                {course.enrollments} Enrollments
+                              </p>
+                            </div>
+                            <Link
+                              className="admin-button secondary"
+                              href={
+                                adminHref(`/admin/courses/${course.ref}`) +
+                                '?tab=curriculum'
+                              }
+                            >
+                              Build curriculum
+                              <span className="sr-only">
+                                {' '}
+                                for {course.title}
+                              </span>{' '}
+                              →
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                      {!courses.data.rows.length && (
+                        <p className="admin-empty">
+                          No Courses yet. Add your first Course to this Program.
+                        </p>
+                      )}
+                      <Pager
+                        page={coursePage}
+                        total={courses.data.total}
+                        onPage={setCoursePage}
+                      />
+                    </>
+                  )}
+                  <p className="programs-boundary">
+                    Creating a Program or publishing a Course does not enroll
+                    students, take payment, or grant LMS access. Program names
+                    organise learning; Courses control academic publication.
+                  </p>
+                </>
+              )}
+            </section>
+          </div>
+          <section className="admin-card programs-panel">
+            <h2>Specialist administration</h2>
+            <p>
+              The guided Batch, registration and delivery workflow is planned.
+              Use the existing tools for supported operations.
+            </p>
+            <div className="academic-actions">
+              <Link
+                className="admin-button secondary"
+                href={adminHref('/admin/courses')}
+              >
+                All Courses
+              </Link>
+              {permissions.includes('BATCHES_MANAGE') && (
+                <>
+                  <Link
+                    className="admin-button secondary"
+                    href={adminHref('/admin/batches')}
+                  >
+                    Existing Batches
+                  </Link>
+                  <Link
+                    className="admin-button secondary"
+                    href={adminHref('/admin/learning/classes')}
+                  >
+                    Existing Live Sessions
+                  </Link>
+                </>
+              )}
+              {permissions.includes('MARKETPLACE_MANAGE') && (
+                <Link
+                  className="admin-button secondary"
+                  href={adminHref('/admin/marketplace')}
+                >
+                  Public catalogue
+                </Link>
+              )}
+            </div>
+          </section>
         </>
       )}
-      {create === 'program' && (
-        <TitleEditor kind="programs" onClose={() => setCreate(null)}
-          onSaved={() => { programs.reload(); setSelected(null); }} />
+      {(editor === 'program' || (editor === 'edit-program' && selected)) && (
+        <TitleEditor
+          kind="programs"
+          initial={editor === 'edit-program' ? selected! : undefined}
+          onClose={() => setEditor(null)}
+          onSaved={(ref, title) => {
+            programs.reload();
+            select({ ref, title: title || selected?.title || 'Program' });
+          }}
+        />
       )}
-      {create === 'course' && selected && (
-        <CourseEditor programId={selected.ref} onClose={() => setCreate(null)}
-          onSaved={(ref) => router.push(adminHref(`/admin/courses/${ref}?tab=curriculum`))} />
+      {editor === 'course' && selected && (
+        <CourseEditor
+          key={selected.ref}
+          programId={selected.ref}
+          programTitle={selected.title}
+          onClose={() => setEditor(null)}
+          onSaved={(ref) =>
+            router.push(adminHref(`/admin/courses/${ref}`) + '?tab=curriculum')
+          }
+        />
       )}
     </div>
   );

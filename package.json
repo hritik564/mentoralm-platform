@@ -81,7 +81,9 @@
     "test:m6:domain": "NODE_OPTIONS=--conditions=react-server tsx --test tests/marketplace-m6*.test.ts",
     "test:m5:domain": "NODE_OPTIONS=--conditions=react-server tsx --test tests/marketplace-m5*.test.ts",
     "test:m5": "playwright test --config=playwright.marketplace-m5.config.ts",
-    "dev:marketplace-delivery": "NODE_OPTIONS=--conditions=react-server tsx scripts/marketplace/delivery-local.ts"
+    "dev:marketplace-delivery": "NODE_OPTIONS=--conditions=react-server tsx scripts/marketplace/delivery-local.ts",
+    "test:programs-v2:domain": "NODE_OPTIONS=--conditions=react-server tsx --test tests/programs-v2.test.ts",
+    "test:programs-v2": "NODE_OPTIONS=--conditions=react-server playwright test --config=playwright.programs-v2.config.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.9.8",

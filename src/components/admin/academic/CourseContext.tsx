@@ -81,7 +81,7 @@ export function CourseContext({
             <dd>{course.published ? 'Published' : 'Draft'}</dd>
           </div>
           <div>
-            <dt>Sections</dt>
+            <dt>Curriculum sessions</dt>
             <dd>{course.sections.length}</dd>
           </div>
           <div>

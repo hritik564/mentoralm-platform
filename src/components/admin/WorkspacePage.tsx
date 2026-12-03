@@ -1,4 +1,5 @@
 import 'server-only';
+import type { AdminPermission } from '@/generated/prisma/client';
 import Link from 'next/link';
 import type { AdminWorkspaceId } from '@/lib/admin/navigation';
 import { workspacePermissions } from '@/lib/admin/navigation';
@@ -12,9 +13,11 @@ export async function WorkspacePage({
   kind,
   children,
   batchOnly = false,
+  permission,
 }: {
   kind: AdminWorkspaceId;
   batchOnly?: boolean;
+  permission?: AdminPermission;
   children: React.ReactNode;
 }) {
   try {
@@ -22,7 +25,11 @@ export async function WorkspacePage({
     await requireAnyAdminPermission(
       getDatabase(),
       actor.id,
-      batchOnly ? ['BATCHES_MANAGE'] : workspacePermissions(kind),
+      permission
+        ? [permission]
+        : batchOnly
+          ? ['BATCHES_MANAGE']
+          : workspacePermissions(kind),
     );
   } catch (error) {
     if (!(error instanceof StudentError) || error.code !== 'FORBIDDEN')

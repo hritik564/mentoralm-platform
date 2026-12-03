@@ -71,6 +71,7 @@ test.beforeAll(async () => {
       'admin-operational.css',
       'admin-workspaces.css',
       'admin-learning.css',
+      'admin-programs.css',
       'admin-marketplace.css',
     ].map((name) => readFile(join(repoRoot, 'src/styles', name), 'utf8')),
   );
@@ -309,14 +310,12 @@ test('seven primary destinations and existing creation/navigation workflows', as
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page).toHaveURL(/\/admin\/courses$/);
-  await page
-    .getByRole('group', { name: 'Detail sections', exact: true })
-    .getByRole('button', { name: 'Programs', exact: true })
-    .click();
-  await page
-    .getByRole('group', { name: 'Detail sections', exact: true })
-    .getByRole('button', { name: 'Courses', exact: true })
-    .click();
+  await expect(
+    page.getByRole('link', {
+      name: 'Open guided Programs workspace →',
+      exact: true,
+    }),
+  ).toHaveAttribute('href', '/admin/programs');
   await ready(page);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   // Same-document navigation preserves the mounted component, matching a
@@ -464,7 +463,7 @@ test('Learning exposes four primary areas, three creation actions and compact at
   );
   const areas = page.locator('section[aria-label="Learning areas"]');
   await expect(areas.getByRole('heading', { level: 2 })).toHaveText([
-    'Courses',
+    'Programs',
     'Batches',
     'Live Classes',
     'Recordings',
@@ -499,7 +498,7 @@ test('Learning exposes four primary areas, three creation actions and compact at
       page
         .getByRole('navigation', { name: 'Learning workspace', exact: true })
         .getByRole('link'),
-    ).toHaveText(['Courses', 'Batches', 'Live Classes', 'Recordings']);
+    ).toHaveText(['Programs', 'Batches', 'Live Classes', 'Recordings']);
   }
 });
 
@@ -877,7 +876,7 @@ test('academics-only scope retains Courses without Marketplace and excludes Batc
   await ready(page);
   const areas = page.locator('section[aria-label="Learning areas"]');
   await expect(areas.getByRole('heading', { level: 2 })).toHaveText([
-    'Courses',
+    'Programs',
   ]);
   await expect(areas.getByRole('link', { name: /Marketplace/ })).toHaveCount(0);
   await expect(

@@ -107,6 +107,14 @@ export class AcademicCatalog extends AcademicCore {
       title: c.title,
       description: c.description,
       programRef: c.programId ? h('program', c.programId) : null,
+      programTitle: c.programId
+        ? (
+            await this.db.program.findUnique({
+              where: { id: c.programId },
+              select: { title: true },
+            })
+          )?.title || null
+        : null,
       thumbnailPath: c.thumbnailPath,
       thumbnailAlt: c.thumbnailAlt,
       publicPath: c.publicPath,
