@@ -6,7 +6,7 @@
 
 1. Approve documented legal basis, school sponsorship authority and guardian/adult identity/consent verification, notices, withdrawal/correction, retention/deletion and incident response.
 2. Resolve all `PROGRAMS-V2-OPEN-BLOCKERS.md` items, including real Clerk staging, trusted ingress limits, durable media and provider handoff.
-3. Pin a reviewed commit and artifact; require green typecheck, lint, Prisma validation, full required browser/domain suites and security review. The current build's Marketplace M2–M6 browser startup issue must be resolved and those suites rerun.
+3. Pin a reviewed commit and artifact; require green typecheck, lint, Prisma validation, full required browser/domain suites and security review. Sprint 07 verified Marketplace M1–M6 browser coverage: M1 4 tests, M2 6, M3–M6 one each (14 total). M2–M6 first refused a mismatched public-config build, then passed against a safe test-origin optimized build. This is local Development evidence, not deployed staging/provider verification.
 4. Ensure no Production payment activation or real school enrollment is included without a separately approved launch plan.
 
 ## Provider readiness checklist
@@ -46,3 +46,9 @@
 Verify public domain TLS; canonical Admin/LMS host routing; authenticated and unauthenticated route behavior; current user identity isolation; one read-only course listing; no unauthorized Enrollment or recording; private media denial on wrong Batch; rate-limit behavior; structured redacted logs; alert delivery; migration ledger; backup schedule and a documented restore rehearsal. No destructive reset or seeded real student data.
 
 **No step above has been executed against Production.**
+
+## Sprint 07 accelerated readiness assessment
+
+- **VERIFIED local test resources:** guarded loopback PostgreSQL `*_test` database with separate local Development database, fresh `d4_<24 hex>` schema support, existing Clerk Development integration, local Playwright/Next server bound to `127.0.0.1`, and `pg_dump`/`pg_restore`/`psql` client tools available. No secret values are included in this report.
+- **NOT a deployed staging-equivalent:** there is no verified staging hostname/runtime, isolated staging Clerk environment, trusted public ingress, production-like shared rate limiter, durable private media store, or real Webinar.gg test room. The local/test config validator deliberately rejects Production-only Upstash, Better Stack and Replit bootstrap settings.
+- **READY FOR OWNER APPROVAL (specification only):** a non-public Replit staging deployment, isolated database/roles, dedicated Clerk Development test identities, trusted ingress/rate-limit test, private media bucket with lifecycle, synthetic Webinar.gg account, and redacted staging logs/alerts. This task did not provision paid services or publish an endpoint.
