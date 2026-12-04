@@ -4,6 +4,7 @@ import { entitledStudentWhere } from './entitlement';
 import { courseAccessWhere } from './learning';
 import { webinarUrl, joinWindow, configuredJoinMinutes } from './live-policy';
 import type { Directory } from '../admin/directory';
+import { createWebinarJoinUrl, type WebinarJoinIdentity } from './webinar-gg';
 function validContext(row: {
   course: { id: string; programId: string | null } | null;
   item: { section: { courseId: string } } | null;
@@ -25,6 +26,7 @@ export class LiveClasses {
     private userId: string,
     private now = () => new Date(),
     private directory?: Directory,
+    private providerJoin: typeof createWebinarJoinUrl = createWebinarJoinUrl,
   ) {}
   private where() {
     const now = this.now();
@@ -158,7 +160,7 @@ export class LiveClasses {
         joinWindow(s.startsAt, s.endsAt, now, configuredJoinMinutes()),
     }));
   }
-  async join(id: string) {
+  async join(id: string, identity?: WebinarJoinIdentity) {
     if (!/^[A-Za-z0-9_-]{1,100}$/.test(id)) throw new StudentError('NOT_FOUND');
     const row = await this.db.batchSession.findFirst({
       where: { id, ...this.where() },
@@ -169,7 +171,9 @@ export class LiveClasses {
         batch: { select: { courseId: true, programId: true } },
         course: { select: { id: true, programId: true } },
         item: { select: { section: { select: { courseId: true } } } },
-        liveAccess: { select: { meetingUrl: true } },
+        liveAccess: {
+          select: { meetingUrl: true, providerWebinarId: true },
+        },
       },
     });
     if (!row || !validContext(row)) throw new StudentError('NOT_FOUND');
@@ -178,6 +182,18 @@ export class LiveClasses {
       !joinWindow(row.startsAt, row.endsAt, this.now(), configuredJoinMinutes())
     )
       throw new StudentError('FORBIDDEN');
+    if (row.liveAccess?.providerWebinarId) {
+      if (!identity || !row.liveAccess.meetingUrl)
+        throw new StudentError('UNAVAILABLE');
+      return {
+        url: await this.providerJoin({
+          webinarId: row.liveAccess.providerWebinarId,
+          baseUrl: row.liveAccess.meetingUrl,
+          identity,
+          now: this.now(),
+        }),
+      };
+    }
     try {
       return { url: webinarUrl(row.liveAccess?.meetingUrl || '') };
     } catch {
