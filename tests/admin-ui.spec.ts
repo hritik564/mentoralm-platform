@@ -71,6 +71,7 @@ test.beforeAll(async () => {
       'admin-operational.css',
       'admin-workspaces.css',
       'admin-learning.css',
+      'admin-programs.css',
       'admin-marketplace.css',
     ].map((name) => readFile(join(repoRoot, 'src/styles', name), 'utf8')),
   );
@@ -309,14 +310,12 @@ test('seven primary destinations and existing creation/navigation workflows', as
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page).toHaveURL(/\/admin\/courses$/);
-  await page
-    .getByRole('group', { name: 'Detail sections', exact: true })
-    .getByRole('button', { name: 'Programs', exact: true })
-    .click();
-  await page
-    .getByRole('group', { name: 'Detail sections', exact: true })
-    .getByRole('button', { name: 'Courses', exact: true })
-    .click();
+  await expect(
+    page.getByRole('link', {
+      name: 'Open guided Programs workspace →',
+      exact: true,
+    }),
+  ).toHaveAttribute('href', '/admin/programs');
   await ready(page);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   // Same-document navigation preserves the mounted component, matching a
@@ -464,7 +463,7 @@ test('Learning exposes four primary areas, three creation actions and compact at
   );
   const areas = page.locator('section[aria-label="Learning areas"]');
   await expect(areas.getByRole('heading', { level: 2 })).toHaveText([
-    'Courses',
+    'Programs',
     'Batches',
     'Live Classes',
     'Recordings',
@@ -499,7 +498,7 @@ test('Learning exposes four primary areas, three creation actions and compact at
       page
         .getByRole('navigation', { name: 'Learning workspace', exact: true })
         .getByRole('link'),
-    ).toHaveText(['Courses', 'Batches', 'Live Classes', 'Recordings']);
+    ).toHaveText(['Programs', 'Batches', 'Live Classes', 'Recordings']);
   }
 });
 
@@ -593,20 +592,26 @@ test('Course sections retain curriculum and scope existing review and certificat
   await expect(sections.getByRole('button')).toHaveText([
     'Overview',
     'Curriculum',
+    'Materials & Recordings',
     'Batches',
     'Classes',
     'Assignments',
     'Assessments',
     'Resources',
+    'Marketplace',
+    'Publication Readiness',
     'Certificates',
   ]);
   for (const [key, label, heading] of [
     ['curriculum', 'Curriculum', 'Getting started'],
-    ['batches', 'Batches', 'Compatible batches'],
+    ['materials', 'Materials & Recordings', 'Materials & recordings'],
+    ['batches', 'Batches', 'School Batches'],
     ['classes', 'Classes', 'Course classes'],
     ['assignments', 'Assignments', 'Course assignments'],
     ['assessments', 'Assessments', 'Course assessments'],
     ['resources', 'Resources', 'Course resources'],
+    ['marketplace', 'Marketplace', 'Marketplace offerings for this Course'],
+    ['readiness', 'Publication Readiness', 'Independent publication gates'],
     ['certificates', 'Certificates', 'Course certificates'],
     ['overview', 'Overview', 'Course overview'],
   ]) {
@@ -661,7 +666,11 @@ test('Course sections retain curriculum and scope existing review and certificat
   ).toHaveAttribute('href', '/admin/attendance?course=fixture_course_1');
   await page.goto('/admin/courses/fixture_course_1?tab=batches');
   await ready(page);
-  await page.getByRole('link', { name: 'Open Batch →', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: 'Create School Batch', exact: true }),
+  ).toBeVisible();
+  // Course Batches now stays in Programs; the retained specialist URL remains functional.
+  await page.goto('/admin/batches/fixture_batch_1');
   await expect(page).toHaveURL(/\/admin\/batches\/fixture_batch_1$/);
   await ready(page);
   await expect(
@@ -769,11 +778,14 @@ test('Batch contextual Attendance, Assignments and Recordings reuse existing ope
     page.getByRole('heading', { name: 'Ready recording class', exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Publish unavailable', exact: true }),
+    page.getByRole('button', { name: 'Publish recording', exact: true }),
   ).toBeDisabled();
   await expect(
-    page.getByRole('button', { name: 'Upload unavailable', exact: true }),
-  ).toBeDisabled();
+    page.getByText(/Private recording storage is not configured/i),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Upload recording', exact: true }),
+  ).toHaveCount(0);
 });
 
 test('Live Classes groups existing sessions and opens the same Batch scheduling workflow', async ({
@@ -877,7 +889,7 @@ test('academics-only scope retains Courses without Marketplace and excludes Batc
   await ready(page);
   const areas = page.locator('section[aria-label="Learning areas"]');
   await expect(areas.getByRole('heading', { level: 2 })).toHaveText([
-    'Courses',
+    'Programs',
   ]);
   await expect(areas.getByRole('link', { name: /Marketplace/ })).toHaveCount(0);
   await expect(

@@ -1,5 +1,6 @@
 import 'server-only';
 import { StudentError } from '../student/errors';
+import { platformEnvironment } from './config';
 import { upstashCommand } from './upstash';
 
 export type MarketplaceSnapshot = {
@@ -17,6 +18,11 @@ export interface MarketplaceGeneration {
 export type UpstashCommand = (command: readonly string[]) => Promise<unknown>;
 export const MARKETPLACE_GENERATION_KEY =
   'mentoralm:production:marketplace:public:v2';
+function marketplaceGenerationKey() {
+  return platformEnvironment() === 'staging'
+    ? 'mentoralm:staging:marketplace:public:v2'
+    : MARKETPLACE_GENERATION_KEY;
+}
 export const MARKETPLACE_PENDING_LIMIT = 64;
 const MAX_GENERATION = '9223372036854775807';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -170,7 +176,7 @@ export class UpstashMarketplaceGeneration implements MarketplaceGeneration {
         'EVAL',
         marketplaceGenerationScripts[script],
         '1',
-        MARKETPLACE_GENERATION_KEY,
+        marketplaceGenerationKey(),
         ...args,
       ]);
     } catch {

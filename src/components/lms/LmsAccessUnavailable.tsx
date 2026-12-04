@@ -5,7 +5,13 @@ import { useState } from 'react';
 import { TicketComposer } from './LmsSupport';
 import { studentRequest } from '@/lib/dashboard/student-client';
 import { websiteHref, lmsHref } from '@/lib/platform/domains';
-export function LmsAccessUnavailable({ retryUrl }: { retryUrl?: string }) {
+export function LmsAccessUnavailable({
+  retryUrl,
+  registrationPending = false,
+}: {
+  retryUrl?: string;
+  registrationPending?: boolean;
+}) {
   const { signOut } = useClerk();
   const [contact, setContact] = useState(false),
     [notice, setNotice] = useState(''),
@@ -21,7 +27,9 @@ export function LmsAccessUnavailable({ retryUrl }: { retryUrl?: string }) {
       <p role="status">
         {retryUrl
           ? 'We couldn’t open your learning workspace right now. Please try again in a moment.'
-          : 'Learning access isn’t enabled for this account yet.'}
+          : registrationPending
+            ? 'Your school registration is awaiting review. Learning access will be available only if enrollment and account access are approved.'
+            : 'Learning access isn’t enabled for this account yet.'}
       </p>
       <div className="lms-account-actions">
         {retryUrl ? (

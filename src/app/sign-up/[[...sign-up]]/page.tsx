@@ -15,6 +15,8 @@ export default async function Page({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const destination = dashboardDestination((await searchParams).redirect_url);
+  if (destination === '/school-registration')
+    redirect('/school-registration/sign-up');
   if (isAuthConfigured() && (await auth()).userId) redirect(destination);
   return <AuthEntry mode="sign-up" destination={destination} />;
 }

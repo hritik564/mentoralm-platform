@@ -131,6 +131,30 @@ export class AdminMarketplace extends AcademicCore {
     if (!row) throw new StudentError('NOT_FOUND');
     return adminOffering(row);
   }
+  async forCourse(
+    courseId: string,
+    query: Record<string, string | undefined> = {},
+  ): Promise<AdminOfferingList> {
+    await this.authorize();
+    const p = parseInput(
+      marketplaceListInput.pick({ page: true, status: true }),
+      query,
+    );
+    const where: Prisma.MarketplaceOfferingWhereInput = {
+      courseId,
+      ...(p.status ? { publicationStatus: p.status } : {}),
+    };
+    const [rows, total] = await Promise.all([
+      this.db.marketplaceOffering.findMany({
+        where,
+        skip: (p.page - 1) * 20,
+        take: 20,
+        orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+      }),
+      this.db.marketplaceOffering.count({ where }),
+    ]);
+    return { page: p.page, total, rows: rows.map(adminOffering) };
+  }
   async courses(query: Record<string, string | undefined> = {}) {
     await this.authorize();
     const p = parseInput(marketplaceListInput.pick({ q: true }), query);

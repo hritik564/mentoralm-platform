@@ -7,22 +7,25 @@ import { useAdminData } from '../client';
 import { State, Table, Pager, Pill, Tabs } from '../Primitives';
 import { useAdminCreateDialog } from '../useCreateDialog';
 import { TitleEditor, CourseEditor, Field } from './forms';
-import type { Programs, Courses, Activities, Banks, Choices } from './types';
+import type { Courses, Activities, Banks, Choices } from './types';
 export function AcademicWorkspace() {
   return (
     <>
       <div className="admin-page-heading">
         <div>
-          <h1>Programs &amp; Courses</h1>
+          <h1>All Courses</h1>
           <p>
             Manage the academic catalog and build the same content students
             learn from.
           </p>
         </div>
       </div>
-      <Tabs labels={['Courses', 'Programs']}>
-        {(tab) => (tab === 'Courses' ? <CourseList /> : <ProgramList />)}
-      </Tabs>
+      <p>
+        <Link className="admin-text-link" href={adminHref('/admin/programs')}>
+          Open guided Programs workspace →
+        </Link>
+      </p>
+      <CourseList />
     </>
   );
 }
@@ -134,99 +137,6 @@ function CourseList() {
         <CourseEditor
           onClose={creation.close}
           onSaved={(ref) => router.push(adminHref(`/admin/courses/${ref}`))}
-        />
-      )}
-    </>
-  );
-}
-function ProgramList() {
-  const [page, setPage] = useState(1),
-    [q, setQ] = useState(''),
-    [editor, setEditor] = useState<
-      { ref: string; title: string } | 'new' | null
-    >(null),
-    [selected, setSelected] = useState<string | null>(null);
-  const list = useAdminData<Programs>(
-      `academic/programs?page=${page}&q=${encodeURIComponent(q)}`,
-    ),
-    courses = useAdminData<Courses>(
-      selected ? `academic/courses?program=${selected}` : null,
-    );
-  return (
-    <>
-      <div className="academic-toolbar">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            setQ(String(new FormData(e.currentTarget).get('q') || ''));
-            setPage(1);
-          }}
-        >
-          <Field label="Search Programs">
-            <input name="q" maxLength={100} />
-          </Field>
-          <button className="admin-button secondary">Search</button>
-        </form>
-        <button className="admin-button" onClick={() => setEditor('new')}>
-          Create Program
-        </button>
-      </div>
-      <State {...list} />
-      {list.data && (
-        <section className="admin-card academic-table">
-          <Table headers={['Program', 'Courses', 'Actions']} caption="Programs">
-            {list.data.rows.map((p) => (
-              <tr key={p.ref}>
-                <td>
-                  <button
-                    className="academic-text-button"
-                    onClick={() => setSelected(p.ref)}
-                  >
-                    {p.title}
-                  </button>
-                </td>
-                <td>{p.courses}</td>
-                <td>
-                  <button
-                    className="admin-button secondary"
-                    onClick={() => setEditor(p)}
-                  >
-                    Edit Program
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </Table>
-          {!list.data.rows.length && (
-            <p className="admin-empty">No Programs yet.</p>
-          )}
-          <Pager page={page} total={list.data.total} onPage={setPage} />
-        </section>
-      )}
-      {selected && (
-        <section className="admin-card">
-          <h2>Courses in selected Program</h2>
-          <State {...courses} />
-          {courses.data?.rows.map((c) => (
-            <p key={c.ref}>
-              <Link href={adminHref(`/admin/courses/${c.ref}`)}>{c.title}</Link>{' '}
-              · {c.published ? 'PUBLISHED' : 'DRAFT'}
-            </p>
-          ))}
-          {courses.data && !courses.data.rows.length && (
-            <p>No Courses in this Program.</p>
-          )}
-          <p className="admin-muted">
-            First 20 Courses; use the catalog Program filter for pagination.
-          </p>
-        </section>
-      )}
-      {editor && (
-        <TitleEditor
-          kind="programs"
-          initial={editor === 'new' ? undefined : editor}
-          onClose={() => setEditor(null)}
-          onSaved={() => list.reload()}
         />
       )}
     </>

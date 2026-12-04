@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 loadEnvConfig(process.cwd(), true);
-test('Admin signed-out and trusted host boundaries', async ({
+test('Admin signed-out and canonical/unapproved host boundaries', async ({
   page,
   request,
 }) => {
@@ -22,9 +22,13 @@ test('Admin signed-out and trusted host boundaries', async ({
     maxRedirects: 0,
   });
   expect(root.status()).toBe(307);
-  expect(root.headers().location).toContain(
-    'https://admin.mentoralm.com/sign-in',
+  const adminLocation = new URL(
+    root.headers().location,
+    'https://admin.mentoralm.com',
   );
+  expect(adminLocation.origin).toBe('https://admin.mentoralm.com');
+  expect(adminLocation.pathname).toBe('/sign-in');
+  expect(adminLocation.searchParams.get('redirect_url')).toBe('/admin');
   expect(
     (
       await request.get('/api/admin/overview', {
@@ -212,6 +216,7 @@ test('Real Admin workflows, persisted role denial, private recording foundation 
         name: /(?:Good Morning|Good Afternoon|Good Evening|Welcome back),/,
       }),
     ).toBeVisible();
+    await page.goto('/admin/students');
     await expect(
       page.getByRole('heading', { name: 'Students', exact: true }),
     ).toBeVisible();
@@ -245,7 +250,7 @@ test('Real Admin workflows, persisted role denial, private recording foundation 
     expect(
       (await api(`sessions/${sessionRef}/recording`, { action: 'UPLOAD' }))
         .status,
-    ).toBe(503);
+    ).toBe(503); // The production-like regression server deliberately has no provider.
     const foreign = await page.request.post(
       `/api/admin/students/${studentRef}/access`,
       {
@@ -330,8 +335,11 @@ test('Real Admin workflows, persisted role denial, private recording foundation 
       .getByRole('button', { name: 'Live Sessions', exact: true })
       .click();
     await expect(
-      page.getByRole('button', { name: 'Upload unavailable' }),
-    ).toBeDisabled();
+      page.getByText(/Private recording storage is not configured/i),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Upload recording' }),
+    ).toHaveCount(0);
     await page
       .getByRole('button', { name: 'Edit session', exact: true })
       .click();

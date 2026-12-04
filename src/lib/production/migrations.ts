@@ -125,4 +125,19 @@ export const migrationManifest = [
     checksum:
       'cc47eba37a962c018efe8d56d703b54d127dd1b95d34853058745d753f5cc827',
   },
+  {
+    name: '20261203120000_guided_live_classes',
+    checksum:
+      'fefdea44071dbb1f7a656ed32d21aa80a0c16bc2c44d30ad0f48830f891b8d51',
+  },
+  {
+    name: '20261203160000_guided_school_batches',
+    checksum:
+      'be2747bc3fa099cae74da4b268068e5367046426aef603280810b49375cf3d34',
+  },
+  {
+    name: '20261203190000_school_registration',
+    checksum:
+      'aba4000d3ec8ca70b3da709853cacfca4eb15d8e7f1f4bdc1c4c577ea3d061ae',
+  },
 ] as const;

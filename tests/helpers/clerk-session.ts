@@ -4,10 +4,19 @@ import { createClerkClient } from '@clerk/backend';
 export async function signInTestAccount(page: Page, userId: string) {
   if (!process.env.CLERK_SECRET_KEY?.startsWith('sk_test_'))
     throw Error('Clerk Development required');
-  await page.waitForFunction(
-    () =>
-      !!(window as unknown as { Clerk?: { loaded: boolean } }).Clerk?.loaded,
-  );
+  await page.waitForFunction(() => {
+    const clerk = (
+      window as unknown as {
+        Clerk?: {
+          loaded: boolean;
+          client?: { signIn?: { create?: unknown } };
+        };
+      }
+    ).Clerk;
+    return (
+      !!clerk?.loaded && typeof clerk.client?.signIn?.create === 'function'
+    );
+  });
   const clerk = createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY }),
     token = await clerk.signInTokens.createSignInToken({
       userId,

@@ -17,9 +17,11 @@ import type { MarketplaceOffering } from './types';
 
 export function MarketplaceOfferingForm({
   offering,
+  initialCourseRef,
   onSaved,
 }: {
   offering?: MarketplaceOffering;
+  initialCourseRef?: string;
   onSaved: (ref: string) => void;
 }) {
   const [dirty, setDirty] = useState(false);
@@ -90,7 +92,10 @@ export function MarketplaceOfferingForm({
           <MarketplacePresentationFields offering={offering} />
           <MarketplaceCommerceFields offering={offering} />
           <MarketplaceDeliveryFields offering={offering} />
-          <MarketplaceLmsFields offering={offering} />
+          <MarketplaceLmsFields
+            offering={offering}
+            initialCourseRef={initialCourseRef}
+          />
           <MarketplacePlacementFields offering={offering} />
         </fieldset>
         {!archived && (

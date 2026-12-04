@@ -1,0 +1,80 @@
+.school-entry {
+  min-height: 100svh;
+  background: #f5f6fb;
+  color: #171c32;
+  padding: clamp(1rem, 4vw, 3rem);
+  font-family: var(--font-body), sans-serif;
+}
+.school-entry > .brand {
+  display: inline-flex;
+  margin-bottom: 2rem;
+}
+.school-entry-card {
+  max-width: 48rem;
+  margin: auto;
+  background: white;
+  border: 1px solid #dfe3ee;
+  border-radius: 1.5rem;
+  padding: clamp(1rem, 4vw, 2.5rem);
+  box-shadow: 0 14px 50px #2024480a;
+  overflow-wrap: anywhere;
+}
+.school-entry-card h1 {
+  font-size: clamp(1.8rem, 5vw, 2.7rem);
+  line-height: 1.2;
+  margin: 0 0 1rem;
+}
+.school-entry-card h2 {
+  font-size: 1.25rem;
+}
+.school-entry-card p {
+  margin-block: 1rem;
+  line-height: 1.6;
+}
+.school-entry-card a {
+  color: #5733b2;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.school-entry-card .admin-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  margin: 0.5rem 0.5rem 0.5rem 0;
+  border: 1px solid #6844c3;
+  background: #6844c3;
+  color: white;
+  padding: 0.75rem 1.1rem;
+  border-radius: 0.65rem;
+  text-decoration: none;
+  cursor: pointer;
+  font: inherit;
+}
+.school-entry-card .secondary {
+  background: white;
+  color: #5733b2;
+}
+.school-entry-card label {
+  display: block;
+  line-height: 1.6;
+}
+.school-entry-card input[type='checkbox'] {
+  width: 1rem;
+  height: 1rem;
+  margin-right: 0.6rem;
+  accent-color: #6844c3;
+}
+.school-entry-status {
+  background: #eee8fc;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  font-weight: 600;
+}
+.school-entry :focus-visible {
+  outline: 3px solid #6844c3;
+  outline-offset: 3px;
+}
+.school-entry button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}

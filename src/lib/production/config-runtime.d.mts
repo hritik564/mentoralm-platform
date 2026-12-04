@@ -1,5 +1,5 @@
 export type Environment = Record<string, string | undefined>;
-export type PlatformEnvironment = 'local' | 'test' | 'production';
+export type PlatformEnvironment = 'local' | 'test' | 'staging' | 'production';
 export class ConfigurationError extends Error {
   fields: string[];
   constructor(fields: string[]);
@@ -10,6 +10,7 @@ export const approvedOrigins: {
   readonly NEXT_PUBLIC_ADMIN_ORIGIN: 'https://admin.mentoralm.com';
 };
 export function platformEnvironment(env?: Environment): PlatformEnvironment;
+export function isHostedEnvironment(mode?: string): boolean;
 export function productionDatabaseUrl(
   value: string | undefined,
   expected: string | undefined,

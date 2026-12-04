@@ -64,7 +64,7 @@ export class UpstashMutationLimiter {
           'EVAL',
           mutationWindowScript,
           '1',
-          `mentoralm:production:mutation:v1:${policy}:${identifier}`,
+          `mentoralm:${this.environment().MENTORALM_ENV}:mutation:v1:${policy}:${identifier}`,
           String(limits[policy]),
           '60000',
         ],
@@ -103,7 +103,7 @@ export async function upstashReady(
       'EVAL',
       readinessScript,
       '1',
-      'mentoralm:production:readiness:v1',
+      `mentoralm:${env.MENTORALM_ENV}:readiness:v1`,
     ]);
     return (
       !!result &&

@@ -103,16 +103,23 @@ function Outline({
                     </span>
                   </Link>
                 ) : (
-                  <div className="l2-future-item">
+                  <div
+                    className="l2-future-item"
+                    data-learning-item-type={item.type}
+                  >
                     <span>
                       {item.title}
                       <small>
-                        {item.type.toLowerCase().replace('_', ' ')} ·{' '}
-                        {item.type === 'RESOURCE'
-                          ? 'See course resources'
-                          : 'Not available yet'}
+                        {item.type === 'LIVE_SESSION'
+                          ? 'Curriculum session · scheduled Batch classes are listed in the class schedule'
+                          : `${item.type.toLowerCase().replace('_', ' ')} · ${item.type === 'RESOURCE' ? 'See course resources' : 'Not available yet'}`}
                       </small>
                     </span>
+                    {item.type === 'LIVE_SESSION' && (
+                      <Link href={`${lmsHref('/learn/lectures')}#live-classes`}>
+                        View class schedule
+                      </Link>
+                    )}
                   </div>
                 )}
               </li>

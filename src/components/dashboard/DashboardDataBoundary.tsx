@@ -1,8 +1,14 @@
 import { StudentError, errorMessages } from '@/lib/student/errors';
 export async function DashboardDataBoundary({
   load,
+  title = 'Your workspace',
+  headingId = 'data-unavailable-title',
+  headingLevel = 'h1',
 }: {
   load: () => Promise<React.ReactNode>;
+  title?: string;
+  headingId?: string;
+  headingLevel?: 'h1' | 'h2';
 }) {
   try {
     return await load();
@@ -15,8 +21,12 @@ export async function DashboardDataBoundary({
         : errorMessages.UNAVAILABLE;
     console.error('dashboard_data_unavailable');
     return (
-      <section className="d3-panel" aria-labelledby="data-unavailable-title">
-        <h1 id="data-unavailable-title">Your workspace</h1>
+      <section className="d3-panel" aria-labelledby={headingId}>
+        {headingLevel === 'h1' ? (
+          <h1 id={headingId}>{title}</h1>
+        ) : (
+          <h2 id={headingId}>{title}</h2>
+        )}
         <p role="status" className="d3-muted">
           {message}
         </p>

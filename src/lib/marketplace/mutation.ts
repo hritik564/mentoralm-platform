@@ -83,7 +83,8 @@ const coordinatedMutation = createMarketplaceMutationRunner(
 );
 
 export async function withMarketplaceMutation<T>(work: () => Promise<T>) {
-  if (platformEnvironment() === 'production') return coordinatedMutation(work);
+  if (['production', 'staging'].includes(platformEnvironment()))
+    return coordinatedMutation(work);
   // Local/test has no Production provider credentials and never pretends to
   // coordinate Autoscale. Its preview uses uncached authoritative DB reads.
   const value = await work();

@@ -1,6 +1,7 @@
 export {
   ConfigurationError,
   approvedOrigins,
+  isHostedEnvironment,
   platformEnvironment,
   productionDatabaseUrl,
   neonDirectUrl,

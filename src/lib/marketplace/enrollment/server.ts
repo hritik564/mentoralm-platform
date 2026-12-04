@@ -11,7 +11,10 @@ import { getDatabase } from '../../db/client';
 import { isAuthConfigured } from '../../auth/config';
 import { provisionUser } from '../../student/repository';
 import { StudentError, errorStatus } from '../../student/errors';
-import { platformEnvironment } from '../../production/config';
+import {
+  isHostedEnvironment,
+  platformEnvironment,
+} from '../../production/config';
 import { logUnavailable } from '../../production/request-context';
 import { browserSecretInput } from './validation';
 import { EnrollmentService } from './service';
@@ -25,7 +28,7 @@ export function browserHash(secret: string) {
 }
 export async function enrollmentBrowser(create = false) {
   const jar = await cookies(),
-    secure = platformEnvironment() === 'production',
+    secure = isHostedEnvironment(platformEnvironment()),
     name = secure ? '__Host-mentoralm-enrollment' : 'mentoralm-enrollment';
   let secret = jar.get(name)?.value;
   if (!secret || !browserSecretInput.safeParse(secret).success) {

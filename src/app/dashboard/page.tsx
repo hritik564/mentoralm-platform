@@ -13,6 +13,7 @@ export default async function OverviewPage() {
   return (
     <>
       <DashboardDataBoundary
+        headingId="dashboard-learning-unavailable-title"
         load={async () => {
           const actor = await getCurrentStudent();
           if (actor.role !== 'STUDENT')
@@ -36,6 +37,9 @@ export default async function OverviewPage() {
         }}
       />
       <DashboardDataBoundary
+        headingId="dashboard-programs-unavailable-title"
+        headingLevel="h2"
+        title="Your programs"
         load={async () => {
           const actor = await getCurrentStudent(),
             db = getDatabase();

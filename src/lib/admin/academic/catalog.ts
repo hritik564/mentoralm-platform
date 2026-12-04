@@ -2,6 +2,7 @@ import 'server-only';
 import { AcademicCore, courseContext, itemContext } from './core';
 import { adminHandle as h } from '../handles';
 import { StudentError } from '../../student/errors';
+import { privateObjectStorageAvailable } from '../../storage/object-storage';
 import { externalRegistry, approvedExternalLink } from '../../lms/content';
 function pageParams(q: Record<string, string | undefined>) {
   const page = Number(q.page || 1),
@@ -107,6 +108,14 @@ export class AcademicCatalog extends AcademicCore {
       title: c.title,
       description: c.description,
       programRef: c.programId ? h('program', c.programId) : null,
+      programTitle: c.programId
+        ? (
+            await this.db.program.findUnique({
+              where: { id: c.programId },
+              select: { title: true },
+            })
+          )?.title || null
+        : null,
       thumbnailPath: c.thumbnailPath,
       thumbnailAlt: c.thumbnailAlt,
       publicPath: c.publicPath,
@@ -118,6 +127,7 @@ export class AcademicCatalog extends AcademicCore {
         ref: h('section', s.id),
         title: s.title,
         description: s.description,
+        objectives: s.objectives,
         published: s.published,
         position: s.position,
         items: s.items.map((i) => ({
@@ -235,7 +245,8 @@ export class AcademicCatalog extends AcademicCore {
       externalTargets: Object.keys(externalRegistry().links).filter((k) =>
         approvedExternalLink(k),
       ),
-      mediaAvailable: !!process.env.LMS_FILES_ROOT,
+      mediaAvailable:
+        !!process.env.LMS_FILES_ROOT || privateObjectStorageAvailable(),
     };
   }
   async banks(q: Record<string, string | undefined> = {}) {

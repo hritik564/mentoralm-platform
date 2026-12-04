@@ -9,7 +9,13 @@ import { MarketplaceOfferingForm } from './MarketplaceOfferingForm';
 import { MarketplacePageEditor } from './MarketplacePageEditor';
 import type { MarketplaceOffering } from './types';
 
-export function MarketplaceEditor({ refId }: { refId?: string }) {
+export function MarketplaceEditor({
+  refId,
+  initialCourseRef,
+}: {
+  refId?: string;
+  initialCourseRef?: string;
+}) {
   const router = useRouter();
   const [view, setView] = useState<'catalogue' | 'page'>('catalogue');
   const [pageVisited, setPageVisited] = useState(false);
@@ -73,6 +79,7 @@ export function MarketplaceEditor({ refId }: { refId?: string }) {
                 : 'new'
             }
             offering={request.data}
+            initialCourseRef={!request.data ? initialCourseRef : undefined}
             onSaved={(ref) => {
               if (refId) request.reload();
               else router.push(adminHref(`/admin/marketplace/${ref}`));

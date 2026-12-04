@@ -58,6 +58,24 @@ test('academic routes and files require authentication', async ({
       await request.get('/api/lms/academic/certificates/unknown/download')
     ).status(),
   ).toBe(401);
+  expect(
+    (
+      await request.get('/api/lms/recordings/forged?course=forged&item=forged')
+    ).status(),
+  ).toBe(401);
+  expect(
+    (
+      await request.head('/api/lms/recordings/forged?course=forged&item=forged')
+    ).status(),
+  ).toBe(401);
+  expect(
+    (
+      await request.post(
+        '/api/lms/recordings/forged?course=forged&item=forged',
+        { data: {} },
+      )
+    ).status(),
+  ).toBe(405);
 });
 test('populated academic workflow, scoring, assignment history, attendance, completion and certificate projection', async ({
   page,
@@ -388,10 +406,17 @@ test('populated academic workflow, scoring, assignment history, attendance, comp
     await page.goto(`${coursePath}/activities/${f.assessment.id}`, {
       waitUntil: 'domcontentloaded',
     });
+    await refreshTestSession(page);
     await page
       .getByRole('button', { name: 'Start assessment', exact: true })
       .click();
-    await page.getByLabel('Clear', { exact: true }).check();
+    await expect(
+      page.getByText('Question 1 of 3', { exact: true }),
+    ).toBeVisible();
+    await page
+      .getByRole('group', { name: 'Choose the clear statement.' })
+      .getByLabel('Clear', { exact: true })
+      .check();
     await page
       .getByRole('button', { name: 'Next question', exact: true })
       .click();
@@ -582,6 +607,29 @@ test('populated academic workflow, scoring, assignment history, attendance, comp
         await scan(page);
       }
     }
+    // Exercise abuse limiting while this identity still has LMS authorization.
+    // Unpublished/missing thread IDs remain non-enumerable until the per-user cap.
+    // The long route/accessibility sweep crosses several full navigations.
+    // Reconfirm the current Clerk session is accepted by the HTTP API before
+    // testing the limiter, so a stale browser cookie cannot look like a 401
+    // regression in the non-enumeration contract.
+    await refreshTestSession(page);
+    expect((await req.get(`${api}/activities/${f.quiz.id}`)).status()).toBe(
+      200,
+    );
+    let limited = false;
+    for (let i = 0; i < 25; i++) {
+      const response = await req.post('/api/lms/discussions/missing/reply', {
+        headers: origin,
+        data: { body: 'Rate policy probe' },
+      });
+      expect([404, 429]).toContain(response.status());
+      if (response.status() === 429) {
+        limited = true;
+        break;
+      }
+    }
+    expect(limited).toBe(true);
     await signOutTestAccount(page);
     await page.goto('/sign-in', { waitUntil: 'domcontentloaded' });
     await signInTestAccount(page, B.user.id);
@@ -660,19 +708,14 @@ test('populated academic workflow, scoring, assignment history, attendance, comp
     await expect(page.getByRole('heading', { name: /Welcome/ })).toBeVisible();
     expect((await req.get('/api/student/profile')).status()).toBe(200);
     expect((await req.get('/api/lms/discussions')).status()).toBe(403);
-    let limited = false;
-    for (let i = 0; i < 25; i++) {
-      const response = await req.post('/api/lms/discussions/missing/reply', {
-        headers: origin,
-        data: { body: 'Rate policy probe' },
-      });
-      expect([404, 429]).toContain(response.status());
-      if (response.status() === 429) {
-        limited = true;
-        break;
-      }
-    }
-    expect(limited).toBe(true);
+    expect(
+      (
+        await req.post('/api/lms/discussions/missing/reply', {
+          headers: origin,
+          data: { body: 'Disabled account denial' },
+        })
+      ).status(),
+    ).toBe(403);
   } finally {
     await db.$disconnect();
     for (const id of users) await client.users.deleteUser(id);

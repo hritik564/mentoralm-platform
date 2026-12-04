@@ -136,7 +136,15 @@ test('typed fixtures render viewed, enrolled, completed and resume states withou
   await page.setContent(
     renderFixtures([
       { course: viewed },
-      { course: { ...enrolled, status: 'enrolled', progress: null }, registry },
+      {
+        course: {
+          ...enrolled,
+          status: 'enrolled',
+          progress: null,
+          lastAccessed: null,
+        },
+        registry,
+      },
       { course: { ...enrolled, status: 'completed', progress: 100 } },
       { course: enrolled, registry, resume: true },
     ]),

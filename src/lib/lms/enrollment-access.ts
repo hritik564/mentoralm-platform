@@ -4,6 +4,7 @@ export function enrollmentAccessWhere(): Prisma.EnrollmentWhereInput {
   return {
     OR: [
       { marketplaceCreator: null },
+      { schoolApplications: { some: { state: 'APPROVED' } } },
       {
         marketplaceDeliveries: {
           some: { status: 'ACTIVE', entitlement: { status: 'ACTIVE' } },

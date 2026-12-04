@@ -1,6 +1,6 @@
 /** Shared with plain-Node startup and synthetic tests; no provider credentials involved. */
 export function runtimeArguments(env, args = []) {
-  const production = env.MENTORALM_ENV === 'production';
+  const production = ['production', 'staging'].includes(env.MENTORALM_ENV);
   const result = [...args];
   for (const flags of [
     ['--hostname', '-H'],

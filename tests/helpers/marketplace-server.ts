@@ -30,17 +30,19 @@ async function main() {
       data: { userId: owner.id, permissions: ['MARKETPLACE_MANAGE'] },
     });
     // Only a disposable Test schema receives this authority. Development roles remain untouched.
+    const serverEnv: NodeJS.ProcessEnv = {
+      ...process.env,
+      MENTORALM_ENV: 'test',
+      DATABASE_URL: fixture.url,
+    };
+    // This suite verifies fail-closed runtime behavior before installing its
+    // injected checkout harness. Never let local Razorpay credentials reach it.
+    for (const key of Object.keys(serverEnv))
+      if (key.startsWith('RAZORPAY_')) delete serverEnv[key];
     const child = spawn(
       process.execPath,
       ['scripts/production/start.mjs', '--port', '3113'],
-      {
-        stdio: 'inherit',
-        env: {
-          ...process.env,
-          MENTORALM_ENV: 'test',
-          DATABASE_URL: fixture.url,
-        },
-      },
+      { stdio: 'inherit', env: serverEnv },
     );
     for (const signal of ['SIGINT', 'SIGTERM'] as const)
       process.on(signal, () => child.kill(signal));
