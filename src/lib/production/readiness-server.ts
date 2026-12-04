@@ -4,6 +4,7 @@ import { readiness, migrationsReady, type MigrationRow } from './readiness';
 import { platformEnvironment } from './config';
 import { upstashReady } from './upstash';
 import { logUnavailable } from './request-context';
+import { configuredPrivateObjectStorage } from '../storage/object-storage';
 let pending: Promise<boolean> | undefined,
   expires = 0,
   last = false;
@@ -14,7 +15,14 @@ export async function databaseReady() {
       const schema =
         new URL(process.env.DATABASE_URL!).searchParams.get('schema') ||
         'public';
-      if (schema !== 'public' && !/^d4_[a-f0-9]{24}$/.test(schema))
+      if (
+        schema !== 'public' &&
+        !/^d4_[a-f0-9]{24}$/.test(schema) &&
+        !(
+          platformEnvironment() === 'staging' &&
+          /^staging_[a-z0-9_]{1,48}$/.test(schema)
+        )
+      )
         return false;
       await tx.$executeRawUnsafe(`SET LOCAL search_path TO "${schema}"`);
       await tx.$executeRawUnsafe("SET LOCAL statement_timeout = '2000ms'");
@@ -25,7 +33,9 @@ export async function databaseReady() {
         expected =
           mode === 'production'
             ? process.env.PRODUCTION_DATABASE_NAME
-            : new URL(process.env.DATABASE_URL!).pathname.slice(1);
+            : mode === 'staging'
+              ? process.env.STAGING_DATABASE_NAME
+              : new URL(process.env.DATABASE_URL!).pathname.slice(1);
       if (
         identity[0]?.name !== expected ||
         identity[0]?.schema !==
@@ -51,7 +61,15 @@ export async function databaseReady() {
 export async function applicationReady() {
   if (Date.now() < expires) return last;
   if (!pending)
-    pending = readiness(process.env, databaseReady, () => upstashReady())
+    pending = readiness(
+      process.env,
+      databaseReady,
+      () => upstashReady(),
+      async () => {
+        const storage = configuredPrivateObjectStorage();
+        return storage ? storage.probe() : false;
+      },
+    )
       .then((result) => {
         last = result;
         expires = Date.now() + 5000;

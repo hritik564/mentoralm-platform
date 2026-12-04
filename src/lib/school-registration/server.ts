@@ -4,7 +4,7 @@ import { auth } from '@clerk/nextjs/server';
 import { isAuthConfigured } from '../auth/config';
 import { provisionUser } from '../student/repository';
 import { getDatabase } from '../db/client';
-import { platformEnvironment } from '../production/config';
+import { isHostedEnvironment, platformEnvironment } from '../production/config';
 import { trustedRequestOrigin } from '../platform/domains';
 import { deploymentOrigins } from '../platform/domains';
 import { StudentError } from '../student/errors';
@@ -16,15 +16,14 @@ export async function schoolActor() {
 }
 export async function schoolBrowser() {
   const jar = await cookies(),
-    name =
-      platformEnvironment() === 'production'
-        ? '__Host-mentoralm-school'
-        : 'mentoralm-school';
+    name = isHostedEnvironment(platformEnvironment())
+      ? '__Host-mentoralm-school'
+      : 'mentoralm-school';
   const value = jar.get(name)?.value;
   return value && tokenPattern.test(value) ? value : null;
 }
 export async function setSchoolBrowser(value: string) {
-  const secure = platformEnvironment() === 'production';
+  const secure = isHostedEnvironment(platformEnvironment());
   (await cookies()).set(
     secure ? '__Host-mentoralm-school' : 'mentoralm-school',
     value,

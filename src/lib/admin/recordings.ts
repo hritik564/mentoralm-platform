@@ -7,6 +7,7 @@ import { courseAccessWhere } from '../lms/learning';
 import { entitledStudentWhere } from '../lms/entitlement';
 import { recordingInput, parseInput } from './validation';
 import { LocalPrivateRecordingStore } from './local-recording-store';
+import { configuredS3RecordingStore } from './s3-recording-store';
 /** Adapter must use revision-idempotent creation, private immutable assets and deletion that fences late creation. */
 export interface RecordingStore {
   readonly name: string;
@@ -47,9 +48,15 @@ function privateAssetRef(value: string) {
     throw new StudentError('INVALID_INPUT');
   return value;
 }
-/** No production provider is installed. A1 never substitutes a local large-video upload. */
+/** Hosted recording delivery requires explicit private object storage; local disk is development-only. */
 export function configuredRecordingStore(): RecordingStore | null {
-  if (process.env.NODE_ENV === 'production' || !process.env.LMS_FILES_ROOT)
+  const cloud = configuredS3RecordingStore();
+  if (cloud) return cloud;
+  if (
+    process.env.NODE_ENV === 'production' ||
+    process.env.MENTORALM_ENV === 'staging' ||
+    !process.env.LMS_FILES_ROOT
+  )
     return null;
   // Local disk is a zero-cost Development adapter, never a Production provider.
   return new LocalPrivateRecordingStore(process.env.LMS_FILES_ROOT);

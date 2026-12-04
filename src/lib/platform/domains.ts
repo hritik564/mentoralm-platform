@@ -26,10 +26,18 @@ export function deploymentOrigins(
   website = process.env.NEXT_PUBLIC_SITE_URL,
   lms = process.env.NEXT_PUBLIC_LMS_ORIGIN,
 ) {
+  const staging = process.env.MENTORALM_ENV === 'staging';
   const origins = {
-    website: configuredOrigin(website, platformDomains.website),
+    website: configuredOrigin(
+      website,
+      staging
+        ? process.env.STAGING_PUBLIC_ORIGIN || ''
+        : platformDomains.website,
+    ),
     lms: configuredOrigin(lms, platformDomains.lms),
   };
+  if (staging && (origins.lms || process.env.NEXT_PUBLIC_ADMIN_ORIGIN))
+    throw new Error('Staging uses one isolated application origin.');
   if (origins.lms && (!origins.website || origins.lms === origins.website))
     throw new Error(
       'LMS domain configuration requires distinct approved website and LMS origins.',
@@ -46,6 +54,7 @@ export function deploymentOrigins(
 }
 
 export function deploymentAdminOrigin() {
+  if (process.env.MENTORALM_ENV === 'staging') return null;
   const origin = configuredOrigin(
     process.env.NEXT_PUBLIC_ADMIN_ORIGIN,
     platformDomains.admin,

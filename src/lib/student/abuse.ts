@@ -35,7 +35,8 @@ export const mutationLimiter: MutationLimiter = {
     } catch {
       throw new StudentError('UNAVAILABLE');
     }
-    if (mode === 'production') return distributedLimiter.check(userId, policy);
+    if (mode === 'production' || mode === 'staging')
+      return distributedLimiter.check(userId, policy);
     localLimiter.check(userId, policy);
   },
 };

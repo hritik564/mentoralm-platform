@@ -2,6 +2,7 @@ import 'server-only';
 import { AcademicCore, courseContext, itemContext } from './core';
 import { adminHandle as h } from '../handles';
 import { StudentError } from '../../student/errors';
+import { privateObjectStorageAvailable } from '../../storage/object-storage';
 import { externalRegistry, approvedExternalLink } from '../../lms/content';
 function pageParams(q: Record<string, string | undefined>) {
   const page = Number(q.page || 1),
@@ -244,7 +245,8 @@ export class AcademicCatalog extends AcademicCore {
       externalTargets: Object.keys(externalRegistry().links).filter((k) =>
         approvedExternalLink(k),
       ),
-      mediaAvailable: !!process.env.LMS_FILES_ROOT,
+      mediaAvailable:
+        !!process.env.LMS_FILES_ROOT || privateObjectStorageAvailable(),
     };
   }
   async banks(q: Record<string, string | undefined> = {}) {

@@ -19,6 +19,7 @@ import {
   openPrivateFile,
   validatePrivateContent,
 } from '../storage/private-files';
+import { privateObjectStorageAvailable } from '../storage/object-storage';
 type DB = Prisma.TransactionClient;
 type Actor = { id: string; role: 'STUDENT' | 'ADMIN' | 'INSTRUCTOR' };
 const idPattern = /^[a-zA-Z0-9_-]{1,100}$/;
@@ -235,7 +236,12 @@ export class LearningRepository {
       section: r.item.section.title,
       mimeType: r.mimeType,
       downloadAllowed: r.downloadAllowed,
-      available: Boolean(process.env.LMS_FILES_ROOT && r.storageKey),
+      available: Boolean(
+        r.storageKey &&
+        (r.storageKey.startsWith('objects/')
+          ? privateObjectStorageAvailable()
+          : process.env.LMS_FILES_ROOT),
+      ),
     }));
   }
   async resourceMedia(courseId: string, itemId: string) {

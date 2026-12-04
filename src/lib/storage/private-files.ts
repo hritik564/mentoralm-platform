@@ -4,6 +4,10 @@ import { constants } from 'node:fs';
 import { resolve, relative, isAbsolute } from 'node:path';
 import { Readable } from 'node:stream';
 import { StudentError } from '../student/errors';
+import {
+  configuredPrivateObjectStorage,
+  privateObjectFileResponse,
+} from './object-storage';
 export async function openPrivateFile(
   root: string | undefined,
   key: string | null,
@@ -67,7 +71,12 @@ export async function privateFileResponse(
     downloadAllowed: boolean;
   },
   root: string | undefined,
+  objectStorage = configuredPrivateObjectStorage(),
 ) {
+  if (record.storageKey?.startsWith('objects/')) {
+    if (!objectStorage) throw new StudentError('UNAVAILABLE');
+    return privateObjectFileResponse(request, record, objectStorage);
+  }
   const download = new URL(request.url).searchParams.get('download') === '1';
   if (download && !record.downloadAllowed) throw new StudentError('FORBIDDEN');
   const { handle, size } = await openPrivateFile(

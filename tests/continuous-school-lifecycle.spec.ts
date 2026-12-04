@@ -11,9 +11,9 @@ import {
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client';
 import { signInTestAccount } from './helpers/clerk-session';
-import { testDatabaseUrl } from './helpers/d4-database';
 
-loadEnvConfig(process.cwd(), true);
+const stagingE2E = process.env.STAGING_E2E === '1';
+if (!stagingE2E) loadEnvConfig(process.cwd(), true);
 
 type HttpResult = { status: number; body: Record<string, unknown> };
 type HttpLog = { method: string; path: string; status: number; actor: string };
@@ -75,13 +75,28 @@ test('continuous synthetic school lifecycle through real local HTTP routes', asy
 }) => {
   if (!process.env.CLERK_SECRET_KEY?.startsWith('sk_test_'))
     throw new Error('Clerk Development is required.');
-  if (!/^d4_[a-f0-9]{24}$/.test(process.env.D4_TEST_SCHEMA || ''))
-    throw new Error('Fresh isolated Test schema is required.');
+  if (
+    stagingE2E
+      ? !process.env.STAGING_DATABASE_URL ||
+        !/^mentoralm_staging$/.test(process.env.STAGING_DATABASE_NAME || '')
+      : !/^d4_[a-f0-9]{24}$/.test(process.env.D4_TEST_SCHEMA || '')
+  )
+    throw new Error(
+      'An explicitly isolated staging database or fresh Test schema is required.',
+    );
   const origin = baseURL!;
+  const localTestDatabase = stagingE2E
+    ? null
+    : await import('./helpers/d4-database').then((helper) =>
+        helper.testDatabaseUrl(),
+      );
+  const databaseUrl = stagingE2E
+    ? process.env.STAGING_DATABASE_URL!
+    : localTestDatabase!;
   const db = new PrismaClient({
     adapter: new PrismaPg(
-      { connectionString: testDatabaseUrl()! },
-      { schema: process.env.D4_TEST_SCHEMA! },
+      { connectionString: databaseUrl },
+      { schema: stagingE2E ? 'public' : process.env.D4_TEST_SCHEMA! },
     ),
   });
   const clerk = createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY });
@@ -127,7 +142,11 @@ test('continuous synthetic school lifecycle through real local HTTP routes', asy
   }
 
   async function session(userId: string, actor: string, path = '/') {
-    const context = await browser.newContext();
+    const context = await browser.newContext(
+      stagingE2E
+        ? { storageState: process.env.STAGING_ACCESS_STORAGE_STATE! }
+        : {},
+    );
     contexts.push(context);
     const page = await context.newPage();
     const home = await page.goto('/');
@@ -220,7 +239,12 @@ test('continuous synthetic school lifecycle through real local HTTP routes', asy
     const studentB = await identity('STUDENT');
     const adminPage = await session(admin.id, 'admin', '/admin-auth/sign-in');
 
-    const anonymousContext = await browser.newContext({ baseURL: origin });
+    const anonymousContext = await browser.newContext({
+      baseURL: origin,
+      ...(stagingE2E
+        ? { storageState: process.env.STAGING_ACCESS_STORAGE_STATE! }
+        : {}),
+    });
     const anonymous = await anonymousContext.newPage();
     try {
       const home = await anonymous.goto('/');

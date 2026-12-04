@@ -7,12 +7,19 @@ export function infrastructureProbePath(
   env: Environment = process.env,
 ) {
   if (
-    env.MENTORALM_ENV !== 'production' ||
-    !env.REPLIT_BOOTSTRAP_HOST ||
+    !['production', 'staging'].includes(env.MENTORALM_ENV || '') ||
+    !(env.MENTORALM_ENV === 'staging'
+      ? env.STAGING_REPLIT_HOST
+      : env.REPLIT_BOOTSTRAP_HOST) ||
     !/^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]\.replit\.app$/.test(
-      env.REPLIT_BOOTSTRAP_HOST,
+      env.MENTORALM_ENV === 'staging'
+        ? env.STAGING_REPLIT_HOST || ''
+        : env.REPLIT_BOOTSTRAP_HOST || '',
     ) ||
-    host !== env.REPLIT_BOOTSTRAP_HOST ||
+    host !==
+      (env.MENTORALM_ENV === 'staging'
+        ? env.STAGING_REPLIT_HOST
+        : env.REPLIT_BOOTSTRAP_HOST) ||
     !['GET', 'HEAD'].includes(method)
   )
     return null;
