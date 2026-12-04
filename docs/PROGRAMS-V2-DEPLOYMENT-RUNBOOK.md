@@ -2,6 +2,8 @@
 
 **Status: NOT EXECUTED.** This document is a checklist, not deployment authorization. No Production resource, credential, backup, migration, DNS record or provider was accessed or changed.
 
+**Certification status (2026-12-04): Production NO-GO.** Local/Test lifecycle and rollback evidence is recorded in [the final go-live certification](PROGRAMS-V2-GO-LIVE-CERTIFICATION.md). It does not constitute deployed staging or Production verification.
+
 ## Preconditions / owner approvals
 
 1. Approve documented legal basis, school sponsorship authority and guardian/adult identity/consent verification, notices, withdrawal/correction, retention/deletion and incident response.
@@ -52,3 +54,14 @@ Verify public domain TLS; canonical Admin/LMS host routing; authenticated and un
 - **VERIFIED local test resources:** guarded loopback PostgreSQL `*_test` database with separate local Development database, fresh `d4_<24 hex>` schema support, existing Clerk Development integration, local Playwright/Next server bound to `127.0.0.1`, and `pg_dump`/`pg_restore`/`psql` client tools available. No secret values are included in this report.
 - **NOT a deployed staging-equivalent:** there is no verified staging hostname/runtime, isolated staging Clerk environment, trusted public ingress, production-like shared rate limiter, durable private media store, or real Webinar.gg test room. The local/test config validator deliberately rejects Production-only Upstash, Better Stack and Replit bootstrap settings.
 - **READY FOR OWNER APPROVAL (specification only):** a non-public Replit staging deployment, isolated database/roles, dedicated Clerk Development test identities, trusted ingress/rate-limit test, private media bucket with lifecycle, synthetic Webinar.gg account, and redacted staging logs/alerts. This task did not provision paid services or publish an endpoint.
+
+## Migration-aware application rollback evidence
+
+- Compatibility candidate: `5be9c2a57a16d23c6596d9ec3510a45159b07573`, directly based on the approved 25-migration baseline. Its only changes are the release migration manifest and exact copies of the three approved additive migration SQL files. It recognizes the 28-entry manifest without changing business or authorization code.
+- It was built in a separate temporary worktree and run against the same populated disposable 28-migration Test schema as the synthetic school lifecycle. Authenticated legacy APIs verified Admin permission separation, Student LMS access, private PDF delivery, disabled-user denial, Marketplace ownership, unsupported V2 routes and unchanged V2 row counts.
+- Recording delivery returned 503 because no private recording store was configured. It did not expose media or delete metadata. Do not treat rollback as media-available until a durable store and recovery path are staged.
+- Do not use the original 25-entry artifact against a 28-entry schema: its strict readiness check rejects the newer ledger. Use only the exact migration-aware artifact after a verified checksum ledger and staged runtime rehearsal.
+
+## Final local performance smoke
+
+Thirty sequential loopback `GET /api/health` requests against the rollback artifact returned 30/30 HTTP 200: p50 1.85 ms, p95 11.18 ms, max 60.47 ms (approximately 195 requests/second for this local sequential loop). This is a local health-only smoke, not staging throughput, authenticated latency or a capacity estimate. No Production/staging load test was run.

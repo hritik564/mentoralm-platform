@@ -90,9 +90,20 @@ test('real Clerk session: unavailable infrastructure is honest and accessible', 
       await expect(
         page.getByRole('heading', { name: 'Your workspace' }),
       ).toBeVisible();
-      await expect(
-        page.getByRole('status').filter({ hasText: /unavailable/i }),
-      ).toBeVisible();
+      const unavailableStatuses = page
+        .getByRole('status')
+        .filter({ hasText: /unavailable/i });
+      await expect(unavailableStatuses).toHaveCount(route === '' ? 2 : 1);
+      for (const status of await unavailableStatuses.all())
+        await expect(status).toBeVisible();
+      if (route === '') {
+        await expect(
+          page.locator('#dashboard-learning-unavailable-title'),
+        ).toHaveCount(1);
+        await expect(
+          page.locator('#dashboard-programs-unavailable-title'),
+        ).toHaveCount(1);
+      }
       await scan(page);
     }
     expect((await api(page, 'profile')).status).toBe(503);

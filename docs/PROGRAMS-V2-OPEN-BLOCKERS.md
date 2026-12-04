@@ -26,16 +26,17 @@ These are release gates, not implicit approvals. All Production actions remain p
 ## Test coverage — MEDIUM
 
 - Marketplace M2–M6 browser startup mismatch was resolved with a safe test-origin optimized build; all five suites passed (10 tests). No remaining M2–M6 browser blocker.
-- Complete one documented synthetic school-to-learning lifecycle over real local Next.js HTTP routes, including independent Batch A/B student identities, pending/disabled/unenrolled denial and exact media boundaries. Current evidence is distributed across focused domain/browser suites; it is not a single end-to-end run.
-- Run a representative safe synthetic performance/load exercise and record actual DB/query and media measurements. No benchmark is claimed.
-- Run the D4 infrastructure-dependent skipped cases in an explicitly configured isolated staging/test harness if those cases are release acceptance requirements; report skips accurately until then.
+- **Resolved locally:** one synthetic school lifecycle passed through 82 actual local HTTP requests on an isolated Test schema. It used Batch A/B students and verified manual review, LMS access, join-window enforcement, private PDF, assignment, Batch A recording authorization, cross-Batch/disabled denial and Marketplace separation. This is not deployed staging; genuine Webinar.gg was not tested.
+- **Resolved locally:** the two D4 no-database fallback browser cases passed on desktop and mobile with synthetic Clerk sessions. The regular database-backed D4 project still reports 2 intentional skips for those no-database cases; the separate no-database run covers them.
+- **Partially measured:** 30/30 local health probes succeeded (p50 1.85 ms, p95 11.18 ms, max 60.47 ms). This is not a representative workload, capacity, database benchmark or media measurement. A safe staging workload remains required.
 
 ## Migration and operations — HIGH
 
-- Restore-test a Production-shaped backup and approve quiescence, deployment ordering, abort thresholds and forward-fix procedure.
+- The synthetic populated 25→28 migration and isolated dump/restore rehearsal passed previously and is documented in `PROGRAMS-V2-ACCELERATED-READINESS.md`. A Production-shaped restore remains blocked because no Production copy is authorized; repeat in approved isolated staging and approve quiescence, deployment ordering, abort thresholds and forward-fix procedure.
+- **Resolved locally:** the migration-aware rollback candidate passed authenticated legacy API checks on a populated 28-migration Test schema with unchanged V2 business-row counts. Its recording route remains unavailable without private storage (503 fail closed); staging must verify the actual storage/recovery path.
 - Establish migration observability and post-deployment smoke checks before any Production rollout.
 - Confirm production video retention/deletion and backups are consistent with the approved legal retention policy.
 
 ## Decision
 
-Current recommendation is **NO-GO for Production**. `CONDITIONAL GO` is limited to Development or isolated staging and only after listing its exact conditions. No artifact or test result in this sprint authorizes Production deployment, Production migration, DNS/provider changes, real enrollment, or Live payment collection.
+Current recommendation is **NO-GO for Production**. The local HTTP lifecycle and rollback evidence are local passes, not deployed staging. An authorized restricted staging runtime, isolated services, real provider verification, legal/school approvals, recovery rehearsal and independent review remain open. No artifact or test result authorizes Production deployment, Production migration, DNS/provider changes, real enrollment or Live payment collection.
