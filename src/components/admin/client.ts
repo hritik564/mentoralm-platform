@@ -26,6 +26,37 @@ export async function adminRequest<T>(
     throw Error(data.error || 'Admin data is temporarily unavailable.');
   return data as T;
 }
+export function adminUpload<T>(
+  path: string,
+  body: FormData,
+  onProgress: (percent: number) => void,
+) {
+  return new Promise<T>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open('POST', `/api/admin/${path}`);
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable)
+        onProgress(
+          Math.min(100, Math.round((event.loaded / event.total) * 100)),
+        );
+    };
+    request.onerror = () => reject(new Error('Upload connection failed.'));
+    request.onabort = () => reject(new Error('Upload cancelled.'));
+    request.onload = () => {
+      let response: { error?: string } & T;
+      try {
+        response = JSON.parse(request.responseText) as { error?: string } & T;
+      } catch {
+        reject(new Error('Upload response was invalid.'));
+        return;
+      }
+      if (request.status < 200 || request.status >= 300)
+        reject(new Error(response.error || 'Upload failed.'));
+      else resolve(response);
+    };
+    request.send(body);
+  });
+}
 export function useAdminData<T>(path: string | null, refreshKey = '') {
   const [version, setVersion] = useState(0),
     [state, setState] = useState<{

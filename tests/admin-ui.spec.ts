@@ -592,20 +592,26 @@ test('Course sections retain curriculum and scope existing review and certificat
   await expect(sections.getByRole('button')).toHaveText([
     'Overview',
     'Curriculum',
+    'Materials & Recordings',
     'Batches',
     'Classes',
     'Assignments',
     'Assessments',
     'Resources',
+    'Marketplace',
+    'Publication Readiness',
     'Certificates',
   ]);
   for (const [key, label, heading] of [
     ['curriculum', 'Curriculum', 'Getting started'],
+    ['materials', 'Materials & Recordings', 'Materials & recordings'],
     ['batches', 'Batches', 'School Batches'],
     ['classes', 'Classes', 'Course classes'],
     ['assignments', 'Assignments', 'Course assignments'],
     ['assessments', 'Assessments', 'Course assessments'],
     ['resources', 'Resources', 'Course resources'],
+    ['marketplace', 'Marketplace', 'Marketplace offerings for this Course'],
+    ['readiness', 'Publication Readiness', 'Independent publication gates'],
     ['certificates', 'Certificates', 'Course certificates'],
     ['overview', 'Overview', 'Course overview'],
   ]) {
@@ -772,11 +778,14 @@ test('Batch contextual Attendance, Assignments and Recordings reuse existing ope
     page.getByRole('heading', { name: 'Ready recording class', exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Publish unavailable', exact: true }),
+    page.getByRole('button', { name: 'Publish recording', exact: true }),
   ).toBeDisabled();
   await expect(
-    page.getByRole('button', { name: 'Upload unavailable', exact: true }),
-  ).toBeDisabled();
+    page.getByText(/Private recording storage is not configured/i),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Upload recording', exact: true }),
+  ).toHaveCount(0);
 });
 
 test('Live Classes groups existing sessions and opens the same Batch scheduling workflow', async ({

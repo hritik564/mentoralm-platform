@@ -7,6 +7,7 @@ import { LmsBoundary } from '@/components/lms/LmsBoundary';
 import { getLearningRepository } from '@/lib/lms/services';
 import { LectureList } from '@/components/lms/LectureList';
 import { LmsPageHeader } from '@/components/lms/LmsPrimitives';
+import { RecordingLibrary } from '@/components/lms/RecordingLibrary';
 export const dynamic = 'force-dynamic';
 export default function Lectures() {
   return (
@@ -25,6 +26,7 @@ export default function Lectures() {
               clerkDirectory,
             ).list()}
           />
+          <RecordingLibrary />
           <LectureList
             courses={await (await getLearningRepository()).courses()}
           />

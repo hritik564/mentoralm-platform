@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { useAdminMutation } from '../client';
+import { adminUpload, useAdminMutation } from '../client';
 import { Field, FormActions, Notice } from './forms';
 import type { ItemDetail } from './types';
 import { safeLessonContent, type LessonContent } from '@/lib/lms/content';
@@ -284,7 +284,8 @@ export function MediaAttachment({
   onSaved: () => void;
 }) {
   const [busy, setBusy] = useState(false),
-    [notice, setNotice] = useState('');
+    [notice, setNotice] = useState(''),
+    [progress, setProgress] = useState<number | null>(null);
   const record = item.type === 'RESOURCE' ? item.resource : item.lesson,
     format = item.lesson?.format;
   const accept =
@@ -314,15 +315,12 @@ export function MediaAttachment({
           e.preventDefault();
           setBusy(true);
           setNotice('');
+          setProgress(0);
           const f = new FormData(e.currentTarget);
           try {
-            const r = await fetch(`/api/admin/${path}/media`, {
-              method: 'POST',
-              body: f,
-            });
-            const result = await r.json();
-            if (!r.ok) throw Error(result.error);
+            await adminUpload(`${path}/media`, f, setProgress);
             setNotice('Private file attached.');
+            setProgress(100);
             onSaved();
           } catch (error) {
             setNotice(
@@ -343,6 +341,12 @@ export function MediaAttachment({
           />
         </Field>
         <Notice message={notice} />
+        {busy && (
+          <label className="academic-upload-progress">
+            <span>Upload progress: {progress ?? 0}%</span>
+            <progress max={100} value={progress ?? 0} />
+          </label>
+        )}
         <button
           className="admin-button secondary"
           disabled={item.published || !item.mediaAvailable || busy}

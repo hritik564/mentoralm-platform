@@ -93,7 +93,8 @@
     "db:migrate:programs:registration:local": "tsx scripts/programs/migrate-registration-local.ts",
     "test:school-registration:domain": "NODE_OPTIONS=--conditions=react-server tsx --test tests/school-registration.test.ts",
     "test:school-registration": "NODE_OPTIONS=--conditions=react-server playwright test --config=playwright.school-registration.config.ts",
-    "test:programs-v2:student": "NODE_OPTIONS=--conditions=react-server tsx --test tests/programs-v2-student-ui.test.ts"
+    "test:programs-v2:student": "NODE_OPTIONS=--conditions=react-server tsx --test tests/programs-v2-student-ui.test.ts",
+    "test:programs-v2:sprint06": "NODE_OPTIONS=--conditions=react-server tsx --test tests/programs-v2-sprint06.test.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.9.8",

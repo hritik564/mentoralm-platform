@@ -1,13 +1,18 @@
 import { legacyAdminPermissions } from '../src/lib/admin/permissions';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { isolatedDatabase, testDatabaseUrl } from './helpers/d4-database';
 import { AdminRepository } from '../src/lib/admin/repository';
 import {
   AdminRecordings,
+  accessiblePublishedRecordings,
   authorizedRecording,
   type RecordingStore,
 } from '../src/lib/admin/recordings';
+import { LocalPrivateRecordingStore } from '../src/lib/admin/local-recording-store';
 import { adminHandle, adminId } from '../src/lib/admin/handles';
 import { adminDestination, domainRoute } from '../src/lib/platform/domains';
 import type { Directory } from '../src/lib/admin/directory';
@@ -345,7 +350,7 @@ test('Recording readiness, concurrency, exact Batch policy, cleanup and attendan
       { code: 'FORBIDDEN' },
     );
     await assert.rejects(
-      new AdminRecordings(db, admin.id).change(session.id, {
+      new AdminRecordings(db, admin.id, null).change(session.id, {
         action: 'UPLOAD',
       }),
       { code: 'UNAVAILABLE' },
@@ -356,7 +361,7 @@ test('Recording readiness, concurrency, exact Batch policy, cleanup and attendan
       failRemove = false;
     const removed: string[] = [];
     const store: RecordingStore = {
-      name: 'private-test-adapter',
+      name: 'local-private-filesystem-v1',
       begin: async (revision) => ({ assetRef: `objects/${revision}` }),
       inspect: async (_r, assetRef) => ({
         ready,
@@ -398,6 +403,32 @@ test('Recording readiness, concurrency, exact Batch policy, cleanup and attendan
     ready = true;
     await recordings.reconcile(session.id, revision);
     await recordings.change(session.id, { action: 'PUBLISH', revision });
+    const priorRoot = process.env.LMS_FILES_ROOT,
+      privateRoot = await mkdtemp(join(tmpdir(), 'mentoralm-recording-list-'));
+    process.env.LMS_FILES_ROOT = privateRoot;
+    try {
+      const listed = await accessiblePublishedRecordings(db, learner.id);
+      assert.equal(listed.playbackAvailable, true);
+      assert.equal(listed.rows.length, 1);
+      assert.equal(listed.rows[0]?.batch, batch.name);
+      assert.equal(listed.rows[0]?.title, session.title);
+      assert.doesNotMatch(
+        JSON.stringify(listed),
+        /assetRef|storageProvider|https?:\/\//,
+      );
+      assert.equal(
+        (await accessiblePublishedRecordings(db, late.id)).rows.length,
+        1,
+      );
+      assert.equal(
+        (await accessiblePublishedRecordings(db, wrong.id)).rows.length,
+        0,
+      );
+    } finally {
+      if (priorRoot === undefined) delete process.env.LMS_FILES_ROOT;
+      else process.env.LMS_FILES_ROOT = priorRoot;
+      await rm(privateRoot, { recursive: true, force: true });
+    }
     for (const u of [learner, late])
       assert.equal(
         (await authorizedRecording(db, u.id, course.id, item.id, session.id))
@@ -512,6 +543,53 @@ test('Recording readiness, concurrency, exact Batch policy, cleanup and attendan
       revision: next.revision,
     });
     assert.equal(await db.batchSessionRecording.count(), 0);
+
+    const localRoot = await mkdtemp(
+        join(tmpdir(), 'mentoralm-recording-upload-'),
+      ),
+      localStore = new LocalPrivateRecordingStore(localRoot),
+      video = Buffer.alloc(32);
+    video.writeUInt32BE(24, 0);
+    video.write('ftyp', 4);
+    video.write('isom', 8);
+    try {
+      const localRecordings = new AdminRecordings(db, admin.id, localStore);
+      await localRecordings.change(
+        session.id,
+        { action: 'UPLOAD', title: 'Verified local recording' },
+        new File([video], 'verified.mp4', { type: 'video/mp4' }),
+      );
+      const uploaded = await db.batchSessionRecording.findUniqueOrThrow({
+        where: { sessionId: session.id },
+      });
+      assert.equal(uploaded.status, 'READY');
+      await localRecordings.change(session.id, {
+        action: 'PUBLISH',
+        revision: uploaded.revision,
+      });
+      const authorized = await authorizedRecording(
+        db,
+        learner.id,
+        course.id,
+        item.id,
+        session.id,
+      );
+      assert.equal(authorized.status, 'PUBLISHED');
+      const delivered = await localStore.deliver(
+        authorized.assetRef!,
+        new Request('http://localhost/video', {
+          headers: { Range: 'bytes=4-11' },
+        }),
+      );
+      assert.equal(delivered.status, 206);
+      assert.equal(delivered.headers.get('Cache-Control'), 'private, no-store');
+      await localRecordings.change(session.id, {
+        action: 'DELETE',
+        revision: uploaded.revision,
+      });
+    } finally {
+      await rm(localRoot, { recursive: true, force: true });
+    }
 
     await assert.rejects(recordings.reconcile(session.id, revision), {
       code: 'CONFLICT',

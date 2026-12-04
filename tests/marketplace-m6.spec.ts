@@ -211,6 +211,11 @@ test('M6 full browser purchase with native Checkout component and injected PSP, 
     await page.keyboard.press('Space');
     await page.getByRole('button', { name: 'Review checkout summary' }).click();
     await page.waitForURL(`**/checkout/${ref}`);
+    await page
+      .getByRole('checkbox', {
+        name: /acknowledge the purchase terms and privacy notice/i,
+      })
+      .check();
     await expect(
       page.getByRole('button', { name: 'Continue to Payment' }),
     ).toBeDisabled();

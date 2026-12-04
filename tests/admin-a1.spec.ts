@@ -212,6 +212,7 @@ test('Real Admin workflows, persisted role denial, private recording foundation 
         name: /(?:Good Morning|Good Afternoon|Good Evening|Welcome back),/,
       }),
     ).toBeVisible();
+    await page.goto('/admin/students');
     await expect(
       page.getByRole('heading', { name: 'Students', exact: true }),
     ).toBeVisible();
@@ -245,7 +246,7 @@ test('Real Admin workflows, persisted role denial, private recording foundation 
     expect(
       (await api(`sessions/${sessionRef}/recording`, { action: 'UPLOAD' }))
         .status,
-    ).toBe(503);
+    ).toBe(503); // The production-like regression server deliberately has no provider.
     const foreign = await page.request.post(
       `/api/admin/students/${studentRef}/access`,
       {
@@ -330,8 +331,11 @@ test('Real Admin workflows, persisted role denial, private recording foundation 
       .getByRole('button', { name: 'Live Sessions', exact: true })
       .click();
     await expect(
-      page.getByRole('button', { name: 'Upload unavailable' }),
-    ).toBeDisabled();
+      page.getByText(/Private recording storage is not configured/i),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Upload recording' }),
+    ).toHaveCount(0);
     await page
       .getByRole('button', { name: 'Edit session', exact: true })
       .click();

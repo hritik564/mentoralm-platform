@@ -52,7 +52,7 @@ test('all LMS routes require authentication and reject unsafe post-login destina
     const response = await request.get(route, { maxRedirects: 0 });
     expect(response.status()).toBe(307);
     const url = new URL(response.headers().location, 'http://127.0.0.1:3100');
-    expect(url.pathname).toBe('/sign-in');
+    expect(url.pathname).toBe('/lms-auth/sign-in');
     expect(url.origin).toBe('http://127.0.0.1:3100');
   }
   const canonicalPort = await request.get('/', {
@@ -110,8 +110,11 @@ test('real LMS identity, empty/future states, cohorts, course structure, ownersh
       page.getByRole('heading', { name: 'Learning access unavailable' }),
     ).toBeVisible();
     await expect(
-      page.getByRole('link', { name: 'Contact Support' }),
-    ).toHaveAttribute('href', '/dashboard/support');
+      page.getByRole('button', { name: 'Contact Support' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Go to Mentora Dashboard →' }),
+    ).toHaveAttribute('href', '/dashboard');
     await scan(page);
     await page.screenshot({
       path: `${review}/${info.project.name}-access-unavailable.png`,
@@ -154,7 +157,7 @@ test('real LMS identity, empty/future states, cohorts, course structure, ownersh
     });
     await page.goto('/learn/lectures');
     await expect(
-      page.getByText('No enrolled courses with learning access yet.'),
+      page.getByText('0 learning items', { exact: true }),
     ).toBeVisible();
     for (const label of ['Lectures', 'Assignments', 'Resources', 'Discussions'])
       await expect(

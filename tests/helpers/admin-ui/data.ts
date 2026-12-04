@@ -118,6 +118,7 @@ const recording = (status: 'READY' | 'PUBLISHED' | 'PROCESSING') => ({
 
 const batchDetail = {
   ref: 'fixture_batch_1',
+  recordingStorageAvailable: false,
   code: 'AI-NOV-26',
   name: 'AI Foundations · November',
   status: 'ACTIVE',
@@ -429,6 +430,8 @@ export function responseFor(
     };
   if (pathname === '/api/admin/academic/courses/fixture_course_1')
     return empty ? { ...courseDetail, sections: [] } : courseDetail;
+  if (pathname === '/api/admin/marketplace/course/fixture_course_1')
+    return { page: 1, total: 0, rows: [] };
   if (
     pathname ===
     '/api/admin/academic/courses/fixture_course_1/sections/fixture_section_1/items/fixture_resource_1'

@@ -9,6 +9,7 @@ import { privateJson, requestBody } from '@/lib/student/http';
 import { adminResponse } from '@/lib/admin/http';
 import { StudentError } from '@/lib/student/errors';
 import { mutationLimiter } from '@/lib/student/abuse';
+import { multipartBody } from '@/lib/storage/submissions';
 export const dynamic = 'force-dynamic';
 async function handler(
   request: Request,
@@ -50,6 +51,37 @@ async function handler(
       }
       if (request.method !== 'POST') throw new StudentError('NOT_FOUND');
       await mutationLimiter.check(actor.id, 'academic');
+      if (
+        area === 'sessions' &&
+        path.length === 3 &&
+        action === 'recording' &&
+        request.headers.get('content-type')?.startsWith('multipart/form-data;')
+      ) {
+        await mutationLimiter.check(actor.id, 'upload');
+        const form = await multipartBody(request),
+          entries = [...form.entries()],
+          allowed = new Set(['action', 'title', 'description', 'file']);
+        if (
+          entries.some(([key]) => !allowed.has(key)) ||
+          new Set(entries.map(([key]) => key)).size !== entries.length ||
+          entries.length !== 4
+        )
+          throw new StudentError('INVALID_INPUT');
+        const actionValue = form.get('action'),
+          file = form.get('file');
+        if (actionValue !== 'UPLOAD' || !(file instanceof File))
+          throw new StudentError('INVALID_INPUT');
+        await new AdminRecordings(db, actor.id).change(
+          adminId('session', ref),
+          {
+            action: actionValue,
+            title: form.get('title') || null,
+            description: form.get('description') || null,
+          },
+          file,
+        );
+        return privateJson({ saved: true });
+      }
       const body = await requestBody(request);
       if (!body || typeof body !== 'object' || Array.isArray(body))
         throw new StudentError('INVALID_INPUT');
