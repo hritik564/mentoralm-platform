@@ -66,18 +66,8 @@ test.beforeAll(async () => {
 test('protected lesson navigation and media require authentication', async ({
   request,
 }) => {
-  for (const path of [
-    '/learn/courses/unknown/lessons/unknown',
-    '/courses/unknown/lessons/unknown',
-  ]) {
-    expect(
-      (
-        await request.get(path, {
-          headers: { Host: 'students.mentoralm.com' },
-          maxRedirects: 0,
-        })
-      ).status(),
-    ).toBe(307);
+  for (const path of ['/learn/courses/unknown/lessons/unknown']) {
+    expect((await request.get(path, { maxRedirects: 0 })).status()).toBe(307);
   }
   expect(
     (

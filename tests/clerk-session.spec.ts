@@ -56,7 +56,9 @@ test('Development account switch waits for actual Clerk logout and server denial
       await signInTestAccount(page, f.ownerClerkId);
       await page.goto('/admin', { waitUntil: 'domcontentloaded' });
       await expect(
-        page.getByRole('heading', { name: 'Operations queues' }),
+        page.getByRole('heading', {
+          name: /(?:Good Morning|Good Afternoon|Good Evening|Welcome back),/,
+        }),
       ).toBeVisible();
       await page.waitForFunction(
         () => {
@@ -85,6 +87,10 @@ test('Development account switch waits for actual Clerk logout and server denial
       expect(
         (await page.request.get('/api/admin/operations/overview')).status(),
       ).toBe(200);
+      await page.goto('/admin/learning', { waitUntil: 'domcontentloaded' });
+      await expect(
+        page.getByRole('heading', { name: 'Needs Attention', exact: true }),
+      ).toBeVisible();
     });
   } finally {
     if (ownerSession) await clerk.sessions.revokeSession(ownerSession);

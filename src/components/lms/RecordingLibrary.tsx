@@ -15,6 +15,7 @@ type Recording = {
 type Page = {
   rows: Recording[];
   nextOffset: number | null;
+  historyLimitReached?: boolean;
   playbackAvailable: boolean;
 };
 
@@ -80,8 +81,11 @@ export function RecordingLibrary() {
         page.playbackAvailable &&
         page.rows.length === 0 && (
           <p>
-            No published recordings are currently available for your eligible
-            Batches.
+            {page.nextOffset !== null
+              ? 'No matching recording appeared in this page. More recordings may be available; load the next page to continue searching.'
+              : page.historyLimitReached
+                ? 'The searchable recording history limit was reached. Some older results may not be shown.'
+                : 'No published recordings are currently available for your eligible Batches.'}
           </p>
         )}
       {page.rows.length > 0 && (
@@ -136,6 +140,15 @@ export function RecordingLibrary() {
           Load more recordings
         </button>
       )}
+      {!loading &&
+        !error &&
+        page.historyLimitReached &&
+        page.rows.length > 0 && (
+          <p role="status">
+            The searchable recording history limit was reached. Some older
+            results may not be shown.
+          </p>
+        )}
     </section>
   );
 }

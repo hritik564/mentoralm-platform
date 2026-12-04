@@ -627,5 +627,11 @@ export async function accessiblePublishedRecordings(
     if (rows.length === 20 || candidates.length < 100) break;
   }
   if (scanned >= 500) hasMore = true;
-  return { rows, nextOffset: hasMore ? cursor : null, playbackAvailable: true };
+  const historyLimitReached = hasMore && cursor > 50000;
+  return {
+    rows,
+    nextOffset: hasMore && !historyLimitReached ? cursor : null,
+    historyLimitReached,
+    playbackAvailable: true,
+  };
 }

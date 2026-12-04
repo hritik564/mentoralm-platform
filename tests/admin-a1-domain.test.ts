@@ -1,7 +1,7 @@
 import { legacyAdminPermissions } from '../src/lib/admin/permissions';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isolatedDatabase, testDatabaseUrl } from './helpers/d4-database';
@@ -13,6 +13,7 @@ import {
   type RecordingStore,
 } from '../src/lib/admin/recordings';
 import { LocalPrivateRecordingStore } from '../src/lib/admin/local-recording-store';
+import { createRecordingPlaybackHandler } from '../src/lib/admin/recording-playback-route';
 import { adminHandle, adminId } from '../src/lib/admin/handles';
 import { adminDestination, domainRoute } from '../src/lib/platform/domains';
 import type { Directory } from '../src/lib/admin/directory';
@@ -575,6 +576,63 @@ test('Recording readiness, concurrency, exact Batch policy, cleanup and attendan
         session.id,
       );
       assert.equal(authorized.status, 'PUBLISHED');
+      const playback = (actor: typeof learner) =>
+          createRecordingPlaybackHandler({
+            getCurrentStudent: async () => actor,
+            getDatabase: () => db,
+            configuredRecordingStore: () => localStore,
+            authorizedRecording,
+          }),
+        playbackRequest = (actor: typeof learner, range?: string) =>
+          playback(actor)(
+            new Request(
+              `https://students.mentoralm.com/api/lms/recordings/${session.id}?course=${course.id}&item=${item.id}`,
+              { headers: range ? { Range: range } : undefined },
+            ),
+            { params: Promise.resolve({ sessionId: session.id }) },
+          );
+      const streamed = await playbackRequest(learner, 'bytes=4-11');
+      assert.equal(streamed.status, 206);
+      assert.equal(streamed.headers.get('Content-Range'), 'bytes 4-11/32');
+      assert.equal(streamed.headers.get('Cache-Control'), 'private, no-store');
+      assert.equal(streamed.headers.get('Vary'), 'Cookie, Authorization');
+      assert.equal((await streamed.arrayBuffer()).byteLength, 8);
+      assert.equal((await playbackRequest(learner, 'bytes=bad')).status, 416);
+      assert.equal((await playbackRequest(wrong)).status, 404);
+      assert.equal((await playbackRequest(late)).status, 404);
+      await db.user.update({
+        where: { id: late.id },
+        data: { lmsAccessOverride: 'DISABLED' },
+      });
+      assert.equal((await playbackRequest(late)).status, 404);
+      await db.user.update({
+        where: { id: late.id },
+        data: { lmsAccessOverride: 'ENABLED' },
+      });
+      await db.section.update({
+        where: { id: section.id },
+        data: { published: false },
+      });
+      assert.equal((await playbackRequest(learner)).status, 409);
+      await db.section.update({
+        where: { id: section.id },
+        data: { published: true },
+      });
+      await db.batchSessionRecording.update({
+        where: { sessionId: session.id },
+        data: { status: 'READY', publishedAt: null },
+      });
+      assert.equal((await playbackRequest(learner)).status, 404);
+      await db.batchSessionRecording.update({
+        where: { sessionId: session.id },
+        data: { status: 'PUBLISHED', publishedAt: new Date() },
+      });
+      const abandoned = await playbackRequest(learner, 'bytes=0-15');
+      assert.equal(abandoned.status, 206);
+      await abandoned.body?.cancel();
+      await unlink(join(localRoot, uploaded.assetRef!));
+      assert.equal((await playbackRequest(learner)).status, 503);
+      await writeFile(join(localRoot, uploaded.assetRef!), video);
       const delivered = await localStore.deliver(
         authorized.assetRef!,
         new Request('http://localhost/video', {
@@ -587,6 +645,7 @@ test('Recording readiness, concurrency, exact Batch policy, cleanup and attendan
         action: 'DELETE',
         revision: uploaded.revision,
       });
+      assert.equal((await playbackRequest(learner)).status, 404);
     } finally {
       await rm(localRoot, { recursive: true, force: true });
     }

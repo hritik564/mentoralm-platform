@@ -59,16 +59,13 @@ test('all LMS routes require authentication and reject unsafe post-login destina
     headers: { Host: 'students.mentoralm.com:443' },
     maxRedirects: 0,
   });
-  expect(canonicalPort.status()).toBe(307);
+  expect(canonicalPort.status()).toBe(400);
   for (const path of ['/', '/lectures', '/courses/unknown']) {
     const response = await request.get(path, {
       headers: { Host: 'students.mentoralm.com' },
       maxRedirects: 0,
     });
-    expect(response.status()).toBe(307);
-    expect(
-      new URL(response.headers().location, 'http://127.0.0.1:3100').pathname,
-    ).toBe('/sign-in');
+    expect(response.status()).toBe(400);
   }
   expect(
     (await request.get('/sign-in?redirect_url=https://evil.test')).url(),
@@ -114,7 +111,7 @@ test('real LMS identity, empty/future states, cohorts, course structure, ownersh
     ).toBeVisible();
     await expect(
       page.getByRole('link', { name: 'Go to Mentora Dashboard →' }),
-    ).toHaveAttribute('href', '/dashboard');
+    ).toHaveAttribute('href', new URL('/dashboard', page.url()).href);
     await scan(page);
     await page.screenshot({
       path: `${review}/${info.project.name}-access-unavailable.png`,
@@ -130,9 +127,7 @@ test('real LMS identity, empty/future states, cohorts, course structure, ownersh
       ).toBeVisible();
       await expect(page.locator('body')).not.toContainText(student.studentId!);
     }
-    const deniedRoot = await page
-      .context()
-      .request.get('/', { headers: { Host: 'students.mentoralm.com' } });
+    const deniedRoot = await page.context().request.get('/learn');
     expect(deniedRoot.status()).toBe(200);
     expect(await deniedRoot.text()).toContain('Learning access unavailable');
     await db.user.update({
@@ -433,9 +428,7 @@ test('real LMS identity, empty/future states, cohorts, course structure, ownersh
     }
     const deniedCourse = await page
       .context()
-      .request.get(`/courses/${course.id}`, {
-        headers: { Host: 'students.mentoralm.com' },
-      });
+      .request.get(`/learn/courses/${course.id}`);
     expect(await deniedCourse.text()).toContain('Learning access unavailable');
     await db.user.update({
       where: { id: student.id },

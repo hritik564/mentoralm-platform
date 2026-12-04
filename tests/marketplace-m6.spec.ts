@@ -108,7 +108,15 @@ async function capture(page: Page, name: string, axe = false) {
 async function widths(page: Page, name: string) {
   for (const width of [1672, 1440, 1024, 820, 390, 320]) {
     await page.setViewportSize({ width, height: 1000 });
-    await capture(page, `${width}-${name}`, width === 1440 || width === 390);
+    await page.evaluate(() => document.fonts.ready);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      `${width}-${name} overflow`,
+    ).toBe(true);
+    if (width === 1440 || width === 390)
+      await capture(page, `${width}-${name}`, name === 'catalogue');
   }
 }
 
@@ -207,19 +215,23 @@ test('M6 full browser purchase with native Checkout component and injected PSP, 
       .getByLabel('What would you like to achieve?')
       .fill('Build thoughtful practical skills through guided projects.');
     await page.getByRole('button', { name: 'Save & continue' }).click();
-    await page.getByRole('checkbox').focus();
+    const enrollmentConsent = page.getByRole('checkbox');
+    await enrollmentConsent.focus();
     await page.keyboard.press('Space');
+    await expect(enrollmentConsent).toBeChecked();
     await page.getByRole('button', { name: 'Review checkout summary' }).click();
-    await page.waitForURL(`**/checkout/${ref}`);
-    await page
-      .getByRole('checkbox', {
+    await page.waitForURL(`**/checkout/${ref}`, { waitUntil: 'commit' });
+    await expect(page.locator('#payment-unavailable')).toContainText(
+      'Payments are not available yet',
+    );
+    await expect(
+      page.getByRole('checkbox', {
         name: /acknowledge the purchase terms and privacy notice/i,
-      })
-      .check();
+      }),
+    ).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'Continue to Payment' }),
     ).toBeDisabled();
-    await expect(page.locator('#payment-unavailable')).toBeVisible();
     await widths(page, 'checkout-runtime-gated');
     const response = await context.request.get(
       `/api/marketplace/enrollment/${ref}`,

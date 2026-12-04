@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 loadEnvConfig(process.cwd(), true);
-test('Admin signed-out and trusted host boundaries', async ({
+test('Admin signed-out and unconfigured host boundaries', async ({
   page,
   request,
 }) => {
@@ -21,10 +21,10 @@ test('Admin signed-out and trusted host boundaries', async ({
     headers: { host: 'admin.mentoralm.com' },
     maxRedirects: 0,
   });
-  expect(root.status()).toBe(307);
-  expect(root.headers().location).toContain(
-    'https://admin.mentoralm.com/sign-in',
-  );
+  // The isolated test origin does not configure the production Admin host.
+  // It must reject that authority instead of redirecting to an unconfigured host.
+  expect(root.status()).toBe(400);
+  expect(root.headers().location).toBeUndefined();
   expect(
     (
       await request.get('/api/admin/overview', {

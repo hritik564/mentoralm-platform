@@ -142,9 +142,12 @@ export function ItemEditor({
                               </div>
                               <Link
                                 className="admin-button secondary"
-                                href={adminHref(
-                                  `/admin/batches/${session.batchRef}?tab=recordings&session=${session.ref}`,
-                                )}
+                                href={
+                                  adminHref(
+                                    `/admin/batches/${session.batchRef}`,
+                                  ) +
+                                  `?tab=recordings&session=${encodeURIComponent(session.ref)}`
+                                }
                               >
                                 Manage occurrence
                               </Link>
