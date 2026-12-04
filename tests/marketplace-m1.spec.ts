@@ -710,7 +710,7 @@ test('published fixtures share one public data source and retain responsive hier
   await expect(page).toHaveURL(`${origin}/courses`);
   await expect(
     page.getByRole('link', { name: 'MentoraLM home' }).first(),
-  ).toHaveAttribute('href', `${origin}/`);
+  ).toHaveAttribute('href', '/');
 });
 
 test('public course pages paginate the same published catalogue without exposing internal or private rows', async ({

@@ -1,7 +1,12 @@
 import { defineConfig } from '@playwright/test';
-import { loadEnvConfig } from '@next/env';
+import { randomBytes } from 'node:crypto';
+import { testDatabaseUrl } from './tests/helpers/d4-database';
 
-loadEnvConfig(process.cwd());
+// D1 creates real Clerk test accounts and corresponding application users. Keep
+// all application persistence in a uniquely isolated TEST schema per run.
+if (!testDatabaseUrl())
+  throw new Error('D1 requires the isolated local Test database.');
+process.env.D4_TEST_SCHEMA ||= `d4_${randomBytes(12).toString('hex')}`;
 export default defineConfig({
   testDir: './tests',
   testMatch: 'auth-dashboard.spec.ts',
@@ -11,6 +16,7 @@ export default defineConfig({
   timeout: 90000,
   expect: { timeout: 15000 },
   reporter: [['list']],
+  globalTeardown: './tests/helpers/d4-teardown.ts',
   use: {
     baseURL: 'http://127.0.0.1:3100',
     // Authentication traces can contain credentials/session tokens; keep them off.
@@ -18,9 +24,10 @@ export default defineConfig({
     screenshot: 'off',
   },
   webServer: {
-    command: 'npm run start -- --port 3100',
+    command: 'npx tsx tests/helpers/d4-server.ts',
     url: 'http://127.0.0.1:3100',
     reuseExistingServer: false,
+    timeout: 90000,
   },
   projects: [
     {

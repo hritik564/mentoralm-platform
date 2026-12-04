@@ -3,8 +3,18 @@
 // while these tests need actual React SSR. No preview route enters the app.
 const ts = require('typescript');
 const fs = require('node:fs');
+const path = require('node:path');
+const Module = require('node:module');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
+const root = path.resolve(__dirname, '../..');
+const resolveFilename = Module._resolveFilename;
+Module._resolveFilename = function (request, parent, isMain, options) {
+  const resolved = request.startsWith('@/')
+    ? path.join(root, 'src', request.slice(2))
+    : request;
+  return resolveFilename.call(this, resolved, parent, isMain, options);
+};
 for (const extension of ['.ts', '.tsx']) {
   require.extensions[extension] = (module, filename) => {
     const { outputText } = ts.transpileModule(

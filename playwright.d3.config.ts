@@ -1,9 +1,14 @@
 import { defineConfig } from '@playwright/test';
-import { loadEnvConfig } from '@next/env';
-loadEnvConfig(process.cwd());
+import { randomBytes } from 'node:crypto';
+import { testDatabaseUrl } from './tests/helpers/d4-database';
+
+if (!testDatabaseUrl())
+  throw new Error('D3 requires the isolated local Test database.');
+process.env.D4_TEST_SCHEMA ||= `d4_${randomBytes(12).toString('hex')}`;
 export default defineConfig({
   testDir: './tests',
   testMatch: 'dashboard-d3.spec.ts',
+  globalTeardown: './tests/helpers/d4-teardown.ts',
   workers: 1,
   fullyParallel: false,
   retries: 0,
@@ -12,9 +17,10 @@ export default defineConfig({
   reporter: [['list']],
   use: { baseURL: 'http://127.0.0.1:3100', trace: 'off', screenshot: 'off' },
   webServer: {
-    command: 'npm run start -- --port 3100',
+    command: 'npx tsx tests/helpers/d4-server.ts',
     url: 'http://127.0.0.1:3100',
     reuseExistingServer: false,
+    timeout: 90000,
   },
   projects: [
     {

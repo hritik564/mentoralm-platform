@@ -406,10 +406,17 @@ test('populated academic workflow, scoring, assignment history, attendance, comp
     await page.goto(`${coursePath}/activities/${f.assessment.id}`, {
       waitUntil: 'domcontentloaded',
     });
+    await refreshTestSession(page);
     await page
       .getByRole('button', { name: 'Start assessment', exact: true })
       .click();
-    await page.getByLabel('Clear', { exact: true }).check();
+    await expect(
+      page.getByText('Question 1 of 3', { exact: true }),
+    ).toBeVisible();
+    await page
+      .getByRole('group', { name: 'Choose the clear statement.' })
+      .getByLabel('Clear', { exact: true })
+      .check();
     await page
       .getByRole('button', { name: 'Next question', exact: true })
       .click();
@@ -602,6 +609,14 @@ test('populated academic workflow, scoring, assignment history, attendance, comp
     }
     // Exercise abuse limiting while this identity still has LMS authorization.
     // Unpublished/missing thread IDs remain non-enumerable until the per-user cap.
+    // The long route/accessibility sweep crosses several full navigations.
+    // Reconfirm the current Clerk session is accepted by the HTTP API before
+    // testing the limiter, so a stale browser cookie cannot look like a 401
+    // regression in the non-enumeration contract.
+    await refreshTestSession(page);
+    expect((await req.get(`${api}/activities/${f.quiz.id}`)).status()).toBe(
+      200,
+    );
     let limited = false;
     for (let i = 0; i < 25; i++) {
       const response = await req.post('/api/lms/discussions/missing/reply', {

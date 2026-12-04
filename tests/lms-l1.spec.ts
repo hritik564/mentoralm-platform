@@ -59,14 +59,35 @@ test('all LMS routes require authentication and reject unsafe post-login destina
     headers: { Host: 'students.mentoralm.com:443' },
     maxRedirects: 0,
   });
-  expect(canonicalPort.status()).toBe(400);
+  expect(canonicalPort.status()).toBe(307);
+  const canonicalLocation = new URL(
+    canonicalPort.headers().location,
+    'https://students.mentoralm.com',
+  );
+  expect(canonicalLocation.origin).toBe('https://students.mentoralm.com');
+  expect(canonicalLocation.pathname).toBe('/sign-in');
+  expect(canonicalLocation.searchParams.get('redirect_url')).toBe('/learn');
   for (const path of ['/', '/lectures', '/courses/unknown']) {
     const response = await request.get(path, {
       headers: { Host: 'students.mentoralm.com' },
       maxRedirects: 0,
     });
-    expect(response.status()).toBe(400);
+    expect(response.status()).toBe(307);
+    const location = new URL(
+      response.headers().location,
+      'https://students.mentoralm.com',
+    );
+    expect(location.origin).toBe('https://students.mentoralm.com');
+    expect(location.pathname).toBe('/sign-in');
+    expect(location.searchParams.get('redirect_url')).toBe(
+      path === '/' ? '/learn' : `/learn${path}`,
+    );
   }
+  const unapprovedHost = await request.get('/', {
+    headers: { Host: 'unapproved.example.test' },
+    maxRedirects: 0,
+  });
+  expect(unapprovedHost.status()).toBe(400);
   expect(
     (await request.get('/sign-in?redirect_url=https://evil.test')).url(),
   ).toContain('/sign-in');
@@ -111,7 +132,7 @@ test('real LMS identity, empty/future states, cohorts, course structure, ownersh
     ).toBeVisible();
     await expect(
       page.getByRole('link', { name: 'Go to Mentora Dashboard →' }),
-    ).toHaveAttribute('href', new URL('/dashboard', page.url()).href);
+    ).toHaveAttribute('href', '/dashboard');
     await scan(page);
     await page.screenshot({
       path: `${review}/${info.project.name}-access-unavailable.png`,
