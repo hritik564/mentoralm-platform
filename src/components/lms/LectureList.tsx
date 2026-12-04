@@ -5,16 +5,14 @@ import type { LearningCourse } from '@/lib/lms/learning';
 import { learningItemHref, lmsHref } from '@/lib/platform/domains';
 import { LmsSearch, LmsFilter, filterOptions } from './LmsFilters';
 import { LmsIcon, LmsStatusBadge, LmsEmptyState } from './LmsPrimitives';
+import { groupLearningCourses } from '@/lib/lms/student-dashboard';
 export function LectureList({ courses }: { courses: LearningCourse[] }) {
   const [search, setSearch] = useState(''),
     [section, setSection] = useState(''),
     [status, setStatus] = useState('');
   const rows = courses.flatMap((course) =>
     course.sections.flatMap((section) =>
-      // Live classes use the separately authorized Batch schedule above.
-      section.items
-        .filter((item) => item.type !== 'LIVE_SESSION')
-        .map((item) => ({ course, section, item })),
+      section.items.map((item) => ({ course, section, item })),
     ),
   );
   const visible = rows.filter(
@@ -29,27 +27,41 @@ export function LectureList({ courses }: { courses: LearningCourse[] }) {
   );
   return (
     <>
-      {courses.map((c) => (
-        <div className="lms-course-context" key={c.id}>
-          <span className="lms-row-icon">
-            <LmsIcon name="learn" />
-          </span>
-          <div>
-            <span className="lms-eyebrow">{c.program || 'Course'}</span>
-            <h2>{c.title}</h2>
-            <p>
-              {c.progress.nextItem
-                ? `Next: ${c.progress.nextItem.title}`
-                : 'Your learning outline'}
-            </p>
-          </div>
-          <Link
-            className="lms-action lms-action--secondary"
-            href={lmsHref(`/learn/courses/${c.id}`)}
-          >
-            View course →
-          </Link>
-        </div>
+      {groupLearningCourses(courses).map((group, index) => (
+        <section
+          className="lms-course-program"
+          aria-labelledby={`lms-course-program-${index}`}
+          key={`${group.title}-${index}`}
+        >
+          <h2 id={`lms-course-program-${index}`}>{group.title}</h2>
+          {group.courses.map((c) => (
+            <div className="lms-course-context" key={c.id}>
+              <span className="lms-row-icon">
+                <LmsIcon name="learn" />
+              </span>
+              <div>
+                <span className="lms-eyebrow">Enrolled course</span>
+                <h3>{c.title}</h3>
+                <p>
+                  {c.progress.nextItem
+                    ? `Next: ${c.progress.nextItem.title}`
+                    : 'Your learning outline'}
+                </p>
+                <p>
+                  {c.progress.percentage === null
+                    ? 'No required learning items yet'
+                    : `${c.progress.completedItems} of ${c.progress.requiredItems} required items complete`}
+                </p>
+              </div>
+              <Link
+                className="lms-action lms-action--secondary"
+                href={lmsHref(`/learn/courses/${c.id}`)}
+              >
+                View curriculum →
+              </Link>
+            </div>
+          ))}
+        </section>
       ))}
       <div className="lms-toolbar">
         <LmsSearch
@@ -89,9 +101,11 @@ export function LectureList({ courses }: { courses: LearningCourse[] }) {
             const href =
               item.type === 'RESOURCE'
                 ? lmsHref('/learn/resources')
-                : supported
-                  ? learningItemHref(course.id, item)
-                  : null;
+                : item.type === 'LIVE_SESSION'
+                  ? '#live-classes'
+                  : supported
+                    ? learningItemHref(course.id, item)
+                    : null;
             const content = (
               <>
                 <span className="lms-row-icon">
@@ -103,7 +117,9 @@ export function LectureList({ courses }: { courses: LearningCourse[] }) {
                           ? 'assignment'
                           : item.type === 'RESOURCE'
                             ? 'resource'
-                            : 'quiz'
+                            : item.type === 'LIVE_SESSION'
+                              ? 'attendance'
+                              : 'quiz'
                     }
                   />
                 </span>
@@ -112,6 +128,11 @@ export function LectureList({ courses }: { courses: LearningCourse[] }) {
                   <p>
                     {course.title} · {section.title}
                   </p>
+                  {item.type === 'LIVE_SESSION' && (
+                    <p>
+                      Curriculum session · scheduled Batch classes appear above.
+                    </p>
+                  )}
                 </div>
                 <div className="lms-row-tags">
                   <span className="lms-status">
@@ -126,11 +147,13 @@ export function LectureList({ courses }: { courses: LearningCourse[] }) {
                   status={
                     item.completedAt
                       ? 'Completed'
-                      : item.type === 'RESOURCE'
-                        ? 'See Resources'
-                        : supported
-                          ? 'Not started'
-                          : 'Unavailable'
+                      : item.type === 'LIVE_SESSION'
+                        ? 'See schedule'
+                        : item.type === 'RESOURCE'
+                          ? 'See Resources'
+                          : supported
+                            ? 'Not started'
+                            : 'Unavailable'
                   }
                 />
                 <span aria-hidden="true">{href ? '›' : '—'}</span>

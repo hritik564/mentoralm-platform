@@ -7,6 +7,7 @@ import { LmsBoundary } from '@/components/lms/LmsBoundary';
 import { getLearningRepository } from '@/lib/lms/services';
 import { LectureList } from '@/components/lms/LectureList';
 import { LmsPageHeader } from '@/components/lms/LmsPrimitives';
+export const dynamic = 'force-dynamic';
 export default function Lectures() {
   return (
     <LmsBoundary

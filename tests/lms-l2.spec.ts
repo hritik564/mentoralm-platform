@@ -9,11 +9,15 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client';
 import { testDatabaseUrl } from './helpers/d4-database';
 import { learningFixture } from './helpers/l2-fixtures';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import AxeBuilder from '@axe-core/playwright';
+import {
+  NOTICE_VERSION,
+  SCHOOL_POLICY,
+} from '../src/lib/school-registration/policy';
 async function scan(page: Page) {
   expect(
     (
@@ -157,11 +161,168 @@ test('real course player, formats, persistence, responsive outline, Dashboard pr
     const student = await db.user.findUniqueOrThrow({
       where: { clerkUserId: A.user.id },
     });
+    const pendingNow = new Date(),
+      pendingProgram = await db.program.create({
+        data: { title: `Pending School ${info.project.name}` },
+      }),
+      pendingCourse = await db.course.create({
+        data: {
+          title: `Pending Review Course ${info.project.name}`,
+          description: 'A test Course for manual school application review.',
+          programId: pendingProgram.id,
+          published: true,
+          publicPath: '/#programs',
+          thumbnailPath: '/images/campus.webp',
+          thumbnailAlt: 'Campus',
+        },
+      }),
+      pendingBatch = await db.batch.create({
+        data: {
+          code: `PEND-${info.project.name.toUpperCase()}`,
+          name: 'Pending School Batch',
+          schoolName: 'Kishan Public School',
+          timezone: 'Asia/Kolkata',
+          courseId: pendingCourse.id,
+          status: 'ACTIVE',
+          startsAt: new Date(pendingNow.getTime() - 86400000),
+          endsAt: new Date(pendingNow.getTime() + 86400000),
+        },
+      }),
+      registrationAdminUser = await db.user.create({
+        data: {
+          clerkUserId: `l2_registration_admin_${randomUUID()}`,
+          role: 'ADMIN',
+        },
+      });
+    const invitationToken = randomBytes(32).toString('base64url'),
+      browserToken = randomBytes(32).toString('base64url'),
+      invitation = await db.schoolRegistrationInvitation.create({
+        data: {
+          batchId: pendingBatch.id,
+          courseId: pendingCourse.id,
+          creatorId: registrationAdminUser.id,
+          tokenDigest: createHash('sha256')
+            .update(`mentoralm-school:invitation:v1:${invitationToken}`)
+            .digest('hex'),
+          policyVersion: SCHOOL_POLICY,
+          maxRegistrations: 10,
+          expiresAt: new Date(pendingNow.getTime() + 5 * 86400000),
+        },
+      });
+    await db.schoolRegistrationApplication.create({
+      data: {
+        invitationId: invitation.id,
+        batchId: pendingBatch.id,
+        browserDigest: createHash('sha256')
+          .update(`mentoralm-school:browser:v1:${browserToken}`)
+          .digest('hex'),
+        userId: student.id,
+        claimedAt: pendingNow,
+        state: 'PENDING_APPROVAL',
+        submittedAt: pendingNow,
+        acknowledgedVersion: NOTICE_VERSION,
+      },
+    });
+    await page.reload();
+    await expect(
+      page.getByText('Your school registration is awaiting review.'),
+    ).toBeVisible();
+    expect(
+      await db.enrollment.count({
+        where: { userId: student.id, courseId: pendingCourse.id },
+      }),
+    ).toBe(0);
+    expect(
+      await db.batchMembership.count({
+        where: { userId: student.id, batchId: pendingBatch.id },
+      }),
+    ).toBe(0);
     await db.user.update({
       where: { id: student.id },
       data: { lmsAccessOverride: 'ENABLED' },
     });
     const f = await learningFixture(db, student.id, info.project.name);
+    const relatedCourse = await db.course.create({
+        data: {
+          title: `Communication Advanced ${info.project.name}`,
+          description: 'A second course in the same Program.',
+          programId: f.course.programId,
+          published: true,
+          publicPath: '/#programs',
+          thumbnailPath: '/images/campus.webp',
+          thumbnailAlt: 'Campus',
+        },
+      }),
+      independentCourse = await db.course.create({
+        data: {
+          title: `Independent Skills ${info.project.name}`,
+          description: 'An independent enrolled Course.',
+          published: true,
+          publicPath: '/#programs',
+          thumbnailPath: '/images/campus.webp',
+          thumbnailAlt: 'Campus',
+        },
+      });
+    await db.enrollment.createMany({
+      data: [relatedCourse, independentCourse].map((course) => ({
+        userId: student.id,
+        courseId: course.id,
+      })),
+    });
+    const now = new Date(),
+      batch = await db.batch.create({
+        data: {
+          code: `S05-${info.project.name.toUpperCase()}`,
+          name: 'Kishan School Batch A',
+          schoolName: 'Kishan Public School',
+          courseId: f.course.id,
+          status: 'ACTIVE',
+          lmsAccessEnabled: true,
+          startsAt: new Date(now.getTime() - 86400000),
+          endsAt: new Date(now.getTime() + 86400000),
+        },
+      });
+    await db.batchMembership.create({
+      data: {
+        userId: student.id,
+        batchId: batch.id,
+        joinedAt: new Date(now.getTime() - 3600000),
+      },
+    });
+    const liveItem = await db.learningItem.create({
+      data: {
+        sectionId: f.section.id,
+        title: `Session 01 — Communication Lab ${info.project.name}`,
+        type: 'LIVE_SESSION',
+        position: 6,
+        published: true,
+      },
+    });
+    const liveStart = new Date(now.getTime() - 5 * 60000),
+      liveEnd = new Date(now.getTime() + 35 * 60000),
+      liveSession = await db.batchSession.create({
+        data: {
+          batchId: batch.id,
+          courseId: f.course.id,
+          itemId: liveItem.id,
+          title: 'Communication Lab',
+          startsAt: liveStart,
+          endsAt: liveEnd,
+          status: 'SCHEDULED',
+        },
+      }),
+      meetingUrl = 'https://webinar.gg/mentoralm-s05-test-room';
+    await db.batchSessionLiveAccess.create({
+      data: {
+        sessionId: liveSession.id,
+        requestId: randomUUID(),
+        fingerprint: createHash('sha256').update(randomUUID()).digest('hex'),
+        revision: randomUUID(),
+        timezone: 'Asia/Kolkata',
+        meetingUrl,
+        publishedAt: now,
+      },
+    });
     const lessonPath = (id: string) =>
         `/learn/courses/${f.course.id}/lessons/${id}`,
       api = (id: string, action: string) =>
@@ -226,9 +387,13 @@ test('real course player, formats, persistence, responsive outline, Dashboard pr
       ).toBeVisible();
       await page.goto(lessonPath(f.first.id));
     }
+    const completionResponse = page.waitForResponse((response) =>
+      response.url().includes(`/lessons/${f.first.id}/complete`),
+    );
     await page
       .getByRole('button', { name: 'Mark Complete', exact: true })
       .click();
+    expect((await completionResponse).status()).toBe(200);
     await expect(
       page.getByRole('button', { name: '✓ Lesson completed' }),
     ).toBeDisabled();
@@ -261,7 +426,9 @@ test('real course player, formats, persistence, responsive outline, Dashboard pr
     await expect(page).toHaveURL(new RegExp(`/lessons/${f.next.id}$`));
     await page.goto('/learn/lectures');
     await expect(
-      page.getByText('Self-paced lessons in your enrolled courses.'),
+      page.getByText(
+        'Lessons and learning activities in your enrolled courses.',
+      ),
     ).toBeVisible();
     await scan(page);
     if (info.project.name === 'l2-desktop')
@@ -271,14 +438,103 @@ test('real course player, formats, persistence, responsive outline, Dashboard pr
       });
     await page.goto('/learn');
     await expect(
-      page.getByRole('heading', { name: 'Continue Learning', exact: true }),
+      page.getByRole('heading', { name: 'My programs & courses', exact: true }),
     ).toBeVisible();
-    await expect(page.locator('.l2-course-list')).toContainText('25%');
+    const programGroup = page
+      .locator('.lms-program-group')
+      .filter({ hasText: `CareerIgnite ${info.project.name}` });
+    await expect(programGroup).toContainText('25%');
+    await expect(
+      page.getByRole('heading', { name: 'Learning overview' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Next live class' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', {
+        name: 'Communication Lab',
+      }),
+    ).toBeVisible();
+    await expect(page.locator('.lms-featured-class-card')).toContainText(
+      `Curriculum session: Session 01 — Communication Lab ${info.project.name}`,
+    );
+    await expect(page.locator('.lms-featured-class-card')).toContainText(
+      'Kishan School Batch A',
+    );
+    await expect(page.locator('.lms-featured-class-card')).toContainText(
+      'Live',
+    );
+    await expect(programGroup).toContainText(
+      `Communication Skills ${info.project.name}`,
+    );
+    await expect(programGroup).toContainText(
+      `Communication Advanced ${info.project.name}`,
+    );
+    const independentGroup = page
+      .locator('.lms-program-group')
+      .filter({ hasText: 'Independent courses' });
+    await expect(independentGroup).toContainText(
+      `Independent Skills ${info.project.name}`,
+    );
+    await expect(page.locator('body')).not.toContainText(meetingUrl);
+    expect(await page.locator('body').innerText()).toContain(
+      student.studentId!,
+    );
+    const joinResult = await page.evaluate(async (sessionId) => {
+      const response = await fetch(`/api/lms/live-classes/${sessionId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+        cache: 'no-store',
+      });
+      return { status: response.status, body: await response.json() };
+    }, liveSession.id);
+    expect(joinResult.status).toBe(200);
+    expect(joinResult.body).toEqual({ url: meetingUrl });
+    expect(
+      await db.attendanceRecord.count({
+        where: { sessionId: liveSession.id, userId: student.id },
+      }),
+    ).toBe(0);
+    expect(await page.locator('body').innerText()).not.toContain(meetingUrl);
     await scan(page);
     await page.screenshot({
       path: `${review}/${info.project.name}-home.png`,
       fullPage: true,
     });
+    for (const width of [820, 390, 320]) {
+      await page.setViewportSize({ width, height: width < 600 ? 844 : 1180 });
+      await scan(page);
+      await page.screenshot({
+        path: `${review}/${info.project.name}-home-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await page.setViewportSize({
+      width: info.project.name === 'l2-mobile' ? 390 : 1440,
+      height: info.project.name === 'l2-mobile' ? 844 : 1000,
+    });
+    await page.goto(`/learn/courses/${f.course.id}`);
+    if (info.project.name === 'l2-mobile') {
+      await page.getByRole('button', { name: 'Course Outline' }).click();
+    }
+    const curriculumOutline =
+      info.project.name === 'l2-mobile'
+        ? page.getByRole('dialog', { name: 'Course Outline' })
+        : page.locator('.l2-outline');
+    await expect(
+      curriculumOutline.getByText(
+        'Curriculum session · scheduled Batch classes are listed in the class schedule',
+      ),
+    ).toBeVisible();
+    await curriculumOutline
+      .getByRole('link', { name: 'View class schedule' })
+      .click();
+    await expect(page).toHaveURL(/#live-classes$/);
+    await expect(
+      page.getByRole('heading', { name: 'Live class schedule' }),
+    ).toBeVisible();
+    await expect(page.locator('body')).not.toContainText(meetingUrl);
     await page.goto(lessonPath(f.video.id));
     const video = page.locator('video');
     await expect(video).toHaveAttribute('controls', '');

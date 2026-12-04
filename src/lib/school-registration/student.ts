@@ -21,6 +21,20 @@ export class SchoolRegistration {
     private db: PrismaClient,
     private now = () => new Date(),
   ) {}
+  /** A bounded, owner-scoped status hint; this is never an access grant. */
+  async hasPendingStudentApplication(userId: string) {
+    const student = await this.db.user.findFirst({
+      where: { id: userId, role: 'STUDENT' },
+      select: {
+        schoolApplications: {
+          where: { state: 'PENDING_APPROVAL', submittedAt: { not: null } },
+          take: 1,
+          select: { id: true },
+        },
+      },
+    });
+    return Boolean(student?.schoolApplications.length);
+  }
   /** Resolve a valid token to a bounded tenant scope before applying its isolated exchange limit. */
   async exchangeScope(token: string) {
     const found = await this.db.schoolRegistrationInvitation.findUnique({

@@ -131,6 +131,44 @@ test('registration status is read-only; identity claim requires authenticated sa
   }
 });
 
+test('pending school status is owner-scoped and never grants enrollment or LMS access', async () => {
+  const f = await registrationFixture();
+  try {
+    const invite = await f.invite(),
+      browser = await f.registration.exchange(invite.token);
+    await f.verify(browser);
+    await f.submit(browser, f.student.id);
+    const another = await f.db.user.create({
+      data: { clerkUserId: 'school_pending_status_other_student' },
+    });
+    assert.equal(
+      await f.registration.hasPendingStudentApplication(f.student.id),
+      true,
+    );
+    assert.equal(
+      await f.registration.hasPendingStudentApplication(another.id),
+      false,
+    );
+    assert.equal(
+      await f.db.enrollment.count({ where: { userId: f.student.id } }),
+      0,
+    );
+    assert.equal(
+      await f.db.batchMembership.count({ where: { userId: f.student.id } }),
+      0,
+    );
+    assert.equal(
+      await f.db.user.findFirst({
+        where: entitledStudentWhere(f.student.id, f.now()),
+        select: { id: true },
+      }),
+      null,
+    );
+  } finally {
+    await f.cleanup();
+  }
+});
+
 test('anonymous exchange limits isolate invitations and retain a high global circuit breaker', async () => {
   const f = await registrationFixture();
   try {

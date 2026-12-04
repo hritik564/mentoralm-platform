@@ -77,9 +77,14 @@ export class LiveClasses {
       instructorId: true,
       instructor: { select: { clerkUserId: true } },
       course: { select: { id: true, title: true, programId: true } },
-      batch: { select: { courseId: true, programId: true } },
+      batch: {
+        select: { name: true, code: true, courseId: true, programId: true },
+      },
       item: {
-        select: { section: { select: { title: true, courseId: true } } },
+        select: {
+          title: true,
+          section: { select: { courseId: true } },
+        },
       },
       liveAccess: { select: { timezone: true } },
     } as const;
@@ -115,12 +120,30 @@ export class LiveClasses {
     }
     return rows.map((s) => ({
       id: s.id,
-      title: s.item?.section.title || s.title,
+      title: s.title,
+      curriculumSession: s.item?.title || null,
       course: s.course!.title,
       courseId: s.course!.id,
+      batch: s.batch.name,
+      batchCode: s.batch.code,
       startsAt: s.startsAt.toISOString(),
       endsAt: s.endsAt.toISOString(),
       timezone: s.liveAccess!.timezone,
+      today:
+        s.startsAt <= now && s.endsAt > now
+          ? true
+          : new Intl.DateTimeFormat('en-CA', {
+              timeZone: s.liveAccess!.timezone,
+              year: 'numeric',
+              month: '2-digit',
+              day: '2-digit',
+            }).format(s.startsAt) ===
+            new Intl.DateTimeFormat('en-CA', {
+              timeZone: s.liveAccess!.timezone,
+              year: 'numeric',
+              month: '2-digit',
+              day: '2-digit',
+            }).format(now),
       instructor: s.instructor
         ? names.get(s.instructor.clerkUserId)?.name || 'Assigned instructor'
         : 'Not assigned',
