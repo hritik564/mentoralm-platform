@@ -154,6 +154,7 @@ test('M1 catalogue security, publication, canonical course boundaries and transa
           const operations = [
             () => denied.list(),
             () => denied.courses(),
+            () => denied.forCourse('unavailable-course'),
             () => denied.detail('unknown'),
             () => denied.save(null, sample('denied')),
             () => denied.publish('unknown', { revision: randomUUID() }),
@@ -660,6 +661,12 @@ test('M1 catalogue security, publication, canonical course boundaries and transa
         });
         row = await service.detail(optionalId);
         await service.publish(optionalId, { revision: row.revision });
+        const scopedOfferings = await service.forCourse(course.id);
+        assert.equal(scopedOfferings.total, 1);
+        assert.equal(
+          scopedOfferings.rows[0]?.ref,
+          adminHandle('offering', optionalId),
+        );
         assert.equal(await db.enrollment.count(), 0);
         assert.equal(
           (await db.user.findUniqueOrThrow({ where: { id: student.id } }))

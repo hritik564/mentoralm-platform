@@ -4,16 +4,20 @@ import { adminHref } from '@/lib/platform/domains';
 import { useAdminAccess } from '../AdminShell';
 import { Pill } from '../Primitives';
 import { SchoolBatches } from '../programs/SchoolBatches';
+import { CourseMarketplacePanel } from '../marketplace/CourseMarketplacePanel';
 import type { Builder } from './types';
 
 export const courseSections = [
   { key: 'overview', label: 'Overview' },
   { key: 'curriculum', label: 'Curriculum' },
+  { key: 'materials', label: 'Materials & Recordings' },
   { key: 'batches', label: 'Batches' },
   { key: 'classes', label: 'Classes' },
   { key: 'assignments', label: 'Assignments' },
   { key: 'assessments', label: 'Assessments' },
   { key: 'resources', label: 'Resources' },
+  { key: 'marketplace', label: 'Marketplace' },
+  { key: 'readiness', label: 'Publication Readiness' },
   { key: 'certificates', label: 'Certificates' },
 ] as const;
 export type CourseSection = (typeof courseSections)[number]['key'];
@@ -22,10 +26,12 @@ type CourseItem = { section: string; ref: string };
 export function CourseNavigation({
   active,
   certificates,
+  marketplace,
   onChange,
 }: {
   active: CourseSection;
   certificates: boolean;
+  marketplace: boolean;
   onChange: (section: CourseSection) => void;
 }) {
   return (
@@ -35,7 +41,11 @@ export function CourseNavigation({
       aria-label="Course sections"
     >
       {courseSections
-        .filter((section) => section.key !== 'certificates' || certificates)
+        .filter(
+          (section) =>
+            (section.key !== 'certificates' || certificates) &&
+            (section.key !== 'marketplace' || marketplace),
+        )
         .map((section) => (
           <button
             key={section.key}
@@ -101,6 +111,128 @@ export function CourseContext({
       </section>
     );
   if (section === 'batches') return <SchoolBatches course={course} />;
+  if (section === 'marketplace')
+    return permissions.includes('MARKETPLACE_MANAGE') ? (
+      <CourseMarketplacePanel course={course} />
+    ) : (
+      <section className="admin-card learning-context-panel">
+        <h2>Marketplace access required</h2>
+        <p>
+          Marketplace capability is checked separately from academic access.
+        </p>
+      </section>
+    );
+  if (section === 'readiness') {
+    const rows = course.sections.flatMap((s, sectionIndex) => [
+      {
+        key: `section-${s.ref}`,
+        label: `Session ${sectionIndex + 1}: ${s.title}`,
+        detail: s.published ? 'Published' : 'Draft — hidden from students',
+        published: s.published,
+      },
+      ...s.items.map((item) => ({
+        key: item.ref,
+        label: `${item.title} · ${item.type.replaceAll('_', ' ')}`,
+        detail: item.published
+          ? 'Published at item level; parent publication still applies'
+          : 'Draft — hidden from students',
+        published: item.published,
+      })),
+    ]);
+    return (
+      <section className="admin-card learning-context-panel">
+        <h2>Independent publication gates</h2>
+        <p className="admin-muted">
+          This is an administrative status summary, not a student entitlement
+          check. LMS access still requires each student’s existing entitlement,
+          Enrollment, publication and exact Batch authorization.
+        </p>
+        <ul className="learning-context-list">
+          <li className="learning-context-row">
+            <div>
+              <strong>Course: {course.title}</strong>
+              <div className="learning-context-meta">
+                {course.published
+                  ? 'Published'
+                  : 'Draft — all Course learning remains hidden'}
+              </div>
+            </div>
+            <Pill tone={course.published ? 'good' : 'neutral'}>
+              {course.published ? 'PUBLISHED' : 'DRAFT'}
+            </Pill>
+          </li>
+          {rows.map((row) => (
+            <li className="learning-context-row" key={row.key}>
+              <div>
+                <strong>{row.label}</strong>
+                <div className="learning-context-meta">{row.detail}</div>
+              </div>
+              <Pill tone={row.published ? 'good' : 'neutral'}>
+                {row.published ? 'PUBLISHED' : 'DRAFT'}
+              </Pill>
+            </li>
+          ))}
+        </ul>
+        {!rows.length && (
+          <p className="admin-empty">No curriculum content yet.</p>
+        )}
+        <p className="admin-muted">
+          Batch scheduling, recording publication and Marketplace catalogue
+          publication are separate gates. Open the relevant Course tab to
+          inspect those exact records.
+        </p>
+      </section>
+    );
+  }
+  if (section === 'materials') {
+    const materials = items.filter((item) =>
+      ['RESOURCE', 'ASSIGNMENT', 'LIVE_SESSION'].includes(item.type),
+    );
+    return (
+      <section className="admin-card learning-context-panel">
+        <h2>Materials &amp; recordings</h2>
+        <p className="admin-muted">
+          Resources and assignments belong to published curriculum items.
+          Recordings belong to one scheduled Batch occurrence, never to the
+          curriculum session by itself.
+        </p>
+        <ul className="learning-context-list">
+          {materials.map((item) => (
+            <li className="learning-context-row" key={item.ref}>
+              <div>
+                <strong>{item.title}</strong>
+                <div className="learning-context-meta">
+                  <span>{item.section}</span>
+                  <Pill>{item.type.replaceAll('_', ' ')}</Pill>
+                  <Pill>{item.published ? 'PUBLISHED' : 'DRAFT'}</Pill>
+                  {item.type === 'LIVE_SESSION' && (
+                    <span>{item.occurrences} Batch occurrences</span>
+                  )}
+                </div>
+              </div>
+              <button
+                className="admin-button secondary"
+                onClick={() =>
+                  onOpenItem({ section: item.sectionRef, ref: item.ref })
+                }
+              >
+                {item.type === 'LIVE_SESSION'
+                  ? 'Manage occurrence materials'
+                  : item.type === 'ASSIGNMENT'
+                    ? 'Edit assignment'
+                    : 'Manage resource'}
+              </button>
+            </li>
+          ))}
+        </ul>
+        {!materials.length && (
+          <p className="admin-empty">
+            Add a Resource, Assignment or LIVE_SESSION from the Curriculum tab.
+          </p>
+        )}
+      </section>
+    );
+  }
   if (section === 'certificates')
     return permissions.includes('CERTIFICATES_MANAGE') ? (
       <section className="admin-card learning-context-panel">

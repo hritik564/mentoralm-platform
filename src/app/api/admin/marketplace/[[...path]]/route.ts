@@ -27,6 +27,10 @@ async function route(
         if (path.length === 0) return privateJson(await repo.list(query));
         if (path.length === 1 && ref === 'courses')
           return privateJson(await repo.courses(query));
+        if (path.length === 2 && ref === 'course')
+          return privateJson(
+            await repo.forCourse(adminId('course', action), query),
+          );
         if (path.length === 1)
           return privateJson(await repo.detail(adminId('offering', ref)));
         if (path.length === 2 && action === 'page')

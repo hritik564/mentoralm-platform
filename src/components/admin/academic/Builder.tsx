@@ -165,6 +165,7 @@ export function CourseBuilder({ courseRef }: { courseRef: string }) {
           <CourseNavigation
             active={activeSection}
             certificates={certificates}
+            marketplace={permissions.includes('MARKETPLACE_MANAGE')}
             onChange={changeSection}
           />
           {activeSection === 'curriculum' ? (
