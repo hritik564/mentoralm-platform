@@ -657,18 +657,24 @@ function LiveSessions({
                   setRecordingError('');
                   setRecordingProgress(0);
                   try {
-                    const upload = new FormData();
-                    upload.set('action', 'UPLOAD');
-                    upload.set('title', String(values.get('title') || ''));
-                    upload.set(
-                      'description',
-                      String(values.get('description') || ''),
-                    );
-                    upload.set('file', file);
                     await adminUpload(
-                      `sessions/${session.ref}/recording`,
-                      upload,
+                      `sessions/${session.ref}/recording/upload`,
+                      file,
                       setRecordingProgress,
+                      {
+                        method: 'PUT',
+                        headers: {
+                          'Content-Type': file.type,
+                          'X-Recording-Size': String(file.size),
+                          'X-Recording-Name': encodeURIComponent(file.name),
+                          'X-Recording-Title': encodeURIComponent(
+                            String(values.get('title') || ''),
+                          ),
+                          'X-Recording-Description': encodeURIComponent(
+                            String(values.get('description') || ''),
+                          ),
+                        },
+                      },
                     );
                     form.reset();
                     setRecordingProgress(100);
@@ -685,7 +691,7 @@ function LiveSessions({
                 }}
               >
                 <strong>Add private recording to this occurrence</strong>
-                <p>MP4 or WebM · up to 50 MB · private Development storage</p>
+                <p>MP4 or WebM · up to 2 GiB · private storage</p>
                 <label>
                   Recording title
                   <input name="title" maxLength={160} />

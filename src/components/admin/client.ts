@@ -28,12 +28,15 @@ export async function adminRequest<T>(
 }
 export function adminUpload<T>(
   path: string,
-  body: FormData,
+  body: FormData | Blob,
   onProgress: (percent: number) => void,
+  options: { method?: 'POST' | 'PUT'; headers?: Record<string, string> } = {},
 ) {
   return new Promise<T>((resolve, reject) => {
     const request = new XMLHttpRequest();
-    request.open('POST', `/api/admin/${path}`);
+    request.open(options.method || 'POST', `/api/admin/${path}`);
+    for (const [name, value] of Object.entries(options.headers || {}))
+      request.setRequestHeader(name, value);
     request.upload.onprogress = (event) => {
       if (event.lengthComputable)
         onProgress(

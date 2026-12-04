@@ -8,6 +8,8 @@ import { entitledStudentWhere } from '../lms/entitlement';
 import { recordingInput, parseInput } from './validation';
 import { LocalPrivateRecordingStore } from './local-recording-store';
 import { configuredS3RecordingStore } from './s3-recording-store';
+import type { Readable } from 'node:stream';
+import { maxPrivateVideoBytes } from '../storage/object-storage';
 /** Adapter must use revision-idempotent creation, private immutable assets and deletion that fences late creation. */
 export interface RecordingStore {
   readonly name: string;
@@ -16,6 +18,21 @@ export interface RecordingStore {
     revision: string,
     assetRef: string,
     file: File,
+  ) => Promise<{
+    assetRef: string;
+    fileName: string;
+    mimeType: string;
+    bytes: bigint;
+    durationSeconds?: number;
+  }>;
+  uploadStream?: (
+    revision: string,
+    assetRef: string,
+    stream: Readable,
+    size: number,
+    fileName: string,
+    mimeType: string,
+    signal?: AbortSignal,
   ) => Promise<{
     assetRef: string;
     fileName: string;
@@ -99,7 +116,18 @@ export class AdminRecordings {
     private actorId: string,
     private store: RecordingStore | null = configuredRecordingStore(),
   ) {}
-  async change(sessionId: string, input: unknown, file?: File) {
+  async change(
+    sessionId: string,
+    input: unknown,
+    file?: File,
+    streamed?: {
+      body: Readable;
+      size: number;
+      fileName: string;
+      mimeType: string;
+      signal?: AbortSignal;
+    },
+  ) {
     const command = parseInput(recordingInput, input);
     await assertAdmin(this.db, this.actorId);
     const old = await this.db.batchSessionRecording.findUnique({
@@ -107,13 +135,28 @@ export class AdminRecordings {
     });
     if (command.action === 'UPLOAD') {
       if (!this.store) throw new StudentError('UNAVAILABLE');
+      if (file && streamed) throw new StudentError('INVALID_INPUT');
       if (file && !this.store.upload) throw new StudentError('UNAVAILABLE');
-      if (this.store.upload && !file) throw new StudentError('INVALID_INPUT');
+      if (streamed && !this.store.uploadStream)
+        throw new StudentError('UNAVAILABLE');
+      if (!file && !streamed) throw new StudentError('INVALID_INPUT');
       if (
         file &&
         (file.size <= 0 ||
           file.size > 50 * 1024 * 1024 ||
           !['video/mp4', 'video/webm'].includes(file.type))
+      )
+        throw new StudentError('INVALID_INPUT');
+      if (
+        streamed &&
+        (streamed.size <= 0 ||
+          streamed.size > maxPrivateVideoBytes ||
+          !Number.isSafeInteger(streamed.size) ||
+          !['video/mp4', 'video/webm'].includes(streamed.mimeType) ||
+          !streamed.fileName ||
+          streamed.fileName.length > 120 ||
+          /[\\/]/.test(streamed.fileName) ||
+          [...streamed.fileName].some((c) => c.charCodeAt(0) < 32))
       )
         throw new StudentError('INVALID_INPUT');
       const record = await academicTransaction(this.db, async (tx) => {
@@ -162,16 +205,25 @@ export class AdminRecordings {
           },
         });
       });
-      if (file && this.store.upload) {
+      if (
+        (file && this.store.upload) ||
+        (streamed && this.store.uploadStream)
+      ) {
         let saved: Awaited<
           ReturnType<NonNullable<RecordingStore['upload']>>
         > | null = null;
         try {
-          saved = await this.store.upload(
-            record.revision,
-            asset.assetRef,
-            file,
-          );
+          saved = streamed
+            ? await this.store.uploadStream!(
+                record.revision,
+                asset.assetRef,
+                streamed.body,
+                streamed.size,
+                streamed.fileName,
+                streamed.mimeType,
+                streamed.signal,
+              )
+            : await this.store.upload!(record.revision, asset.assetRef, file!);
           const inspected = await this.store.inspect(
             record.revision,
             saved.assetRef,

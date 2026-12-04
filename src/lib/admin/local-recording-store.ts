@@ -2,14 +2,19 @@ import 'server-only';
 import { constants } from 'node:fs';
 import { open, realpath, unlink } from 'node:fs/promises';
 import { relative, resolve, join } from 'node:path';
+import type { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { StudentError } from '../student/errors';
 import {
   privateFileResponse,
   validatePrivateContent,
+  validatedVideoStream,
 } from '../storage/private-files';
+import { maxPrivateVideoBytes } from '../storage/object-storage';
 import type { RecordingStore } from './recordings';
 
-const maxBytes = 50 * 1024 * 1024;
+const maxBytes = maxPrivateVideoBytes;
+const maxBufferedBytes = 50 * 1024 * 1024;
 const fileNamePattern = /^recording-([0-9a-f-]{36})\.(mp4|webm)$/;
 
 async function privateRoot(root: string) {
@@ -43,7 +48,7 @@ export class LocalPrivateRecordingStore implements RecordingStore {
       !/^[0-9a-f-]{36}$/i.test(revision) ||
       !['video/mp4', 'video/webm'].includes(file.type) ||
       file.size <= 0 ||
-      file.size > maxBytes ||
+      file.size > maxBufferedBytes ||
       file.name.length > 120 ||
       /[\\/]/.test(file.name) ||
       [...file.name].some((char) => char.charCodeAt(0) < 32)
@@ -79,6 +84,60 @@ export class LocalPrivateRecordingStore implements RecordingStore {
       fileName: file.name.replace(/[^a-zA-Z0-9._-]/g, '_'),
       mimeType: file.type,
       bytes: BigInt(bytes.length),
+    };
+  }
+
+  async uploadStream(
+    revision: string,
+    assetRef: string,
+    stream: Readable,
+    size: number,
+    fileName: string,
+    mimeType: string,
+    signal?: AbortSignal,
+  ) {
+    if (
+      assetRef !== `recording-${revision}.pending` ||
+      !/^[0-9a-f-]{36}$/i.test(revision) ||
+      !['video/mp4', 'video/webm'].includes(mimeType) ||
+      !Number.isSafeInteger(size) ||
+      size <= 0 ||
+      size > maxBytes ||
+      !fileName ||
+      fileName.length > 120 ||
+      /[\\/]/.test(fileName) ||
+      [...fileName].some((char) => char.charCodeAt(0) < 32)
+    )
+      throw new StudentError('INVALID_INPUT');
+    const ext = mimeType === 'video/mp4' ? 'mp4' : 'webm';
+    const key = `recording-${revision}.${ext}`;
+    const path = join(await privateRoot(this.root), key);
+    let handle;
+    try {
+      handle = await open(
+        path,
+        constants.O_WRONLY |
+          constants.O_CREAT |
+          constants.O_EXCL |
+          constants.O_NOFOLLOW,
+        0o600,
+      );
+      await pipeline(
+        validatedVideoStream(stream, size, mimeType, maxBytes),
+        handle.createWriteStream(),
+        { signal },
+      );
+    } catch (error) {
+      await handle?.close().catch(() => {});
+      await unlink(path).catch(() => {});
+      if (error instanceof StudentError) throw error;
+      throw new StudentError('UNAVAILABLE');
+    }
+    return {
+      assetRef: key,
+      fileName: fileName.replace(/[^a-zA-Z0-9._-]/g, '_'),
+      mimeType,
+      bytes: BigInt(size),
     };
   }
 

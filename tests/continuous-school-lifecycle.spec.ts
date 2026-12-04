@@ -896,23 +896,89 @@ test('continuous synthetic school lifecycle through real local HTTP routes', asy
     );
     expect(joined.body.url).toMatch(/^https:\/\/webinar\.gg\//);
 
-    const recordingUploadPath = `/api/admin/sessions/${liveSessionRefs.inside}/recording`;
+    const recordingPath = `/api/admin/sessions/${liveSessionRefs.inside}/recording`;
+    const recordingUploadPath = `${recordingPath}/upload`;
     const mp4 = Buffer.alloc(24);
     mp4.writeUInt32BE(mp4.length, 0);
     mp4.write('ftyp', 4);
     mp4.write('isom', 8);
     mp4.writeUInt32BE(0, 12);
     mp4.write('isomiso2', 16);
-    await multipart(adminPage, 'admin', recordingUploadPath, {
-      action: 'UPLOAD',
-      title: 'Synthetic Batch A recording',
-      description: 'Disposable local private recording fixture.',
-      file: {
-        name: 'synthetic-recording.mp4',
-        mimeType: 'video/mp4',
-        buffer: mp4,
+    const deniedUpload = await registeredA.page.request.put(
+      recordingUploadPath,
+      {
+        data: mp4,
+        headers: {
+          origin,
+          'content-type': 'video/mp4',
+          'x-recording-size': String(mp4.length),
+          'x-recording-name': 'synthetic-recording.mp4',
+          'x-recording-title': 'Unauthorized',
+          'x-recording-description': '',
+        },
+        maxRedirects: 0,
       },
+    );
+    trace.push({
+      method: 'PUT',
+      path: recordingUploadPath,
+      status: deniedUpload.status(),
+      actor: 'student-a',
     });
+    console.log(
+      `LIFECYCLE_HTTP PUT ${safePath(recordingUploadPath)} ${deniedUpload.status()} student-a`,
+    );
+    expect(deniedUpload.status()).toBe(403);
+
+    const crossOriginUpload = await adminPage.request.put(recordingUploadPath, {
+      data: mp4,
+      headers: {
+        origin: 'https://untrusted.invalid',
+        'content-type': 'video/mp4',
+        'x-recording-size': String(mp4.length),
+        'x-recording-name': 'synthetic-recording.mp4',
+        'x-recording-title': 'Cross-site request',
+        'x-recording-description': '',
+      },
+      maxRedirects: 0,
+    });
+    trace.push({
+      method: 'PUT',
+      path: recordingUploadPath,
+      status: crossOriginUpload.status(),
+      actor: 'admin-cross-origin',
+    });
+    console.log(
+      `LIFECYCLE_HTTP PUT ${safePath(recordingUploadPath)} ${crossOriginUpload.status()} admin-cross-origin`,
+    );
+    expect(crossOriginUpload.status()).toBe(403);
+
+    const uploadResponse = await adminPage.request.put(recordingUploadPath, {
+      data: mp4,
+      headers: {
+        origin,
+        'content-type': 'video/mp4',
+        'x-recording-size': String(mp4.length),
+        'x-recording-name': 'synthetic-recording.mp4',
+        'x-recording-title': 'Synthetic%20Batch%20A%20recording',
+        'x-recording-description':
+          'Disposable%20local%20private%20recording%20fixture.',
+      },
+      maxRedirects: 0,
+    });
+    trace.push({
+      method: 'PUT',
+      path: recordingUploadPath,
+      status: uploadResponse.status(),
+      actor: 'admin',
+    });
+    console.log(
+      `LIFECYCLE_HTTP PUT ${safePath(recordingUploadPath)} ${uploadResponse.status()} admin`,
+    );
+    expect(
+      uploadResponse.status(),
+      `PUT ${safePath(recordingUploadPath)}`,
+    ).toBe(200);
     const recording = await db.batchSessionRecording.findUniqueOrThrow({
       where: { sessionId: liveSessionIds.inside },
     });
@@ -920,7 +986,7 @@ test('continuous synthetic school lifecycle through real local HTTP routes', asy
       adminPage,
       'admin',
       'POST',
-      recordingUploadPath,
+      recordingPath,
       {
         action: 'PUBLISH',
         revision: recording.revision,

@@ -34,6 +34,29 @@ class MemoryStorage implements PrivateObjectStorage {
     this.objects.set(key, { body: Buffer.from(body), contentType, metadata });
   }
 
+  async putStream(
+    key: string,
+    body: Readable,
+    contentLength: number,
+    contentType: string,
+    metadata: Record<string, string> = {},
+  ) {
+    if (this.fail === 'put') throw new StudentError('UNAVAILABLE');
+    const chunks: Buffer[] = [];
+    let length = 0;
+    for await (const chunk of body) {
+      const bytes = Buffer.from(chunk);
+      chunks.push(bytes);
+      length += bytes.length;
+    }
+    if (length !== contentLength) throw new StudentError('INVALID_INPUT');
+    this.objects.set(key, {
+      body: Buffer.concat(chunks),
+      contentType,
+      metadata,
+    });
+  }
+
   async head(key: string): Promise<PrivateObjectHead> {
     if (this.fail === 'head') throw new StudentError('UNAVAILABLE');
     const object = this.objects.get(key);
@@ -206,6 +229,56 @@ test('recording revisions stay private, support range playback and remove all re
   assert.equal((await response.arrayBuffer()).byteLength, 8);
   await store.remove(revision, saved.assetRef);
   assert.equal(storage.objects.size, 0);
+});
+
+test('recording stream uploads validate signatures and exact byte counts without a File buffer', async () => {
+  const storage = new MemoryStorage();
+  const store = new S3PrivateRecordingStore(storage);
+  const revision = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const pending = await store.begin(revision);
+  const mp4 = Buffer.from([
+    0, 0, 0, 24, 102, 116, 121, 112, 0, 0, 0, 0, 0, 0, 0, 0,
+  ]);
+  const saved = await store.uploadStream(
+    revision,
+    pending.assetRef,
+    Readable.from([mp4.subarray(0, 2), mp4.subarray(2, 7), mp4.subarray(7)]),
+    mp4.length,
+    'class.mp4',
+    'video/mp4',
+  );
+  assert.equal(saved.bytes, BigInt(mp4.length));
+  assert.deepEqual(storage.objects.get(saved.assetRef)?.body, mp4);
+
+  const otherRevision = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const otherPending = await store.begin(otherRevision);
+  await assert.rejects(
+    store.uploadStream(
+      otherRevision,
+      otherPending.assetRef,
+      Readable.from([Buffer.from('not a video payload')]),
+      19,
+      'bad.mp4',
+      'video/mp4',
+    ),
+    (error: unknown) =>
+      error instanceof StudentError && error.code === 'INVALID_INPUT',
+  );
+  const shortRevision = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const shortPending = await store.begin(shortRevision);
+  await assert.rejects(
+    store.uploadStream(
+      shortRevision,
+      shortPending.assetRef,
+      Readable.from([mp4.subarray(0, 8)]),
+      mp4.length,
+      'short.mp4',
+      'video/mp4',
+    ),
+    (error: unknown) =>
+      error instanceof StudentError && error.code === 'INVALID_INPUT',
+  );
+  assert.equal(storage.objects.size, 1);
 });
 
 test('storage outage fails closed and rejected uploads do not create an object', async () => {

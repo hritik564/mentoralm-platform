@@ -10,6 +10,9 @@ import { adminResponse } from '@/lib/admin/http';
 import { StudentError } from '@/lib/student/errors';
 import { mutationLimiter } from '@/lib/student/abuse';
 import { multipartBody } from '@/lib/storage/submissions';
+import { sameOrigin } from '@/lib/production/origin';
+import { maxPrivateVideoBytes } from '@/lib/storage/object-storage';
+import { Readable } from 'node:stream';
 export const dynamic = 'force-dynamic';
 async function handler(
   request: Request,
@@ -23,6 +26,64 @@ async function handler(
       const { path } = await params,
         [area, ref, action] = path;
       const q = Object.fromEntries(new URL(request.url).searchParams);
+      if (
+        request.method === 'PUT' &&
+        area === 'sessions' &&
+        path.length === 4 &&
+        action === 'recording' &&
+        path[3] === 'upload'
+      ) {
+        if (
+          !sameOrigin(request) ||
+          !request.body ||
+          !['video/mp4', 'video/webm'].includes(
+            request.headers.get('content-type') || '',
+          )
+        )
+          throw new StudentError('FORBIDDEN');
+        await mutationLimiter.check(actor.id, 'academic');
+        await mutationLimiter.check(actor.id, 'upload');
+        const sizeHeader = request.headers.get('x-recording-size') || '';
+        if (!/^\d{1,10}$/.test(sizeHeader))
+          throw new StudentError('INVALID_INPUT');
+        const size = Number(sizeHeader);
+        const contentLength = request.headers.get('content-length');
+        if (
+          !Number.isSafeInteger(size) ||
+          size <= 0 ||
+          size > maxPrivateVideoBytes ||
+          (contentLength !== null && Number(contentLength) !== size)
+        )
+          throw new StudentError('INVALID_INPUT');
+        function decodeHeader(name: string, max: number) {
+          const value = request.headers.get(name) || '';
+          if (value.length > max * 3) throw new StudentError('INVALID_INPUT');
+          try {
+            return decodeURIComponent(value);
+          } catch {
+            throw new StudentError('INVALID_INPUT');
+          }
+        }
+        const fileName = decodeHeader('x-recording-name', 120);
+        const title = decodeHeader('x-recording-title', 160),
+          description = decodeHeader('x-recording-description', 2000);
+        const body = Readable.fromWeb(
+          request.body as import('node:stream/web').ReadableStream<Uint8Array>,
+        );
+        await new AdminRecordings(db, actor.id).change(
+          adminId('session', ref),
+          { action: 'UPLOAD', title, description },
+          undefined,
+          {
+            body,
+            size,
+            fileName,
+            mimeType: request.headers.get('content-type')!,
+            signal: request.signal,
+          },
+        );
+        return privateJson({ saved: true });
+      }
       if (request.method === 'GET') {
         if (path.length === 1 && area === 'overview')
           return privateJson(await repo.overview());

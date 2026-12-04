@@ -7,10 +7,12 @@ import {
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
+import { Upload } from '@aws-sdk/lib-storage';
 import { Readable } from 'node:stream';
 import { StudentError } from '../student/errors';
 
 export const privateObjectStoreName = 's3-private-v1';
+export const maxPrivateVideoBytes = 2 * 1024 ** 3;
 const objectKey = /^[a-z0-9][a-z0-9/_-]{0,180}\.[a-z0-9]{1,8}$/;
 const bucketName = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
 
@@ -28,6 +30,14 @@ export interface PrivateObjectStorage {
     body: Buffer,
     contentType: string,
     metadata?: Record<string, string>,
+  ): Promise<void>;
+  putStream?(
+    key: string,
+    body: Readable,
+    contentLength: number,
+    contentType: string,
+    metadata?: Record<string, string>,
+    signal?: AbortSignal,
   ): Promise<void>;
   head(key: string): Promise<PrivateObjectHead>;
   get(
@@ -106,6 +116,59 @@ export class S3CompatiblePrivateObjectStorage implements PrivateObjectStorage {
       );
     } catch {
       throw new StudentError('UNAVAILABLE');
+    }
+  }
+
+  async putStream(
+    key: string,
+    body: Readable,
+    contentLength: number,
+    contentType: string,
+    metadata: Record<string, string> = {},
+    signal?: AbortSignal,
+  ) {
+    this.assertKey(key);
+    if (
+      !Number.isSafeInteger(contentLength) ||
+      contentLength <= 0 ||
+      contentLength > maxPrivateVideoBytes ||
+      !contentType.startsWith('video/') ||
+      !/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(contentType) ||
+      Object.keys(metadata).length > 8 ||
+      Object.entries(metadata).some(
+        ([name, value]) =>
+          !/^[a-z0-9-]{1,40}$/i.test(name) ||
+          typeof value !== 'string' ||
+          value.length > 120,
+      )
+    )
+      throw new StudentError('INVALID_INPUT');
+    if (signal?.aborted) throw new StudentError('INVALID_INPUT');
+
+    const upload = new Upload({
+      client: this.client,
+      params: {
+        Bucket: this.bucket,
+        Key: key,
+        Body: body,
+        ContentLength: contentLength,
+        ContentType: contentType,
+        CacheControl: 'private, no-store',
+        Metadata: metadata,
+      },
+      queueSize: 2,
+      partSize: 16 * 1024 * 1024,
+      leavePartsOnError: false,
+    });
+    const abort = () => void upload.abort();
+    signal?.addEventListener('abort', abort, { once: true });
+    try {
+      await upload.done();
+    } catch (error) {
+      if (error instanceof StudentError) throw error;
+      throw new StudentError(signal?.aborted ? 'INVALID_INPUT' : 'UNAVAILABLE');
+    } finally {
+      signal?.removeEventListener('abort', abort);
     }
   }
 

@@ -1,8 +1,13 @@
 import 'server-only';
+import type { Readable } from 'node:stream';
 import { StudentError } from '../student/errors';
-import { validatePrivateContent } from '../storage/private-files';
+import {
+  validatePrivateContent,
+  validatedVideoStream,
+} from '../storage/private-files';
 import {
   configuredPrivateObjectStorage,
+  maxPrivateVideoBytes,
   privateObjectFileResponse,
   type PrivateObjectStorage,
 } from '../storage/object-storage';
@@ -10,7 +15,8 @@ import type { RecordingStore } from './recordings';
 
 const revisionPattern = /^[0-9a-f-]{36}$/i;
 const assetPattern = /^objects\/recording-([0-9a-f-]{36})\.(mp4|webm)$/i;
-const maxBytes = 50 * 1024 * 1024;
+const maxBytes = maxPrivateVideoBytes;
+const maxBufferedBytes = 50 * 1024 * 1024;
 
 /** Private S3-compatible recording adapter. assetRef stores only an opaque object key. */
 export class S3PrivateRecordingStore implements RecordingStore {
@@ -32,7 +38,7 @@ export class S3PrivateRecordingStore implements RecordingStore {
       assetRef !== `objects/recording-${revision}.pending` ||
       !['video/mp4', 'video/webm'].includes(file.type) ||
       file.size <= 0 ||
-      file.size > maxBytes ||
+      file.size > maxBufferedBytes ||
       file.name.length > 120 ||
       /[\\/]/.test(file.name) ||
       [...file.name].some((char) => char.charCodeAt(0) < 32)
@@ -53,6 +59,47 @@ export class S3PrivateRecordingStore implements RecordingStore {
       fileName: file.name.replace(/[^a-zA-Z0-9._-]/g, '_'),
       mimeType: file.type,
       bytes: BigInt(bytes.length),
+    };
+  }
+
+  async uploadStream(
+    revision: string,
+    assetRef: string,
+    stream: Readable,
+    size: number,
+    fileName: string,
+    mimeType: string,
+    signal?: AbortSignal,
+  ) {
+    if (
+      !revisionPattern.test(revision) ||
+      assetRef !== `objects/recording-${revision}.pending` ||
+      !['video/mp4', 'video/webm'].includes(mimeType) ||
+      !Number.isSafeInteger(size) ||
+      size <= 0 ||
+      size > maxBytes ||
+      !fileName ||
+      fileName.length > 120 ||
+      /[\\/]/.test(fileName) ||
+      [...fileName].some((char) => char.charCodeAt(0) < 32)
+    )
+      throw new StudentError('INVALID_INPUT');
+    if (!this.storage.putStream) throw new StudentError('UNAVAILABLE');
+    const extension = mimeType === 'video/mp4' ? 'mp4' : 'webm';
+    const key = `objects/recording-${revision}.${extension}`;
+    await this.storage.putStream(
+      key,
+      validatedVideoStream(stream, size, mimeType, maxBytes),
+      size,
+      mimeType,
+      { revision },
+      signal,
+    );
+    return {
+      assetRef: key,
+      fileName: fileName.replace(/[^a-zA-Z0-9._-]/g, '_'),
+      mimeType,
+      bytes: BigInt(size),
     };
   }
 
