@@ -71,3 +71,50 @@ These logs predate this readiness turn but are from the same approved feature HE
 ## Recommendation
 
 **NO-GO for Production rollout; continue independent review.** The safe migration and local restore rehearsal passed, and existing component regression evidence is strong. Release readiness is incomplete because a deployed staging environment and the requested single continuous real-route school lifecycle E2E have not been established; runtime rollback testing and external provider/legal gates also remain open.
+
+## Staging and rollback remediation — 2026-12-04
+
+This section supersedes the earlier continuous-lifecycle and rollback rows above. It records local Development/Test evidence only and does not change the Production baseline.
+
+### Rollback-compatible artifact
+
+- Provenance: approved pre-V2 source `9612994b093c89c4e13332189804b5127544ebd1`, with a separate migration-awareness-only commit `5be9c2a57a16d23c6596d9ec3510a45159b07573` on local branch `rollback/pre-v2-migration-aware`. The artifact adds no Programs V2 application models, routes, authorization or business logic.
+- The only source change extends the release manifest with the exact checksums below and includes the three already-approved additive migration SQL files. It still requires exactly 28 contiguous successful names/checksums; no migration guard was weakened.
+- Build and `verifyReleaseManifest()` passed; the separate artifact reported 28 matching manifest entries.
+- Against a disposable upgraded `*_test` schema populated by the continuous lifecycle, the artifact booted on loopback. `GET /`, `/courses`, `/api/health` and `/api/readiness` returned 200 (`health=ok`, `readiness=ready`). Anonymous `GET /api/admin/overview` and `/api/student/courses` returned 401. Marketplace ownership returned 200 with `owned=false`; anonymous `POST /api/marketplace/commerce/orders` returned 401 before any payment attempt.
+- Immediately after these smoke requests, the isolated database still contained 0 Marketplace orders, 0 payment attempts, 0 entitlements, and the lifecycle's Program, 2 Enrollments, 2 sessions and 2 registration applications. Thus the compatibility smoke caused no commercial grant or business write. The schema was dropped after verification.
+- The artifact is **not merged, deployed or included in the feature branch**. A future controlled rollback must select the exact compatibility commit, verify the target's full 28-migration checksum ledger, build the same artifact, and repeat the runtime/readiness and applicable legacy-route checks before traffic is admitted. Never deploy the original 25-entry artifact against a 28-entry ledger.
+
+The three additive migration checksums are:
+
+| Migration                              | SHA-256                                                            |
+| -------------------------------------- | ------------------------------------------------------------------ |
+| `20261203120000_guided_live_classes`   | `fefdea44071dbb1f7a656ed32d21aa80a0c16bc2c44d30ad0f48830f891b8d51` |
+| `20261203160000_guided_school_batches` | `be2747bc3fa099cae74da4b268068e5367046426aef603280810b49375cf3d34` |
+| `20261203190000_school_registration`   | `aba4000d3ec8ca70b3da709853cacfca4eb15d8e7f1f4bdc1c4c577ea3d061ae` |
+
+All 28 database ledger names/checksums matched the SQL files; no historical migration was edited. The added SQL creates bounded columns, indexes, constraints and new tables. No DROP, rename, backfill or existing-row rewrite was found. V2-specific UI/data behavior is intentionally absent from the rollback application; this smoke establishes schema recognition and core/anonymous safety, not the usability of V2-only records from the old interface.
+
+### Continuous lifecycle and regression rerun
+
+- `npx playwright test --config=playwright.school-lifecycle.config.ts` — **1 passed, 0 failed**; one continuous run made 82 actual local Next.js HTTP requests using four synthetic Clerk Development identities and a fresh disposable 28-migration Test schema. It verified two separate Batches/students, HTTP invitation and claim, manual consent/sponsorship attestations, Admin approval, Enrollment/LMS access, join-window denial/allowance, private PDF delivery, assignment submission, Batch A recording range delivery, wrong-Batch 404, explicit-disable denial, and Marketplace separation. Persistent-state counts were 2 Student IDs, 2 approved/consent-verified applications, 2 Enrollments, 2 active memberships, 4 published learning items, 2 sessions, 1 assignment submission, 1 published recording, and 0 Marketplace offerings/entitlements. Synthetic attestation references are not independently proven external evidence. The Webinar.gg URL was synthetic; no provider verification occurred. Recording verification covered authorized byte-range response, not video decoding or a real viewing session.
+- Provider-free regressions: D4 15, LMS auth 2, role authorization 16, LMS L1–L4 47, Marketplace M1–M6 406 — **486 passed, 0 failed, 0 skipped**. These are local domain/integration suites with disposable schemas and injected/mock provider adapters; they do not represent deployed staging or real payment/provider behavior.
+- TypeScript, ESLint, Prisma validation, changed-file formatting, `git diff --check` and safe optimized build passed. The latest single lifecycle Playwright run passed on the current feature commit after preparing the compatibility artifact.
+
+### Staging feasibility and remaining gates
+
+- **No deployed non-public staging environment was available or verified.** Existing resources were a loopback Next.js application, synthetic Clerk Development identities, and guarded local PostgreSQL Test DB (`*_test`) with per-run disposable schemas. This is local test infrastructure, not staging.
+- No Replit staging deployment, isolated staging database/role, staging hostname/TLS, trusted ingress, non-production shared Upstash, durable private media store, staging Better Stack source/alert, Webinar.gg test room or external email sandbox was evidenced. Test-mode validation intentionally disallows several production-provider integrations. No service was provisioned or configured.
+- Owner must approve topology/access and budget, then separately authorize any potentially paid Replit/Neon/Upstash/storage resources. Exact charges require provider-plan quotes; no price was assumed. The project’s current `.replit` file is not evidence of a reserved-VM staging deployment.
+- Real Webinar.gg, Razorpay, external email, staging ingress/rate-limiting, legal/guardian verification and observability delivery remain unverified. No Live payment was attempted.
+
+### Current disposition
+
+| Area                             | Status                                                                                                                              |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Rollback compatibility candidate | **PASS for the tested migration-aware pre-V2 artifact/core smoke; controlled rollout still requires target-specific revalidation.** |
+| Continuous school lifecycle      | **PASS for the documented local HTTP lifecycle.**                                                                                   |
+| Deployed staging                 | **BLOCKED — no existing authorized staging deployment.**                                                                            |
+| Production release               | **NO-GO.** Staging, infrastructure/provider, legal, full rollout and owner gates remain separate.                                   |
+
+Production databases, Clerk Production, DNS, payment activation, migration, Marketplace cache, staging resources, deployment and PR merge were not touched. The owner reference image remains untracked and untouched.
