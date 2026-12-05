@@ -140,4 +140,9 @@ export const migrationManifest = [
     checksum:
       'aba4000d3ec8ca70b3da709853cacfca4eb15d8e7f1f4bdc1c4c577ea3d061ae',
   },
+  {
+    name: '20261205120000_webinar_provider_mapping',
+    checksum:
+      '5fd13d38e2fd41229986f397a0a07b7daa9098fd890b019a6424ffadca925638',
+  },
 ] as const;
