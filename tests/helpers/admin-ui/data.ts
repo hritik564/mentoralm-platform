@@ -118,6 +118,7 @@ const recording = (status: 'READY' | 'PUBLISHED' | 'PROCESSING') => ({
 
 const batchDetail = {
   ref: 'fixture_batch_1',
+  recordingStorageAvailable: false,
   code: 'AI-NOV-26',
   name: 'AI Foundations · November',
   status: 'ACTIVE',
@@ -267,6 +268,7 @@ const courseDetail = {
   title: 'AI Foundations',
   description: 'Build practical skills with guided learning and live classes.',
   programRef: 'fixture_program_1',
+  programTitle: 'AI Foundations',
   thumbnailPath: '/images/campus.webp',
   thumbnailAlt: 'Campus',
   publicPath: '/#programs',
@@ -278,6 +280,7 @@ const courseDetail = {
     {
       ref: 'fixture_section_1',
       title: 'Getting started',
+      objectives: [],
       description: 'Learn, practise and apply.',
       published: true,
       position: 1,
@@ -427,6 +430,8 @@ export function responseFor(
     };
   if (pathname === '/api/admin/academic/courses/fixture_course_1')
     return empty ? { ...courseDetail, sections: [] } : courseDetail;
+  if (pathname === '/api/admin/marketplace/course/fixture_course_1')
+    return { page: 1, total: 0, rows: [] };
   if (
     pathname ===
     '/api/admin/academic/courses/fixture_course_1/sections/fixture_section_1/items/fixture_resource_1'
@@ -451,6 +456,15 @@ export function responseFor(
       externalTargets: [],
       mediaAvailable: false,
     } satisfies ItemDetail;
+  if (pathname === '/api/admin/school-batches/fixture_course_1')
+    return {
+      page: 1,
+      total: 0,
+      courseRef: 'fixture_course_1',
+      courseTitle: 'Academic foundations',
+      programTitle: 'Learning',
+      rows: [],
+    };
   if (pathname === '/api/admin/academic/live-batches') {
     if (search.get('course') !== 'fixture_course_1')
       throw Error('Course batch fixture requires the selected Course.');

@@ -60,10 +60,10 @@ export const adminWorkspaces: {
     description: 'Build learning experiences. Keep every cohort moving.',
     destinations: [
       {
-        label: 'Courses',
-        href: '/admin/courses',
+        label: 'Programs',
+        href: '/admin/programs',
         permission: 'ACADEMICS_MANAGE',
-        description: 'Programs, courses and curriculum authoring.',
+        description: 'Create a Program, add Courses and build curriculum.',
         icon: 'courses',
         primary: true,
       },
@@ -283,6 +283,7 @@ export function adminWorkspaceForPath(path: string): AdminWorkspaceId | null {
   const segment = internal.slice(7).split('/')[0];
   const groups: Record<string, AdminWorkspaceId> = {
     learning: 'learning',
+    programs: 'learning',
     courses: 'learning',
     marketplace: 'marketplace',
     batches: 'learning',

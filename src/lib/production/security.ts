@@ -10,9 +10,10 @@ export function securityHeaders(env: Environment = process.env) {
     'Permissions-Policy':
       'camera=(), microphone=(), geolocation=(), payment=()',
   };
+  const mode = platformEnvironment(env);
   if (
-    platformEnvironment(env) === 'production' &&
-    env.PRODUCTION_HTTPS_CONFIRMED === '1'
+    (mode === 'production' && env.PRODUCTION_HTTPS_CONFIRMED === '1') ||
+    (mode === 'staging' && env.STAGING_HTTPS_CONFIRMED === '1')
   )
     headers['Strict-Transport-Security'] = 'max-age=86400';
   return headers;

@@ -16,7 +16,7 @@ export function LearningHome({ actions }: { actions: React.ReactNode }) {
   const queues = useAdminData<OperationalOverview>('operations/overview');
   const data = overview.data;
   const counts: Record<string, { value?: number; caption: string }> = {
-    Courses: { value: data?.metrics.courses, caption: 'Published courses' },
+    Programs: { value: data?.metrics.courses, caption: 'Published courses' },
     Batches: { value: data?.metrics.batches, caption: 'Active batches' },
     'Live Classes': {
       value: data?.metrics.sessions,

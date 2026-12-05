@@ -3,7 +3,8 @@ import { platformEnvironment, type Environment } from './config';
 import { logRecord, type LogContext, type LogEvent } from './log-record';
 import { providerJson, type ProviderFetch } from './provider-http';
 export function betterStackConfiguration(env: Environment) {
-  if (platformEnvironment(env) !== 'production') return null;
+  const mode = platformEnvironment(env);
+  if (mode !== 'production' && mode !== 'staging') return null;
   try {
     const u = new URL(env.BETTER_STACK_INGEST_URL || '');
     const token = env.BETTER_STACK_SOURCE_TOKEN || '';
@@ -52,7 +53,7 @@ export class BetterStackTransport {
         {
           ...record,
           dt: record.timestamp,
-          environment: 'production',
+          environment: env.MENTORALM_ENV,
           runtime: 'node',
         },
         this.timeoutMs,

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { adminHref } from '@/lib/platform/domains';
-import { useAdminData, useAdminMutation } from './client';
+import { adminUpload, useAdminData, useAdminMutation } from './client';
 import { useAdminAccess } from './AdminShell';
 import {
   State,
@@ -537,6 +537,9 @@ function LiveSessions({
     router = useRouter(),
     [localEditor, setLocalEditor] = useState<'new' | 'edit' | null>(null),
     mutation = useAdminMutation(reload),
+    [recordingProgress, setRecordingProgress] = useState<number | null>(null),
+    [recordingError, setRecordingError] = useState(''),
+    [recordingBusy, setRecordingBusy] = useState(false),
     requestedSession = search.get('session'),
     session = requestedSession
       ? batch.sessions.find((s) => s.ref === requestedSession)
@@ -638,21 +641,98 @@ function LiveSessions({
               </div>
             </dl>
             <h3>Recording</h3>
-            <div className="admin-recording-drop">
-              <span aria-hidden="true">⇧</span>
-              <strong>
-                {session.recording
-                  ? 'Recording metadata'
-                  : 'No recording attached'}
-              </strong>
-              <p>
-                Private video upload and processing require a configured storage
-                adapter.
+            {!session.recording && batch.recordingStorageAvailable && (
+              <form
+                className="admin-form admin-recording-drop"
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  const form = event.currentTarget,
+                    values = new FormData(form),
+                    file = values.get('file');
+                  if (!(file instanceof File) || file.size === 0) {
+                    setRecordingError('Choose an MP4 or WebM recording.');
+                    return;
+                  }
+                  setRecordingBusy(true);
+                  setRecordingError('');
+                  setRecordingProgress(0);
+                  try {
+                    await adminUpload(
+                      `sessions/${session.ref}/recording/upload`,
+                      file,
+                      setRecordingProgress,
+                      {
+                        method: 'PUT',
+                        headers: {
+                          'Content-Type': file.type,
+                          'X-Recording-Size': String(file.size),
+                          'X-Recording-Name': encodeURIComponent(file.name),
+                          'X-Recording-Title': encodeURIComponent(
+                            String(values.get('title') || ''),
+                          ),
+                          'X-Recording-Description': encodeURIComponent(
+                            String(values.get('description') || ''),
+                          ),
+                        },
+                      },
+                    );
+                    form.reset();
+                    setRecordingProgress(100);
+                    reload();
+                  } catch (error) {
+                    setRecordingError(
+                      error instanceof Error
+                        ? error.message
+                        : 'Recording upload failed.',
+                    );
+                  } finally {
+                    setRecordingBusy(false);
+                  }
+                }}
+              >
+                <strong>Add private recording to this occurrence</strong>
+                <p>MP4 or WebM · up to 2 GiB · private storage</p>
+                <label>
+                  Recording title
+                  <input name="title" maxLength={160} />
+                </label>
+                <label>
+                  Description
+                  <textarea name="description" maxLength={2000} />
+                </label>
+                <label>
+                  Video file
+                  <input
+                    name="file"
+                    type="file"
+                    accept="video/mp4,video/webm"
+                    required
+                  />
+                </label>
+                <button className="admin-button" disabled={recordingBusy}>
+                  Upload recording
+                </button>
+                {recordingProgress !== null && (
+                  <progress
+                    aria-label="Recording upload progress"
+                    max="100"
+                    value={recordingProgress}
+                  />
+                )}
+                <p role="status">
+                  {recordingError ||
+                    (recordingProgress === 100
+                      ? 'Upload verified and ready for review.'
+                      : '')}
+                </p>
+              </form>
+            )}
+            {!batch.recordingStorageAvailable && (
+              <p className="admin-callout">
+                Private recording storage is not configured in this environment.
+                Upload and playback remain unavailable.
               </p>
-              <button className="admin-button" disabled>
-                Upload unavailable
-              </button>
-            </div>
+            )}
             <p className="admin-callout">
               No permanent video URLs are accepted. Readiness must be confirmed
               before publication. Recording viewing never changes attendance.
@@ -738,10 +818,20 @@ function LiveSessions({
                 <div className="admin-actions">
                   <button
                     className="admin-button"
-                    disabled
-                    title="Requires storage readiness verification"
+                    disabled={
+                      mutation.busy ||
+                      !batch.recordingStorageAvailable ||
+                      session.recording.status !== 'READY' ||
+                      session.recording.cleanupPending
+                    }
+                    onClick={() =>
+                      void mutation.save(`sessions/${session.ref}/recording`, {
+                        action: 'PUBLISH',
+                        revision: session.recording!.revision,
+                      })
+                    }
                   >
-                    Publish unavailable
+                    Publish recording
                   </button>
                   {session.recording.status === 'PUBLISHED' && (
                     <button
@@ -767,21 +857,69 @@ function LiveSessions({
                   )}
                   <button
                     className="admin-danger-button"
-                    disabled
-                    title="Storage cleanup must be available before deletion"
+                    disabled={
+                      mutation.busy ||
+                      !batch.recordingStorageAvailable ||
+                      session.recording.cleanupPending
+                    }
+                    onClick={() => {
+                      if (
+                        confirm(
+                          'Delete this recording and its private video asset? Student playback will stop.',
+                        )
+                      )
+                        void mutation.save(
+                          `sessions/${session.ref}/recording`,
+                          {
+                            action: 'DELETE',
+                            revision: session.recording!.revision,
+                          },
+                        );
+                    }}
                   >
-                    Delete unavailable
+                    Delete recording
                   </button>
                   <button
                     className="admin-button secondary"
-                    disabled
-                    title="Requires confirmed private storage cleanup before a new upload"
+                    disabled={
+                      mutation.busy ||
+                      !batch.recordingStorageAvailable ||
+                      session.recording.cleanupPending
+                    }
+                    onClick={() => {
+                      if (
+                        confirm(
+                          'Unpublish and remove the current private asset? Then upload a replacement explicitly.',
+                        )
+                      )
+                        void mutation.save(
+                          `sessions/${session.ref}/recording`,
+                          {
+                            action: 'REPLACE',
+                            revision: session.recording!.revision,
+                          },
+                        );
+                    }}
                   >
-                    Replace unavailable
+                    Replace recording
                   </button>
                   {session.recording.cleanupPending && (
-                    <button className="admin-button secondary" disabled>
-                      Cleanup retry unavailable
+                    <button
+                      className="admin-button secondary"
+                      disabled={
+                        mutation.busy || !batch.recordingStorageAvailable
+                      }
+                      onClick={() =>
+                        void mutation.save(
+                          `sessions/${session.ref}/recording`,
+                          {
+                            action: 'RETRY_CLEANUP',
+                            revision: session.recording!.revision,
+                          },
+                        )
+                      }
+                    >
+                      Retry cleanup
                     </button>
                   )}
                 </div>

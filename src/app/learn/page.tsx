@@ -11,16 +11,38 @@ import {
 import { LmsBoundary } from '@/components/lms/LmsBoundary';
 import { LmsIdentity, BatchList } from '@/components/lms/LmsViews';
 import { LmsSectionCard } from '@/components/lms/LmsPrimitives';
+import { LiveClasses } from '@/lib/lms/live-classes';
+import { LiveClassList } from '@/components/lms/LiveClassList';
+import { nextLiveClass, learningOverview } from '@/lib/lms/student-dashboard';
+import { getDatabase } from '@/lib/db/client';
+import { getCurrentStudent } from '@/lib/student/session';
+import { clerkDirectory } from '@/lib/admin/directory';
+import { SchoolRegistration } from '@/lib/school-registration/student';
+import { websiteHref } from '@/lib/platform/domains';
+export const dynamic = 'force-dynamic';
 export default async function LmsHome() {
   return (
     <LmsBoundary
       load={async () => {
         const user = await requireStudentIdentity();
-        const [identity, courses, discussion] = await Promise.all([
-          getLmsIdentity(),
-          (await getLearningRepository()).courses(),
-          (await getDiscussions()).workspace(),
-        ]);
+        const student = await getCurrentStudent();
+        const identity = await getLmsIdentity();
+        const [courses, classes, discussion, registrationPending] =
+          await Promise.all([
+            (await getLearningRepository()).courses(),
+            new LiveClasses(
+              getDatabase(),
+              student.id,
+              undefined,
+              clerkDirectory,
+            ).list(),
+            (await getDiscussions()).workspace(),
+            new SchoolRegistration(getDatabase()).hasPendingStudentApplication(
+              student.id,
+            ),
+          ]);
+        const nextClass = nextLiveClass(classes);
+        const overview = learningOverview(courses);
         return (
           <>
             <div className="lms-heading">
@@ -32,10 +54,65 @@ export default async function LmsHome() {
               </div>
               <LmsIdentity user={user} identity={identity} />
             </div>
+            {registrationPending && (
+              <aside className="lms-registration-notice" aria-live="polite">
+                <div>
+                  <strong>Your school registration is awaiting review.</strong>
+                  <p>
+                    This application does not indicate enrollment or change your
+                    current learning access.
+                  </p>
+                </div>
+                <Link href={websiteHref('/school-registration')}>
+                  View registration →
+                </Link>
+              </aside>
+            )}
+            <LmsSectionCard
+              title="Learning overview"
+              icon="learn"
+              className="lms-overview-card"
+            >
+              <dl className="lms-overview-metrics">
+                <div>
+                  <dt>Enrolled courses</dt>
+                  <dd>{overview.courseCount}</dd>
+                </div>
+                <div>
+                  <dt>Programs with enrolled courses</dt>
+                  <dd>{overview.programCount}</dd>
+                </div>
+                <div>
+                  <dt>Required items complete</dt>
+                  <dd>
+                    {overview.requiredItems
+                      ? `${overview.completedItems} / ${overview.requiredItems}`
+                      : 'No required items yet'}
+                  </dd>
+                </div>
+              </dl>
+            </LmsSectionCard>
+            <LmsSectionCard
+              title="Next live class"
+              icon="learn"
+              className="lms-featured-class-card"
+            >
+              {nextClass ? (
+                <LiveClassList classes={[nextClass]} featured />
+              ) : (
+                <div className="lms-live-empty">
+                  <h3>No upcoming class scheduled</h3>
+                  <p>
+                    When an eligible Batch class is scheduled, it will appear
+                    here.
+                  </p>
+                </div>
+              )}
+            </LmsSectionCard>
             <AcademicHome
               continueLearning={
                 <LmsSectionCard
-                  title="Continue Learning"
+                  title="My programs & courses"
                   icon="lesson"
                   action={
                     <Link href={lmsHref('/learn/lectures')}>View all →</Link>

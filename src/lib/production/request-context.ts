@@ -20,13 +20,16 @@ export async function withRequestContext(
   return requestContext.run(
     {
       requestId,
-      domain: [
-        'mentoralm.com',
-        'students.mentoralm.com',
-        'admin.mentoralm.com',
-      ].includes(host)
-        ? host
-        : 'local',
+      domain:
+        host === process.env.STAGING_PUBLIC_HOST
+          ? host
+          : [
+                'mentoralm.com',
+                'students.mentoralm.com',
+                'admin.mentoralm.com',
+              ].includes(host)
+            ? host
+            : 'local',
       route: new URL(request.url).pathname,
     },
     async () => {

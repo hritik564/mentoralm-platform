@@ -47,6 +47,7 @@ test('Populated A1 upgrade leaves primary personas, Student IDs and relationship
       data: { clerkUserId: 'old_roles_admin', role: 'ADMIN' },
     });
     const batch = await f.db.batch.create({
+      select: { id: true },
       data: { code: 'OLD-ROLE', name: 'Existing batch' },
     });
     const membership = await f.db.batchMembership.create({

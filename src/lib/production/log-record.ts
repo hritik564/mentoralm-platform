@@ -42,6 +42,9 @@ export function safeRoute(path: string) {
   const p = path.split('?')[0];
   if (p === '/api/health' || p === '/api/readiness') return p;
   for (const family of [
+    '/api/school-registration',
+    '/school-registration',
+    '/school-invite',
     '/api/marketplace',
     '/api/payments',
     '/enroll',

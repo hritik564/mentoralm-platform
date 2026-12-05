@@ -5,55 +5,93 @@ import { LmsSearch, LmsFilter, filterOptions } from './LmsFilters';
 import Link from 'next/link';
 import type { LearningCourse, LearningRepository } from '@/lib/lms/learning';
 import { lmsHref, learningItemHref } from '@/lib/platform/domains';
+import { groupLearningCourses } from '@/lib/lms/student-dashboard';
 export function LearningCourses({ courses }: { courses: LearningCourse[] }) {
-  return courses.length ? (
-    <ul className="lms-list l2-course-list">
-      {courses.map((course) => (
-        <li key={course.id}>
-          <div className="lms-row-main">
-            <span className="lms-eyebrow">{course.program || 'Course'}</span>
-            <h3>{course.title}</h3>
-            <progress
-              aria-label={`Course progress: ${course.title}`}
-              max="100"
-              value={course.progress.percentage || 0}
-            />
-            <p>
-              {course.progress.percentage === null
-                ? 'No required learning items yet'
-                : `${course.academicCompletionEnabled || course.hasAcademicItems ? 'Course' : 'Lesson'} progress ${course.progress.percentage}% · ${course.progress.completedItems}/${course.progress.requiredItems} required ${course.hasAcademicItems ? 'learning items' : 'lessons'}`}
-            </p>
-            {course.progress.nextItem && (
-              <p>Next: {course.progress.nextItem.title}</p>
-            )}
-            {course.progress.lastAccessedAt && (
-              <small>
-                Last accessed{' '}
-                <time dateTime={course.progress.lastAccessedAt}>
-                  {new Date(course.progress.lastAccessedAt).toLocaleDateString(
-                    'en-US',
-                    { timeZone: 'UTC' },
+  if (!courses.length)
+    return (
+      <p className="lms-empty">No enrolled courses with learning access yet.</p>
+    );
+  return (
+    <div className="lms-program-groups">
+      {groupLearningCourses(courses).map((group, groupIndex) => (
+        <section
+          className="lms-program-group"
+          key={`${group.title}-${groupIndex}`}
+          aria-labelledby={`lms-program-group-${groupIndex}`}
+        >
+          <h3 id={`lms-program-group-${groupIndex}`}>{group.title}</h3>
+          <ul className="lms-list l2-course-list">
+            {group.courses.map((course) => (
+              <li key={course.id}>
+                <div className="lms-row-main">
+                  <span className="lms-status lms-status--success">
+                    Enrolled
+                  </span>
+                  <h4>{course.title}</h4>
+                  {course.description && <p>{course.description}</p>}
+                  {course.progress.percentage !== null ? (
+                    <>
+                      <progress
+                        aria-label={`Course progress: ${course.title}`}
+                        max="100"
+                        value={course.progress.percentage}
+                      />
+                      <p>
+                        {course.academicCompletionEnabled ||
+                        course.hasAcademicItems
+                          ? 'Course'
+                          : 'Lesson'}{' '}
+                        progress {course.progress.percentage}% ·{' '}
+                        {course.progress.completedItems}/
+                        {course.progress.requiredItems} required{' '}
+                        {course.hasAcademicItems ? 'learning items' : 'lessons'}
+                      </p>
+                    </>
+                  ) : (
+                    <p>No required learning items yet.</p>
                   )}
-                </time>
-              </small>
-            )}
-          </div>
-          <Link
-            className="lms-action"
-            prefetch={false}
-            href={
-              course.progress.nextItem
-                ? learningItemHref(course.id, course.progress.nextItem)
-                : lmsHref(`/learn/courses/${course.id}`)
-            }
-          >
-            Continue Learning<span className="sr-only">: {course.title}</span> →
-          </Link>
-        </li>
+                  {course.progress.nextItem && (
+                    <p>Next: {course.progress.nextItem.title}</p>
+                  )}
+                  {course.progress.lastAccessedAt && (
+                    <small>
+                      Last accessed{' '}
+                      <time dateTime={course.progress.lastAccessedAt}>
+                        {new Date(
+                          course.progress.lastAccessedAt,
+                        ).toLocaleDateString('en-GB', { timeZone: 'UTC' })}
+                      </time>
+                    </small>
+                  )}
+                </div>
+                <div className="lms-course-actions">
+                  <Link
+                    className="lms-action"
+                    prefetch={false}
+                    href={
+                      course.progress.nextItem
+                        ? learningItemHref(course.id, course.progress.nextItem)
+                        : lmsHref(`/learn/courses/${course.id}`)
+                    }
+                  >
+                    Continue Learning
+                    <span className="sr-only">: {course.title}</span> →
+                  </Link>
+                  <Link
+                    className="lms-action lms-action--secondary"
+                    prefetch={false}
+                    href={lmsHref(`/learn/courses/${course.id}`)}
+                  >
+                    View curriculum
+                    <span className="sr-only">: {course.title}</span>
+                  </Link>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
       ))}
-    </ul>
-  ) : (
-    <p className="lms-empty">No enrolled courses with learning access yet.</p>
+    </div>
   );
 }
 export function LearningResources({

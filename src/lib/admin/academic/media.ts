@@ -9,6 +9,7 @@ import { requireAdminPermission } from '../../auth/admin-policy';
 import { validatePrivateContent } from '../../storage/private-files';
 import { uploadTypes } from '../../storage/submissions';
 import { lessonMimes } from '../../lms/content';
+import { configuredPrivateObjectStorage } from '../../storage/object-storage';
 const types: Record<string, string> = {
   'application/pdf': 'pdf',
   'image/png': 'png',
@@ -20,7 +21,7 @@ const types: Record<string, string> = {
   'video/webm': 'webm',
 };
 const ownedKey =
-  /^academic-[a-f0-9-]{36}\.(pdf|png|jpg|webp|gif|txt|mp4|webm)$/;
+  /^(?:objects\/)?academic-[a-f0-9-]{36}\.(pdf|png|jpg|webp|gif|txt|mp4|webm)$/;
 async function root() {
   if (!process.env.LMS_FILES_ROOT) throw new StudentError('UNAVAILABLE');
   const base = await realpath(process.env.LMS_FILES_ROOT);
@@ -64,8 +65,9 @@ export class AcademicMedia extends AcademicCore {
         Buffer.from(content.toString('utf8')).compare(content) !== 0)
     )
       throw new StudentError('INVALID_INPUT');
-    const base = await root(),
-      storageKey = `academic-${randomUUID()}.${types[file.type]}`,
+    const objectStorage = configuredPrivateObjectStorage(),
+      base = objectStorage ? null : await root(),
+      storageKey = `${objectStorage ? 'objects/' : ''}academic-${randomUUID()}.${types[file.type]}`,
       fileName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
     // Durable intent precedes filesystem creation so interrupted/unbound assets remain discoverable.
     await this.write('AcademicAssetUploadRequested', async (tx) => {
@@ -77,18 +79,22 @@ export class AcademicMedia extends AcademicCore {
       };
     });
     try {
-      const handle = await open(
-        join(base, storageKey),
-        constants.O_WRONLY |
-          constants.O_CREAT |
-          constants.O_EXCL |
-          constants.O_NOFOLLOW,
-        0o600,
-      );
-      try {
-        await handle.writeFile(content);
-      } finally {
-        await handle.close();
+      if (objectStorage)
+        await objectStorage.put(storageKey, content, file.type);
+      else {
+        const handle = await open(
+          join(base!, storageKey),
+          constants.O_WRONLY |
+            constants.O_CREAT |
+            constants.O_EXCL |
+            constants.O_NOFOLLOW,
+          0o600,
+        );
+        try {
+          await handle.writeFile(content);
+        } finally {
+          await handle.close();
+        }
       }
       const oldKey = await this.write('AcademicAssetAttached', async (tx) => {
         const current = await itemContext(tx, courseId, sectionId, itemId);
@@ -143,21 +149,33 @@ export class AcademicMedia extends AcademicCore {
       (await this.db.learningResource.count({ where: { storageKey: key } }));
     if (refs) return false;
     try {
-      await unlink(join(await root(), key));
-    } catch (error) {
-      if (!(
-        error &&
-        typeof error === 'object' &&
-        'code' in error &&
-        error.code === 'ENOENT'
-      )) {
-        await this.write('AcademicAssetCleanupPending', async () => ({
-          value: null,
-          targetId,
-          details: { storageKey: key },
-        }));
-        return false;
+      const objectStorage = configuredPrivateObjectStorage();
+      if (key.startsWith('objects/')) {
+        if (!objectStorage) throw new StudentError('UNAVAILABLE');
+        await objectStorage.remove(key);
+      } else {
+        if (objectStorage) {
+          // A legacy local asset remains tied to its original filesystem key.
+        }
+        try {
+          await unlink(join(await root(), key));
+        } catch (error) {
+          if (!(
+            error &&
+            typeof error === 'object' &&
+            'code' in error &&
+            error.code === 'ENOENT'
+          ))
+            throw error;
+        }
       }
+    } catch {
+      await this.write('AcademicAssetCleanupPending', async () => ({
+        value: null,
+        targetId,
+        details: { storageKey: key },
+      }));
+      return false;
     }
     await this.write('AcademicAssetCleanupConfirmed', async () => ({
       value: null,

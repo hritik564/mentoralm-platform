@@ -97,6 +97,7 @@ export function adminPathPermission(path: string): AdminPermission | null {
   const map: Record<string, AdminPermission> = {
     students: 'STUDENTS_MANAGE',
     batches: 'BATCHES_MANAGE',
+    programs: 'ACADEMICS_MANAGE',
     courses: 'ACADEMICS_MANAGE',
     marketplace: 'MARKETPLACE_MANAGE',
     'question-banks': 'ACADEMICS_MANAGE',

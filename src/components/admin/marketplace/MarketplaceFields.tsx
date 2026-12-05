@@ -297,11 +297,17 @@ export function MarketplaceDeliveryFields({
 
 export function MarketplaceLmsFields({
   offering,
+  initialCourseRef,
 }: {
   offering?: MarketplaceOffering;
+  initialCourseRef?: string;
 }) {
-  const [enabled, setEnabled] = useState(offering?.lmsEnabled || false),
-    [course, setCourse] = useState(offering?.courseRef || ''),
+  const [enabled, setEnabled] = useState(
+      offering?.lmsEnabled || !!initialCourseRef,
+    ),
+    [course, setCourse] = useState(
+      offering?.courseRef || initialCourseRef || '',
+    ),
     [query, setQuery] = useState('');
   const choices = useAdminData<MarketplaceCourseChoice[]>(
     enabled ? `marketplace/courses?${new URLSearchParams({ q: query })}` : null,

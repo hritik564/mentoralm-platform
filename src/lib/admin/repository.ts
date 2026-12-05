@@ -9,6 +9,7 @@ import { currentBatch } from '../lms/batches';
 import { AdminOperations } from './operations';
 import { adminHandle as handle } from './handles';
 import type { Directory } from './directory';
+import { configuredRecordingStore } from './recordings';
 const studentSelect = {
   id: true,
   clerkUserId: true,
@@ -360,6 +361,7 @@ export class AdminRepository extends AdminOperations {
     const directory = await this.directory.lookup(ids.slice(0, 100));
     return {
       ref: handle('batch', id),
+      recordingStorageAvailable: !!configuredRecordingStore(),
       code: b.code,
       name: b.name,
       status: b.status,

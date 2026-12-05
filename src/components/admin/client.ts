@@ -26,7 +26,41 @@ export async function adminRequest<T>(
     throw Error(data.error || 'Admin data is temporarily unavailable.');
   return data as T;
 }
-export function useAdminData<T>(path: string | null) {
+export function adminUpload<T>(
+  path: string,
+  body: FormData | Blob,
+  onProgress: (percent: number) => void,
+  options: { method?: 'POST' | 'PUT'; headers?: Record<string, string> } = {},
+) {
+  return new Promise<T>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open(options.method || 'POST', `/api/admin/${path}`);
+    for (const [name, value] of Object.entries(options.headers || {}))
+      request.setRequestHeader(name, value);
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable)
+        onProgress(
+          Math.min(100, Math.round((event.loaded / event.total) * 100)),
+        );
+    };
+    request.onerror = () => reject(new Error('Upload connection failed.'));
+    request.onabort = () => reject(new Error('Upload cancelled.'));
+    request.onload = () => {
+      let response: { error?: string } & T;
+      try {
+        response = JSON.parse(request.responseText) as { error?: string } & T;
+      } catch {
+        reject(new Error('Upload response was invalid.'));
+        return;
+      }
+      if (request.status < 200 || request.status >= 300)
+        reject(new Error(response.error || 'Upload failed.'));
+      else resolve(response);
+    };
+    request.send(body);
+  });
+}
+export function useAdminData<T>(path: string | null, refreshKey = '') {
   const [version, setVersion] = useState(0),
     [state, setState] = useState<{
       key: string;
@@ -37,7 +71,7 @@ export function useAdminData<T>(path: string | null) {
       key: '',
       path: null,
     });
-  const key = `${path}:${version}`;
+  const key = `${path}:${version}:${refreshKey}`;
   useEffect(() => {
     if (!path) return;
     const controller = new AbortController();
