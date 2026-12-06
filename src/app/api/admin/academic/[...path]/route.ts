@@ -12,6 +12,7 @@ import { parseInput, sessionInput } from '@/lib/admin/validation';
 import { deleteInput } from '@/lib/admin/academic/validation';
 import { AdminOperations } from '@/lib/admin/operations';
 import { multipartBody } from '@/lib/storage/submissions';
+import { privateUploadsEnabled } from '@/lib/platform/private-uploads';
 export const dynamic = 'force-dynamic';
 async function handler(
   request: Request,
@@ -65,6 +66,7 @@ async function handler(
       if (request.method !== 'POST') throw new StudentError('NOT_FOUND');
       await mutationLimiter.check(actor.id, 'academic');
       if (path.length === 7 && itemId && action === 'media') {
+        if (!privateUploadsEnabled()) throw new StudentError('UNAVAILABLE');
         await mutationLimiter.check(actor.id, 'upload');
         const form = await multipartBody(request);
         if ([...form.keys()].length !== 1)

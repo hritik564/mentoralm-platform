@@ -455,6 +455,7 @@ export function responseFor(
       sessions: [],
       externalTargets: [],
       mediaAvailable: false,
+      privateUploadsEnabled: false,
     } satisfies ItemDetail;
   if (pathname === '/api/admin/school-batches/fixture_course_1')
     return {

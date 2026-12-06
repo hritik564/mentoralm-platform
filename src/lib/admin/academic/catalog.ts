@@ -3,6 +3,7 @@ import { AcademicCore, courseContext, itemContext } from './core';
 import { adminHandle as h } from '../handles';
 import { StudentError } from '../../student/errors';
 import { externalRegistry, approvedExternalLink } from '../../lms/content';
+import { privateUploadsEnabled } from '../../platform/private-uploads';
 function pageParams(q: Record<string, string | undefined>) {
   const page = Number(q.page || 1),
     search = (q.q || '').trim();
@@ -245,6 +246,7 @@ export class AcademicCatalog extends AcademicCore {
         approvedExternalLink(k),
       ),
       mediaAvailable: !!process.env.LMS_FILES_ROOT,
+      privateUploadsEnabled: privateUploadsEnabled(),
     };
   }
   async banks(q: Record<string, string | undefined> = {}) {

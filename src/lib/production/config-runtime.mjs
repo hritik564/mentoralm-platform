@@ -58,6 +58,11 @@ export function validateEnvironment(env = process.env) {
   const mode = platformEnvironment(env),
     failures = [];
   if (mode === 'production') {
+    if (
+      env.MENTORALM_PRIVATE_UPLOADS_ENABLED !== undefined &&
+      !['true', 'false'].includes(env.MENTORALM_PRIVATE_UPLOADS_ENABLED)
+    )
+      failures.push('MENTORALM_PRIVATE_UPLOADS_ENABLED');
     for (const [key, value] of Object.entries(approvedOrigins))
       if (env[key] !== value) failures.push(key);
     if (

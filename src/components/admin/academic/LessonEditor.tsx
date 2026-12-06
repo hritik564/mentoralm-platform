@@ -309,6 +309,11 @@ export function MediaAttachment({
         50 MB. File bytes stay outside PostgreSQL. Production video streaming
         remains infrastructure work.
       </p>
+      {!item.privateUploadsEnabled && (
+        <p role="status">
+          Private uploads are disabled for the core-only launch.
+        </p>
+      )}
       <form
         className="admin-form"
         onSubmit={async (e) => {
@@ -337,7 +342,12 @@ export function MediaAttachment({
             type="file"
             required
             accept={accept}
-            disabled={item.published || !item.mediaAvailable || busy}
+            disabled={
+              !item.privateUploadsEnabled ||
+              item.published ||
+              !item.mediaAvailable ||
+              busy
+            }
           />
         </Field>
         <Notice message={notice} />
@@ -349,7 +359,12 @@ export function MediaAttachment({
         )}
         <button
           className="admin-button secondary"
-          disabled={item.published || !item.mediaAvailable || busy}
+          disabled={
+            !item.privateUploadsEnabled ||
+            item.published ||
+            !item.mediaAvailable ||
+            busy
+          }
         >
           {busy
             ? 'Attaching…'
@@ -357,7 +372,7 @@ export function MediaAttachment({
               ? 'Replace private attachment'
               : 'Attach private file'}
         </button>
-        {!item.mediaAvailable && (
+        {item.privateUploadsEnabled && !item.mediaAvailable && (
           <p>Private storage is not configured. Attachment is unavailable.</p>
         )}
         {item.published && (

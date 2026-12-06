@@ -10,6 +10,7 @@ import { adminResponse } from '@/lib/admin/http';
 import { StudentError } from '@/lib/student/errors';
 import { mutationLimiter } from '@/lib/student/abuse';
 import { multipartBody } from '@/lib/storage/submissions';
+import { privateUploadsEnabled } from '@/lib/platform/private-uploads';
 export const dynamic = 'force-dynamic';
 async function handler(
   request: Request,
@@ -57,6 +58,8 @@ async function handler(
         action === 'recording' &&
         request.headers.get('content-type')?.startsWith('multipart/form-data;')
       ) {
+        // Recording upload stays fail-closed independently of this flag.
+        if (!privateUploadsEnabled()) throw new StudentError('UNAVAILABLE');
         await mutationLimiter.check(actor.id, 'upload');
         const form = await multipartBody(request),
           entries = [...form.entries()],
