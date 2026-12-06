@@ -190,7 +190,8 @@ test('rehearsal validates exactly one historic rollback followed by a successful
     '20261203160000_guided_school_batches',
     '20261203190000_school_registration',
   ]);
-  const reject = (rows: typeof valid) => assert.throws(() => assertExpectedMigrationPrefix(rows));
+  const reject = (rows: Parameters<typeof assertExpectedMigrationPrefix>[0]) =>
+    assert.throws(() => assertExpectedMigrationPrefix(rows));
   reject([]);
   reject(applied);
   reject([...valid, historical]);
