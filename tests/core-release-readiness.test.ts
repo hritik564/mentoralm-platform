@@ -167,33 +167,39 @@ test('rehearsal requires a verified non-primary Neon branch and matching endpoin
   );
 });
 
-test('rehearsal migration checks require the pinned 25-migration prefix', () => {
+test('rehearsal validates exactly one historic rollback followed by a successful retry', () => {
   assert.equal(verifyReleaseManifest(), 28);
-  assert.throws(() => assertExpectedMigrationPrefix([]));
-  assert.throws(() =>
-    assertExpectedMigrationPrefix([{ migration_name: 'unknown' }]),
-  );
-  assert.deepEqual(
-    assertExpectedMigrationPrefix(
-      migrationManifest.slice(0, 25).map((migration) => ({
-        migration_name: migration.name,
-        checksum: migration.checksum,
-        finished_at: new Date(),
-        rolled_back_at: null,
-      })),
-    ),
-    [
-      '20261203120000_guided_live_classes',
-      '20261203160000_guided_school_batches',
-      '20261203190000_school_registration',
-    ],
-  );
-  assert.throws(() =>
-    assertExpectedMigrationPrefix([
-      ...Array.from({ length: 25 }, (_, i) => ({
-        migration_name: `migration-${i}`,
-      })),
-      { migration_name: 'unexpected-extra' },
-    ]),
-  );
+  const applied = migrationManifest.slice(0, 25).map((migration, i) => ({
+    migration_name: migration.name,
+    checksum: migration.checksum,
+    started_at: new Date(Date.UTC(2026, 9, 30, 9, i)),
+    finished_at: new Date(Date.UTC(2026, 9, 30, 9, i, 10)) as Date | null,
+    rolled_back_at: null as Date | null,
+    applied_steps_count: 1,
+  }));
+  const historical = {
+    ...applied[0],
+    started_at: new Date(Date.UTC(2026, 9, 30, 7, 50)),
+    finished_at: null as Date | null,
+    rolled_back_at: new Date(Date.UTC(2026, 9, 30, 8, 9)),
+    applied_steps_count: 0,
+  };
+  const valid = [historical, ...applied];
+  assert.deepEqual(assertExpectedMigrationPrefix(valid), [
+    '20261203120000_guided_live_classes',
+    '20261203160000_guided_school_batches',
+    '20261203190000_school_registration',
+  ]);
+  const reject = (rows: typeof valid) => assert.throws(() => assertExpectedMigrationPrefix(rows));
+  reject([]);
+  reject(applied);
+  reject([...valid, historical]);
+  reject(valid.map((row, i) => i === 0 ? { ...row, checksum: 'tampered' } : row));
+  reject(valid.map((row, i) => i === 1 ? { ...row, checksum: 'tampered' } : row));
+  reject(valid.map((row, i) => i === 0 ? { ...row, rolled_back_at: null } : row));
+  reject(valid.map((row, i) => i === 0 ? { ...row, finished_at: new Date() } : row));
+  reject(valid.map((row, i) => i === 0 ? { ...row, applied_steps_count: 1 } : row));
+  reject(valid.map((row, i) => i === 0 ? { ...row, rolled_back_at: new Date(Date.UTC(2026, 9, 30, 9, 1)) } : row));
+  reject(valid.map((row, i) => i === 2 ? { ...row, finished_at: null } : row));
+  reject([...valid, { ...applied[0], migration_name: 'unexpected-extra' }]);
 });
