@@ -60,8 +60,8 @@ async function migrationRows(client: Client): Promise<MigrationRow[]> {
   );
   if (!exists.rows[0]?.present) throw Error('Migration ledger is missing.');
   const result = await client.query<MigrationRow>(
-    `SELECT migration_name, checksum, finished_at, rolled_back_at
-     FROM public."_prisma_migrations" ORDER BY migration_name`,
+    `SELECT migration_name, checksum, started_at, finished_at, rolled_back_at, applied_steps_count
+     FROM public."_prisma_migrations" ORDER BY migration_name, started_at`,
   );
   return result.rows;
 }
@@ -163,8 +163,11 @@ async function run() {
       },
     );
 
-    const afterRows = await migrationRows(client),
-      afterCounts = await tableRowCounts(client),
+    const afterRows = await migrationRows(client);
+    assertExpectedMigrationPrefix(
+      afterRows.filter(row => !programsRehearsalMigrations.some(name => name === row.migration_name)),
+    );
+    const afterCounts = await tableRowCounts(client),
       appliedBefore = new Set(beforeRows.map((row) => row.migration_name)),
       newlyApplied = afterRows
         .filter((row) => !appliedBefore.has(row.migration_name))
@@ -185,7 +188,8 @@ async function run() {
         branchId: target.branchId,
         database,
         applied: newlyApplied,
-        totalMigrations: afterRows.length,
+        totalMigrations: afterRows.filter(row => row.finished_at && !row.rolled_back_at).length,
+        migrationLedgerRows: afterRows.length,
         existingTablesChecked: beforeCounts.size,
         existingApplicationRowsPreserved: true,
       }),
