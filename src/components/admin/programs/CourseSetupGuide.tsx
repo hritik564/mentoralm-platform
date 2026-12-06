@@ -8,14 +8,12 @@ export function CourseSetupGuide({
   onOpen,
   onCreateSession,
   onCreateAssignment,
-  onPublish,
   busy,
 }: {
   course: Builder;
   onOpen: (section: CourseSection) => void;
   onCreateSession: () => void;
   onCreateAssignment: (sectionRef: string) => void;
-  onPublish: () => void;
   busy: boolean;
 }) {
   const [sectionRef, setSectionRef] = useState('');
