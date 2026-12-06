@@ -10,6 +10,7 @@ import { validatePrivateContent } from '../../storage/private-files';
 import { uploadTypes } from '../../storage/submissions';
 import { lessonMimes } from '../../lms/content';
 import { configuredPrivateObjectStorage } from '../../storage/object-storage';
+import { privateUploadsEnabled } from '../../platform/private-uploads';
 const types: Record<string, string> = {
   'application/pdf': 'pdf',
   'image/png': 'png',
@@ -38,6 +39,7 @@ export class AcademicMedia extends AcademicCore {
   ) {
     await this.authorize();
     const i = await itemContext(this.db, courseId, sectionId, itemId);
+    if (!privateUploadsEnabled()) throw new StudentError('UNAVAILABLE');
     const lesson = await this.db.lesson.findUnique({ where: { itemId } });
     if (
       i.published ||

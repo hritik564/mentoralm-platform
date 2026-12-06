@@ -6,7 +6,9 @@ import { schoolBrowser, schoolActor } from '@/lib/school-registration/server';
 import { getDatabase } from '@/lib/db/client';
 import { SchoolRegistration } from '@/lib/school-registration/student';
 import { RegistrationUnavailable } from './RegistrationFlow';
+import { schoolRegistrationEnabled } from '@/lib/platform/school-registration';
 export async function SchoolAuth({ signup = false }: { signup?: boolean }) {
+  if (!schoolRegistrationEnabled()) return <RegistrationUnavailable />;
   if (await schoolActor()) redirect('/school-registration');
   const browser = await schoolBrowser();
   if (!browser) return <RegistrationUnavailable />;

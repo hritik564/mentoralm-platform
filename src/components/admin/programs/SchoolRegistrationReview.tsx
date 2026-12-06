@@ -67,11 +67,13 @@ export function Applications({
   sponsors,
   onChanged,
   refreshKey,
+  registrationEnabled,
 }: {
   path: string;
   sponsors: View['sponsors']['rows'];
   onChanged: () => void;
   refreshKey: string;
+  registrationEnabled: boolean;
 }) {
   const [page, setPage] = useState(1),
     [state, setState] = useState('PENDING_APPROVAL'),
@@ -129,7 +131,7 @@ export function Applications({
               <div className="academic-actions">
                 <button
                   className="admin-button secondary"
-                  disabled={!a.canReview}
+                  disabled={!registrationEnabled || !a.canReview}
                   onClick={() => {
                     setSelected(a);
                     setAction('VERIFY_CONSENT');
@@ -142,6 +144,7 @@ export function Applications({
                     <button
                       className="admin-button"
                       disabled={
+                        !registrationEnabled ||
                         a.consent !== 'ATTESTED' ||
                         !sponsors.length ||
                         !a.canReview

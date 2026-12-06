@@ -13,6 +13,7 @@ import { multipartBody } from '@/lib/storage/submissions';
 import { sameOrigin } from '@/lib/production/origin';
 import { maxPrivateVideoBytes } from '@/lib/storage/object-storage';
 import { Readable } from 'node:stream';
+import { privateUploadsEnabled } from '@/lib/platform/private-uploads';
 export const dynamic = 'force-dynamic';
 async function handler(
   request: Request,
@@ -118,6 +119,8 @@ async function handler(
         action === 'recording' &&
         request.headers.get('content-type')?.startsWith('multipart/form-data;')
       ) {
+        // Recording upload stays fail-closed independently of this flag.
+        if (!privateUploadsEnabled()) throw new StudentError('UNAVAILABLE');
         await mutationLimiter.check(actor.id, 'upload');
         const form = await multipartBody(request),
           entries = [...form.entries()],

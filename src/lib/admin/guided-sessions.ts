@@ -42,7 +42,6 @@ import {
 } from '../lms/live-policy';
 import { persistBatchSession } from './operations';
 import { StudentError } from '../student/errors';
-import { verifyWebinarMapping } from '../lms/webinar-gg';
 import { adminHandle as h } from './handles';
 import { parseInput } from './validation';
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,100}$/);
@@ -64,7 +63,6 @@ const accessInput = z
     action: z.enum(['SAVE', 'PUBLISH', 'UNPUBLISH']),
     revision: z.uuid(),
     meetingUrl: z.string().max(500).nullable().optional(),
-    providerWebinarId: id.nullable().optional(),
   })
   .strict();
 export class GuidedSessions {
@@ -202,12 +200,7 @@ export class GuidedSessions {
         timezone: r.liveAccess?.timezone || 'UTC',
         published: !!r.liveAccess?.publishedAt,
         hasMeeting: !!r.liveAccess?.meetingUrl,
-        ...(manage
-          ? {
-              meetingUrl: r.liveAccess?.meetingUrl || null,
-              providerWebinarId: r.liveAccess?.providerWebinarId || null,
-            }
-          : {}),
+        ...(manage ? { meetingUrl: r.liveAccess?.meetingUrl || null } : {}),
       })),
     };
   }
@@ -381,22 +374,11 @@ export class GuidedSessions {
   ) {
     const c = parseInput(accessInput, input);
     let meetingUrl: string | null | undefined;
-    let providerWebinarId: string | null | undefined;
     if (c.action === 'SAVE') {
       try {
         meetingUrl = c.meetingUrl ? webinarUrl(c.meetingUrl) : null;
       } catch {
         throw new StudentError('INVALID_INPUT');
-      }
-      providerWebinarId = c.providerWebinarId || null;
-      if (providerWebinarId) {
-        if (!meetingUrl) throw new StudentError('INVALID_INPUT');
-        await requireAdminPermission(this.db, this.actorId, 'ACADEMICS_MANAGE');
-        await requireAdminPermission(this.db, this.actorId, 'BATCHES_MANAGE');
-        await verifyWebinarMapping({
-          webinarId: providerWebinarId,
-          baseUrl: meetingUrl,
-        });
       }
     }
     return guidedTransaction(this.db, async (tx) => {
@@ -466,7 +448,7 @@ export class GuidedSessions {
         data: {
           revision: randomUUID(),
           ...(c.action === 'SAVE'
-            ? { meetingUrl, providerWebinarId }
+            ? { meetingUrl }
             : { publishedAt: c.action === 'PUBLISH' ? this.now() : null }),
         },
       });
@@ -478,7 +460,6 @@ export class GuidedSessions {
           details: {
             liveAccessAction: c.action,
             meetingConfigured: !!updated.meetingUrl,
-            providerMapped: !!updated.providerWebinarId,
             published: !!updated.publishedAt,
           },
         },

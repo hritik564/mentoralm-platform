@@ -4,6 +4,7 @@ import { adminHandle as h } from '../handles';
 import { StudentError } from '../../student/errors';
 import { privateObjectStorageAvailable } from '../../storage/object-storage';
 import { externalRegistry, approvedExternalLink } from '../../lms/content';
+import { privateUploadsEnabled } from '../../platform/private-uploads';
 function pageParams(q: Record<string, string | undefined>) {
   const page = Number(q.page || 1),
     search = (q.q || '').trim();
@@ -247,6 +248,7 @@ export class AcademicCatalog extends AcademicCore {
       ),
       mediaAvailable:
         !!process.env.LMS_FILES_ROOT || privateObjectStorageAvailable(),
+      privateUploadsEnabled: privateUploadsEnabled(),
     };
   }
   async banks(q: Record<string, string | undefined> = {}) {

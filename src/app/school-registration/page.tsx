@@ -6,6 +6,7 @@ import {
   RegistrationUnavailable,
 } from '@/components/school-registration/RegistrationFlow';
 import '@/styles/school-registration.css';
+import { schoolRegistrationEnabled } from '@/lib/platform/school-registration';
 export const dynamic = 'force-dynamic';
 export const metadata = {
   title: 'School registration',
@@ -13,6 +14,7 @@ export const metadata = {
   alternates: { canonical: null },
 };
 export default async function Page() {
+  if (!schoolRegistrationEnabled()) return <RegistrationUnavailable />;
   let view;
   try {
     const browser = await schoolBrowser();

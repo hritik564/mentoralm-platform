@@ -88,10 +88,7 @@ for (const width of [1440, 820, 390])
         .getByLabel('Webinar.gg meeting URL', { exact: true })
         .fill('https://webinar.gg/join/school-a');
       await dialog
-        .getByRole('button', {
-          name: 'Save private Webinar.gg access',
-          exact: true,
-        })
+        .getByRole('button', { name: 'Save private meeting link', exact: true })
         .click();
       await expect
         .poll(

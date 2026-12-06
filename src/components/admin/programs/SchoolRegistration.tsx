@@ -5,7 +5,9 @@ import type { RegistrationAdmin } from '@/lib/school-registration/admin';
 import { useAdminData, useAdminMutation, adminRequest } from '../client';
 import { State, Pager, AdminDialog, Pill } from '../Primitives';
 import { Field, FormActions } from '../academic/forms';
-type View = Awaited<ReturnType<RegistrationAdmin['view']>>;
+type View = Awaited<ReturnType<RegistrationAdmin['view']>> & {
+  registrationEnabled: boolean;
+};
 export function SchoolRegistrationWorkspace({
   courseRef,
   batchRef,
@@ -47,6 +49,13 @@ export function SchoolRegistrationWorkspace({
                   ))}
                 </ul>
               )}
+              {!v.registrationEnabled && (
+                <p role="status">
+                  Real student onboarding is disabled for this Production
+                  release. Invitation, sponsorship and consent attestations are
+                  unavailable until their release conditions pass.
+                </p>
+              )}
               <p>
                 {v.pending} pending approvals · {v.enrolled} approved
                 applications with Enrollment
@@ -54,7 +63,7 @@ export function SchoolRegistrationWorkspace({
               <div className="academic-actions">
                 <button
                   className="admin-button"
-                  disabled={!!v.readiness.length}
+                  disabled={!v.registrationEnabled || !!v.readiness.length}
                   onClick={() => {
                     setUrl('');
                     setIssuing(true);
@@ -79,6 +88,7 @@ export function SchoolRegistrationWorkspace({
                 {v.personal && (
                   <button
                     className="admin-button secondary"
+                    disabled={!v.registrationEnabled}
                     onClick={() => setSponsoring(true)}
                   >
                     Record sponsorship attestation
@@ -197,6 +207,7 @@ export function SchoolRegistrationWorkspace({
                     onChanged?.();
                   }}
                   path={path}
+                  registrationEnabled={v.registrationEnabled}
                   sponsors={v.sponsors.rows.filter(
                     (s) => s.status === 'ACTIVE',
                   )}

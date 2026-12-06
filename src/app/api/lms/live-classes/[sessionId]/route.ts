@@ -1,4 +1,3 @@
-import { auth, currentUser } from '@clerk/nextjs/server';
 import { withRequestContext } from '@/lib/production/request-context';
 import { studentResponse, privateJson, requestBody } from '@/lib/student/http';
 import { getCurrentStudent } from '@/lib/student/session';
@@ -24,22 +23,9 @@ export async function POST(
         new URL(request.url).search
       )
         throw new StudentError('INVALID_INPUT');
-      const clerkUser = await currentUser();
-      const session = await auth();
-      if (!clerkUser || !session.userId || clerkUser.id !== session.userId)
-        throw new StudentError('UNAUTHENTICATED');
-      const email = clerkUser.emailAddresses.find(
-        (entry) => entry.id === clerkUser.primaryEmailAddressId,
-      )?.emailAddress;
-      if (!email) throw new StudentError('UNAVAILABLE');
       return privateJson(
         await new LiveClasses(getDatabase(), actor.id).join(
           (await params).sessionId,
-          {
-            firstName: clerkUser.firstName || 'Student',
-            lastName: clerkUser.lastName || 'Learner',
-            email,
-          },
         ),
       );
     }),

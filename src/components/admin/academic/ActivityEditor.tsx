@@ -264,6 +264,12 @@ export function AssignmentEditor({
         policy cannot change after submissions. Operational grading is outside
         A2.
       </p>
+      {!item.privateUploadsEnabled && (
+        <p role="status">
+          File-based submissions are disabled for the core-only launch.
+          Text-only submissions remain available.
+        </p>
+      )}
       <form
         className="admin-form"
         onSubmit={async (e) => {
@@ -273,8 +279,8 @@ export function AssignmentEditor({
           await mutation.save(`${path}/assignment`, {
             instructions: f.get('instructions'),
             dueAt: date ? new Date(date).toISOString() : null,
-            allowedKinds: ['TEXT', 'FILE', 'TEXT_AND_FILE'].filter((k) =>
-              f.has(k),
+            allowedKinds: ['TEXT', 'FILE', 'TEXT_AND_FILE'].filter(
+              (k) => f.has(k) && (item.privateUploadsEnabled || k === 'TEXT'),
             ),
             maxFiles: Number(f.get('files')),
             maxFileBytes: Number(f.get('bytes')),
@@ -301,6 +307,7 @@ export function AssignmentEditor({
                 defaultChecked={
                   a ? a.allowedKinds.includes(k as 'TEXT') : k === 'TEXT'
                 }
+                disabled={!item.privateUploadsEnabled && k !== 'TEXT'}
               />
               {k}
             </label>

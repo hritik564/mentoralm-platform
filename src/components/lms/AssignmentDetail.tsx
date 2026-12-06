@@ -11,7 +11,10 @@ export function AssignmentDetail({
   assignment: Assignment;
   courseId: string;
 }) {
-  const [kind, setKind] = useState(a.allowedKinds[0]),
+  const allowedKinds = a.fileSubmissionsEnabled
+    ? a.allowedKinds
+    : a.allowedKinds.filter((candidate) => candidate === 'TEXT');
+  const [kind, setKind] = useState(allowedKinds[0] || a.allowedKinds[0]),
     [text, setText] = useState(''),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState('');
@@ -77,7 +80,7 @@ export function AssignmentDetail({
             ? 'Completion requires acceptance by a reviewer.'
             : 'A valid submission satisfies this assignment requirement.'}
         </p>
-        {a.canSubmit ? (
+        {a.canSubmit && allowedKinds.length > 0 ? (
           <form onSubmit={submit} className="l3-form">
             <label htmlFor="submission-kind">Submission type</label>
             <select
@@ -89,7 +92,7 @@ export function AssignmentDetail({
                 key.current = null;
               }}
             >
-              {a.allowedKinds.map((k) => (
+              {allowedKinds.map((k) => (
                 <option key={k} value={k}>
                   {
                     {
@@ -147,6 +150,11 @@ export function AssignmentDetail({
                   : 'Submit assignment'}
             </button>
           </form>
+        ) : a.canSubmit && !a.fileSubmissionsEnabled ? (
+          <p role="status">
+            File-based submissions are currently unavailable. This assignment
+            has no enabled text-only submission option.
+          </p>
         ) : (
           <p>Submission is locked while under review or accepted.</p>
         )}

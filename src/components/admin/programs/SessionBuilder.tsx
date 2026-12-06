@@ -473,10 +473,6 @@ export function SessionBuilder({
                               meetingUrl:
                                 new FormData(e.currentTarget).get('meeting') ||
                                 null,
-                              providerWebinarId:
-                                new FormData(e.currentTarget).get(
-                                  'webinarId',
-                                ) || null,
                             });
                           }}
                         >
@@ -490,29 +486,16 @@ export function SessionBuilder({
                               defaultValue={row.meetingUrl || ''}
                             />
                           </Field>
-                          <Field label="Webinar.gg webinar ID (optional)">
-                            <input
-                              name="webinarId"
-                              type="text"
-                              maxLength={100}
-                              pattern="[A-Za-z0-9_-]{1,100}"
-                              disabled={row.published}
-                              defaultValue={row.providerWebinarId || ''}
-                              autoComplete="off"
-                            />
-                          </Field>
                           <p>
-                            A mapped webinar ID enables server-minted join
-                            credentials. Keep the meeting URL as its clean
-                            Webinar.gg base path; do not include a token, query,
-                            fragment or redirect. Saving does not publish the
-                            class.
+                            Only https://webinar.gg/ meeting paths are accepted;
+                            no query parameters, fragments, redirects or
+                            embedded pages. Saving a link does not publish it.
                           </p>
                           <button
                             className="admin-button"
                             disabled={busy || row.published}
                           >
-                            Save private Webinar.gg access
+                            Save private meeting link
                           </button>
                         </form>
                       </>

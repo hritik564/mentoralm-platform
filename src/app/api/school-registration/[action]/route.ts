@@ -15,6 +15,7 @@ import {
 } from '@/lib/school-registration/server';
 import { mutationLimiter } from '@/lib/student/abuse';
 import { StudentError } from '@/lib/student/errors';
+import { schoolRegistrationEnabled } from '@/lib/platform/school-registration';
 export const dynamic = 'force-dynamic';
 async function handler(
   request: Request,
@@ -23,6 +24,7 @@ async function handler(
   return withRequestContext(request, () =>
     studentResponse(async () => {
       requireSchoolWebsite(request);
+      if (!schoolRegistrationEnabled()) throw new StudentError('UNAVAILABLE');
       if (new URL(request.url).search) throw new StudentError('INVALID_INPUT');
       const { action } = await params,
         r = new SchoolRegistration(getDatabase());

@@ -39,7 +39,7 @@ test('private academic upload flag is default-off in Production and text-only re
       MENTORALM_ENV: 'production',
       MENTORALM_PRIVATE_UPLOADS_ENABLED: 'true',
     }),
-    true,
+    false,
   );
   assert.equal(
     fileSubmissionAllowed('TEXT', { MENTORALM_ENV: 'production' }),
@@ -58,7 +58,7 @@ test('private academic upload flag is default-off in Production and text-only re
       MENTORALM_ENV: 'production',
       MENTORALM_PRIVATE_UPLOADS_ENABLED: 'true',
     }),
-    true,
+    false,
   );
 });
 
@@ -106,14 +106,15 @@ test('rehearsal target rejects missing, Production and ambiguous identities', ()
 test('rehearsal requires exactly mentoralm_migrator, never owner or runtime', () => {
   assert.doesNotThrow(() => assertRehearsalTarget(baseTarget));
   for (const role of ['neondb_owner', 'mentoralm_runtime', 'rehearsal_user']) {
-    assert.throws(() =>
-      assertRehearsalTarget({
-        ...baseTarget,
-        connectionUrl: baseTarget.connectionUrl.replace(
-          'mentoralm_migrator',
-          role,
-        ),
-      }),
+    assert.throws(
+      () =>
+        assertRehearsalTarget({
+          ...baseTarget,
+          connectionUrl: baseTarget.connectionUrl.replace(
+            'mentoralm_migrator',
+            role,
+          ),
+        }),
       role,
     );
   }
@@ -218,12 +219,32 @@ test('rehearsal validates exactly one historic rollback followed by a successful
   reject([]);
   reject(applied);
   reject([...valid, historical]);
-  reject(valid.map((row, i) => i === 0 ? { ...row, checksum: 'tampered' } : row));
-  reject(valid.map((row, i) => i === 1 ? { ...row, checksum: 'tampered' } : row));
-  reject(valid.map((row, i) => i === 0 ? { ...row, rolled_back_at: null } : row));
-  reject(valid.map((row, i) => i === 0 ? { ...row, finished_at: new Date() } : row));
-  reject(valid.map((row, i) => i === 0 ? { ...row, applied_steps_count: 1 } : row));
-  reject(valid.map((row, i) => i === 0 ? { ...row, rolled_back_at: new Date(Date.UTC(2026, 9, 30, 9, 1)) } : row));
-  reject(valid.map((row, i) => i === 2 ? { ...row, finished_at: null } : row));
+  reject(
+    valid.map((row, i) => (i === 0 ? { ...row, checksum: 'tampered' } : row)),
+  );
+  reject(
+    valid.map((row, i) => (i === 1 ? { ...row, checksum: 'tampered' } : row)),
+  );
+  reject(
+    valid.map((row, i) => (i === 0 ? { ...row, rolled_back_at: null } : row)),
+  );
+  reject(
+    valid.map((row, i) =>
+      i === 0 ? { ...row, finished_at: new Date() } : row,
+    ),
+  );
+  reject(
+    valid.map((row, i) => (i === 0 ? { ...row, applied_steps_count: 1 } : row)),
+  );
+  reject(
+    valid.map((row, i) =>
+      i === 0
+        ? { ...row, rolled_back_at: new Date(Date.UTC(2026, 9, 30, 9, 1)) }
+        : row,
+    ),
+  );
+  reject(
+    valid.map((row, i) => (i === 2 ? { ...row, finished_at: null } : row)),
+  );
   reject([...valid, { ...applied[0], migration_name: 'unexpected-extra' }]);
 });

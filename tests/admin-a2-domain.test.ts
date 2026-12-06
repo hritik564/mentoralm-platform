@@ -679,6 +679,88 @@ test('A2 persisted academic authoring, publication, immutable history and privat
       },
     );
     await t.test(
+      'Production core-only upload flag denies file operations without blocking text submissions',
+      async () => {
+        const savedFlag = process.env.MENTORALM_PRIVATE_UPLOADS_ENABLED;
+        try {
+          process.env.MENTORALM_PRIVATE_UPLOADS_ENABLED = 'true';
+          await r.saveAssignment(course, section, ids.ASSIGNMENT, {
+            ...assignmentData,
+            allowedKinds: ['TEXT', 'FILE', 'TEXT_AND_FILE'],
+          });
+          process.env.MENTORALM_PRIVATE_UPLOADS_ENABLED = 'false';
+
+          const studentAssignments = new Assignments(db, student.id),
+            view = await studentAssignments.view(course, ids.ASSIGNMENT);
+          assert.equal(view.fileSubmissionsEnabled, false);
+          assert.deepEqual(view.allowedKinds, [
+            'TEXT',
+            'FILE',
+            'TEXT_AND_FILE',
+          ]);
+          await assert.rejects(
+            r.saveAssignment(course, section, ids.ASSIGNMENT, {
+              ...assignmentData,
+              allowedKinds: ['TEXT', 'FILE'],
+            }),
+            { code: 'UNAVAILABLE' },
+          );
+          await assert.rejects(
+            media.attach(
+              course,
+              section,
+              ids.PDF,
+              new File(['%PDF-1.7 denied'], 'blocked.pdf', {
+                type: 'application/pdf',
+              }),
+            ),
+            { code: 'UNAVAILABLE' },
+          );
+          await assert.rejects(
+            studentAssignments.submit(
+              course,
+              ids.ASSIGNMENT,
+              { requestKey: randomUUID(), kind: 'FILE' },
+              [
+                new File(['%PDF-1.7 denied'], 'submission.pdf', {
+                  type: 'application/pdf',
+                }),
+              ],
+            ),
+            { code: 'UNAVAILABLE' },
+          );
+          const submitted = await studentAssignments.submit(
+            course,
+            ids.ASSIGNMENT,
+            {
+              requestKey: randomUUID(),
+              kind: 'TEXT',
+              text: 'Text-only core launch response.',
+            },
+          );
+          assert.ok(submitted.id);
+          assert.equal(
+            await db.submissionFile.count({
+              where: { version: { id: submitted.id } },
+            }),
+            0,
+          );
+          // Keep later legacy-history assertions independent of this new case.
+          await db.submissionVersion.delete({ where: { id: submitted.id } });
+        } finally {
+          if (savedFlag === undefined)
+            delete process.env.MENTORALM_PRIVATE_UPLOADS_ENABLED;
+          else process.env.MENTORALM_PRIVATE_UPLOADS_ENABLED = savedFlag;
+          await r.saveAssignment(
+            course,
+            section,
+            ids.ASSIGNMENT,
+            assignmentData,
+          );
+        }
+      },
+    );
+    await t.test(
       'Multiple Batch occurrences bind one live item; wrong Course/item/Instructor scope rejected',
       async () => {
         const b = await db.batch.create({
