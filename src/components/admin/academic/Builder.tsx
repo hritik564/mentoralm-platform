@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { SessionBuilder } from '../programs/SessionBuilder';
+import { CourseSetupGuide } from '../programs/CourseSetupGuide';
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { adminHref } from '@/lib/platform/domains';
@@ -27,6 +28,7 @@ export function CourseBuilder({ courseRef }: { courseRef: string }) {
     [structure, setStructure] = useState<{
       kind: 'section' | 'item';
       section?: Builder['sections'][number];
+    initialType?: string;
     } | null>(null);
   const c = workspace.data,
     path = `academic/courses/${courseRef}`,
@@ -145,6 +147,18 @@ export function CourseBuilder({ courseRef }: { courseRef: string }) {
             </div>
           </div>
           <Notice message={mutation.notice} />
+          {activeSection === 'overview' && (
+            <CourseSetupGuide
+              course={c}
+              busy={mutation.busy}
+              onOpen={changeSection}
+              onCreateSession={() => setStructure({ kind: 'section' })}
+              onCreateAssignment={(sectionRef) => {
+                const section = c.sections.find((s) => s.ref === sectionRef);
+                if (section) setStructure({ kind: 'item', section, initialType: 'ASSIGNMENT' });
+              }}
+            />
+          )
           <section
             className="admin-card programs-readiness"
             aria-label="Curriculum guidance"
@@ -387,6 +401,7 @@ export function CourseBuilder({ courseRef }: { courseRef: string }) {
             <StructureEditor
               kind={structure.kind}
               sessionLabels
+              defaultItemType={structure.initialType}
               courseRef={courseRef}
               sectionRef={structure.section?.ref}
               initial={
