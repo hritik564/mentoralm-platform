@@ -49,3 +49,61 @@ export function learningOverview(courses: LearningCourse[]) {
     requiredItems,
   };
 }
+
+export type StudentHomeAction =
+  | { kind: 'join'; classId: string }
+  | {
+      kind: 'details';
+      href: '/learn/lectures#live-classes';
+      classId: string;
+    }
+  | { kind: 'recording'; sessionId: string }
+  | { kind: 'course'; courseId: string }
+  | { kind: 'explore' };
+
+export const studentPrimaryTabs = [
+  { label: 'Home', href: '/learn', icon: 'home' },
+  { label: 'Learn', href: '/learn/lectures', icon: 'learn' },
+  { label: 'Tasks', href: '/learn/assignments', icon: 'tasks' },
+  { label: 'Schedule', href: '/learn/lectures#live-classes', icon: 'schedule' },
+] as const;
+
+/** Chooses the home action from already-authorized LMS projections only. */
+export function studentHomeAction(
+  classes: LiveClassList,
+  recordings: Array<{ sessionId: string }>,
+  courses: Array<{ id: string }>,
+): StudentHomeAction {
+  const upcoming = nextLiveClass(classes);
+  if (upcoming?.state === 'Live' && upcoming.canJoin)
+    return { kind: 'join', classId: upcoming.id };
+  if (upcoming?.state === 'Live')
+    return {
+      kind: 'details',
+      href: '/learn/lectures#live-classes',
+      classId: upcoming.id,
+    };
+  if (upcoming)
+    return {
+      kind: 'details',
+      href: '/learn/lectures#live-classes',
+      classId: upcoming.id,
+    };
+  if (recordings[0])
+    return { kind: 'recording', sessionId: recordings[0].sessionId };
+  if (courses[0]) return { kind: 'course', courseId: courses[0].id };
+  return { kind: 'explore' };
+}
+
+export function studentTabForPath(path: string, hash = '') {
+  if (path === '/learn' || path === '/learn/profile') return 'Home';
+  if (path.startsWith('/learn/assignments')) return 'Tasks';
+  if (path === '/learn/lectures' && hash === '#live-classes') return 'Schedule';
+  if (path === '/learn/attendance') return 'Schedule';
+  if (path.startsWith('/learn/')) return 'Learn';
+  return null;
+}
+
+export function isFocusedLessonPath(path: string) {
+  return /^\/learn\/courses\/[^/]+\/lessons\/[^/]+\/?$/.test(path);
+}

@@ -9,6 +9,7 @@ import '@/styles/lms-reset.css';
 import '@/styles/lms-theme.css';
 import '@/styles/lms-account.css';
 import '@/styles/lms-auth.css';
+import '@/styles/lms-app-shell.css';
 import { LmsAuthFrame } from '@/components/lms/LmsAuthFrame';
 import { LmsAccessUnavailable } from '@/components/lms/LmsAccessUnavailable';
 import { lmsAuthReturn } from '@/lib/auth/lms-entry';

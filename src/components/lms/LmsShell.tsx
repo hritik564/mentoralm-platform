@@ -5,18 +5,18 @@ import {
   DashboardThemeToggle,
 } from '../dashboard/theme/DashboardTheme';
 import { usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import type { AccountIdentity } from '../auth/UserAvatar';
 import { LmsIcon } from './LmsPrimitives';
 import { AccountMenu } from '../auth/AccountMenu';
 import { useClerk } from '@clerk/nextjs';
 import { Brand } from '../layout/Brand';
 import { lmsHref, websiteHref, lmsInternalPath } from '@/lib/platform/domains';
-const primary = [
-  ['Home', '/learn'],
-  ['Learn', '/learn/lectures'],
-  ['Chat', '/learn/chat'],
-  ['Support', '/learn/support'],
-] as const;
+import {
+  isFocusedLessonPath,
+  studentPrimaryTabs,
+  studentTabForPath,
+} from '@/lib/lms/student-dashboard';
 const secondary = [
   ['Lectures', '/learn/lectures'],
   ['Assignments', '/learn/assignments'],
@@ -36,11 +36,34 @@ export function LmsShell({
   const { theme } = useDashboardTheme();
   const rawPath = usePathname();
   const path = lmsInternalPath(rawPath) || rawPath;
+  const [hash, setHash] = useState('');
+  const [recordingFocused, setRecordingFocused] = useState(false);
+  useEffect(() => {
+    const updateHash = () => setHash(window.location.hash);
+    const updateFocus = (event: Event) => {
+      const active = (event as CustomEvent<{ active?: boolean }>).detail
+        ?.active;
+      setRecordingFocused(Boolean(active));
+    };
+    updateHash();
+    window.addEventListener('hashchange', updateHash);
+    window.addEventListener('lms:focus-mode', updateFocus);
+    return () => {
+      window.removeEventListener('hashchange', updateHash);
+      window.removeEventListener('lms:focus-mode', updateFocus);
+    };
+  }, []);
+  const activeTab = studentTabForPath(path, hash);
+  const focused = recordingFocused || isFocusedLessonPath(path);
   const learning =
     !['/learn', '/learn/chat', '/learn/profile'].includes(path) &&
     !path.startsWith('/learn/support');
   return (
-    <div className="lms-shell" data-lms-theme={theme}>
+    <div
+      className="lms-shell"
+      data-lms-theme={theme}
+      data-lms-focus-mode={focused ? 'true' : 'false'}
+    >
       <a className="lms-skip" href="#lms-content">
         Skip to learning content
       </a>
@@ -48,20 +71,26 @@ export function LmsShell({
         <div className="lms-appbar">
           <Brand href={lmsHref('/learn')} />
           <nav aria-label="LMS primary navigation">
-            {primary.map(([label, href]) => (
+            {studentPrimaryTabs.map(({ label, href }) => (
               <Link
                 key={href}
                 href={
-                  href.startsWith('/learn') ? lmsHref(href) : websiteHref(href)
+                  href.includes('#')
+                    ? `${lmsHref(href.split('#')[0])}#${href.split('#')[1]}`
+                    : href.startsWith('/learn')
+                      ? lmsHref(href)
+                      : websiteHref(href)
                 }
                 prefetch={false}
                 aria-current={
                   (
                     href === '/learn/lectures'
-                      ? learning
-                      : href === '/learn/support'
-                        ? path.startsWith(href)
-                        : path === href
+                      ? activeTab === 'Learn'
+                      : href.includes('#')
+                        ? activeTab === 'Schedule'
+                        : href === '/learn/assignments'
+                          ? activeTab === 'Tasks'
+                          : path === href
                   )
                     ? 'page'
                     : undefined
@@ -88,7 +117,7 @@ export function LmsShell({
           </div>
         </div>
       </header>
-      {learning && (
+      {(learning || path === '/learn') && (
         <nav className="lms-subnav" aria-label="Learn navigation">
           {secondary.map(([label, href]) => (
             <Link
@@ -132,6 +161,32 @@ export function LmsShell({
           ))}
         </nav>
       )}
+      <nav className="lms-mobile-tabs" aria-label="Student navigation">
+        {studentPrimaryTabs.map(({ label, href }) => (
+          <Link
+            key={label}
+            href={
+              href.includes('#')
+                ? `${lmsHref(href.split('#')[0])}#${href.split('#')[1]}`
+                : lmsHref(href)
+            }
+            aria-current={activeTab === label ? 'page' : undefined}
+            aria-label={label}
+            prefetch={false}
+          >
+            <LmsIcon
+              name={
+                href.endsWith('#live-classes')
+                  ? 'schedule'
+                  : href === '/learn/assignments'
+                    ? 'tasks'
+                    : label.toLowerCase()
+              }
+            />
+            <span>{label}</span>
+          </Link>
+        ))}
+      </nav>
       <main id="lms-content" className="lms-content">
         {children}
       </main>

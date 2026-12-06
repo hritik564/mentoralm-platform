@@ -6,6 +6,10 @@ import {
   groupLearningCourses,
   learningOverview,
   nextLiveClass,
+  isFocusedLessonPath,
+  studentHomeAction,
+  studentPrimaryTabs,
+  studentTabForPath,
 } from '../src/lib/lms/student-dashboard';
 
 function course(
@@ -93,4 +97,102 @@ test('next class prefers an authorized live occurrence then the soonest upcoming
     'later',
   );
   assert.equal(nextLiveClass([]), null);
+});
+
+test('Student App primary navigation has four destinations in the approved order', () => {
+  assert.deepEqual(
+    studentPrimaryTabs.map(({ label }) => label),
+    ['Home', 'Learn', 'Tasks', 'Schedule'],
+  );
+  assert.deepEqual(
+    studentPrimaryTabs.map(({ href }) => href),
+    [
+      '/learn',
+      '/learn/lectures',
+      '/learn/assignments',
+      '/learn/lectures#live-classes',
+    ],
+  );
+});
+
+test('student primary tab selection covers Home, Learn, Tasks, Schedule and focused paths', () => {
+  assert.equal(studentTabForPath('/learn'), 'Home');
+  assert.equal(studentTabForPath('/learn/profile'), 'Home');
+  assert.equal(studentTabForPath('/learn/lectures'), 'Learn');
+  assert.equal(studentTabForPath('/learn/assignments/item'), 'Tasks');
+  assert.equal(
+    studentTabForPath('/learn/lectures', '#live-classes'),
+    'Schedule',
+  );
+  assert.equal(studentTabForPath('/learn/attendance'), 'Schedule');
+  assert.equal(
+    isFocusedLessonPath('/learn/courses/course-1/lessons/lesson-2'),
+    true,
+  );
+  assert.equal(
+    isFocusedLessonPath('/learn/courses/course-1/assignments/task-2'),
+    false,
+  );
+});
+
+test('home action prioritizes joinable live class, next class, recording, course then discovery', () => {
+  const live = [
+    {
+      id: 'live-1',
+      state: 'Live',
+      canJoin: true,
+      startsAt: '2030-01-01T10:00:00.000Z',
+    },
+  ] as unknown as LiveClassList;
+  assert.deepEqual(studentHomeAction(live, [], []), {
+    kind: 'join',
+    classId: 'live-1',
+  });
+
+  const notOpen = [
+    {
+      id: 'live-1',
+      state: 'Live',
+      canJoin: false,
+      startsAt: '2030-01-01T10:00:00.000Z',
+    },
+  ] as unknown as LiveClassList;
+  assert.deepEqual(studentHomeAction(notOpen, [], []), {
+    kind: 'details',
+    href: '/learn/lectures#live-classes',
+    classId: 'live-1',
+  });
+
+  const upcoming = [
+    {
+      id: 'later',
+      state: 'Upcoming',
+      canJoin: false,
+      startsAt: '2030-01-02T10:00:00.000Z',
+    },
+  ] as unknown as LiveClassList;
+  assert.deepEqual(
+    studentHomeAction(
+      upcoming,
+      [{ sessionId: 'recording-1' }],
+      [{ id: 'course-1' }],
+    ),
+    {
+      kind: 'details',
+      href: '/learn/lectures#live-classes',
+      classId: 'later',
+    },
+  );
+  assert.deepEqual(
+    studentHomeAction([], [{ sessionId: 'recording-1' }], [{ id: 'course-1' }]),
+    {
+      kind: 'recording',
+      sessionId: 'recording-1',
+    },
+  );
+  assert.deepEqual(studentHomeAction([], [], [{ id: 'course-1' }]), {
+    kind: 'course',
+    courseId: 'course-1',
+  });
+  assert.deepEqual(studentHomeAction([], [], []), { kind: 'explore' });
 });

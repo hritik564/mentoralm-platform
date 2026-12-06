@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 export function LmsIcon({ name = 'learn' }: { name?: string }) {
   const paths: Record<string, string> = {
     home: 'M3 10 12 3l9 7v10h-6v-7H9v7H3Z',
+    tasks: 'M9 5h10v16H5V5h2m2-2h6v4H9zM8 12h8M8 16h8',
+    schedule: 'M3 5h18v16H3ZM7 2v6m10-6v6M3 10h18m-13 4h2m4 0h2m-8 4h2',
     learn:
       'M12 5v16M12 5C8 2 4 3 2 4v15c4-2 7-1 10 2 3-3 6-4 10-2V4c-4-2-7-1-10 1Z',
     chat: 'M21 11a9 9 0 0 1-9 9H4l-2 2v-11a9 9 0 1 1 19 0Z',

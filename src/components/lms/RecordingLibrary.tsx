@@ -37,6 +37,18 @@ export function RecordingLibrary() {
       : state.page,
     error = loading ? '' : state.error;
   useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent('lms:focus-mode', {
+        detail: { active: Boolean(playing) },
+      }),
+    );
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('lms:focus-mode', { detail: { active: false } }),
+      );
+    };
+  }, [playing]);
+  useEffect(() => {
     const controller = new AbortController();
     fetch(`/api/lms/recordings?offset=${offset}`, {
       cache: 'no-store',
