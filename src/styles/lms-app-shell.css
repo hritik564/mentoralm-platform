@@ -1,6 +1,9 @@
 .lms-mobile-tabs {
   display: none;
 }
+.lms-desktop-sidebar {
+  display: none;
+}
 
 .student-home {
   display: grid;
@@ -341,6 +344,27 @@
   background: #bb7c3238;
   color: #f3c274;
 }
+.lms-shell[data-lms-theme='light'] .lms-account-menu .account-avatar,
+.lms-shell[data-lms-theme='light'] .account-avatar {
+  background: #e9e3f5;
+  color: #463374;
+}
+.lms-shell[data-lms-theme='light'] .student-home-course-number.tone-0 {
+  background: #d1e3e7;
+  color: #146b78;
+}
+.lms-shell[data-lms-theme='light'] .student-home-course-number.tone-1 {
+  background: #e1d6ee;
+  color: #694087;
+}
+.lms-shell[data-lms-theme='light'] .student-home-course-number.tone-2 {
+  background: #dce5f4;
+  color: #345c9e;
+}
+.lms-shell[data-lms-theme='light'] .student-home-course-number.tone-3 {
+  background: #f2e3cc;
+  color: #80551c;
+}
 .student-home-course-copy small {
   font-size: 9px;
   letter-spacing: 0.08em;
@@ -386,6 +410,85 @@
   }
 }
 
+@media (min-width: 1100px) {
+  .lms-appbar {
+    max-width: none;
+    min-height: 72px;
+    padding-inline: 34px;
+  }
+  .lms-appbar > nav {
+    display: none;
+  }
+  .lms-header-controls {
+    margin-left: auto;
+  }
+  .lms-desktop-sidebar {
+    position: fixed;
+    z-index: 15;
+    top: 72px;
+    bottom: 0;
+    left: 0;
+    width: 238px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 24px 15px 24px 20px;
+    overflow: auto;
+    border-right: 1px solid var(--lms-border);
+    background: color-mix(in srgb, var(--lms-panel) 88%, var(--lms-bg));
+  }
+  .lms-desktop-sidebar nav {
+    display: grid;
+    gap: 5px;
+  }
+  .lms-desktop-sidebar nav a {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    border-radius: 11px;
+    color: var(--lms-muted);
+    font-size: 13px;
+    font-weight: 550;
+    text-decoration: none;
+  }
+  .lms-desktop-sidebar nav a:hover {
+    background: var(--lms-raised, #202a40);
+    color: var(--lms-text);
+  }
+  .lms-desktop-sidebar nav a[aria-current] {
+    background: var(--lms-accent-soft, #292346);
+    color: var(--lms-ink);
+    box-shadow: inset 0 0 0 1px
+      color-mix(in srgb, var(--lms-accent-ink, #bd9aff) 22%, transparent);
+  }
+  .lms-desktop-sidebar nav svg {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+  }
+  .lms-desktop-sidebar-label {
+    padding: 0 12px;
+    color: var(--lms-muted);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.13em;
+  }
+  .lms-subnav {
+    display: none;
+  }
+  .lms-content {
+    width: calc(100% - 238px);
+    max-width: none;
+    margin: 0 0 0 238px;
+    padding: 32px clamp(28px, 4vw, 62px) 48px;
+  }
+  .lms-footer {
+    margin-left: 238px;
+  }
+}
+
 @media (max-width: 760px) {
   .lms-appbar nav {
     display: none;
@@ -423,6 +526,9 @@
     padding: 0 12px;
     overflow-x: auto;
     scrollbar-width: none;
+  }
+  .lms-subnav--home {
+    display: none;
   }
   .lms-subnav::-webkit-scrollbar {
     display: none;
@@ -539,6 +645,12 @@
   .student-home-course-grid {
     grid-template-columns: 1fr;
   }
+  .student-home-schedule-list li:not(:first-child) {
+    display: none;
+  }
+  .student-home-schedule {
+    margin-bottom: 145px;
+  }
   .student-home-card {
     padding: 18px 16px;
     border-radius: 16px;
@@ -576,6 +688,28 @@
     max-width: 100%;
   }
   .student-home-state {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) and (max-height: 780px) {
+  .student-home {
+    gap: 14px;
+  }
+  .lms-content {
+    padding-top: 14px;
+  }
+  .student-home-hero {
+    min-height: 220px;
+    padding: 18px 16px;
+  }
+  .student-home-hero-copy {
+    gap: 8px;
+  }
+  .student-home-hero h2 {
+    font-size: 24px;
+  }
+  .student-home-time {
     display: none;
   }
 }

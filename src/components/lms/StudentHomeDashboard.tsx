@@ -259,7 +259,7 @@ export function StudentHomeDashboard({
 
       <div className="student-home-grid">
         <section
-          className="student-home-card"
+          className="student-home-card student-home-schedule"
           aria-labelledby="student-home-schedule"
         >
           <div className="student-home-card-heading">
@@ -272,7 +272,7 @@ export function StudentHomeDashboard({
             </Link>
           </div>
           {liveOrUpcoming.length ? (
-            <ul className="student-home-list">
+            <ul className="student-home-list student-home-schedule-list">
               {liveOrUpcoming.map((item) => (
                 <li key={item.id}>
                   <span
