@@ -124,33 +124,45 @@ export function assertVerifiedNeonBranch(
     throw Error('Neon branch/endpoint identity could not be verified.');
 }
 
-export function assertExpectedMigrationPrefix(
-  rows: Array<{
-    migration_name?: string;
-    checksum?: string;
-    finished_at?: unknown;
-    rolled_back_at?: unknown;
-  }>,
-) {
-  const expected = migrationManifest.slice(
-    0,
-    migrationManifest.length - programsRehearsalMigrations.length,
-  );
+export function assertExpectedMigrationPrefix(rows: Array<{
+  migration_name?: string;
+  checksum?: string;
+  started_at?: unknown;
+  finished_at?: unknown;
+  rolled_back_at?: unknown;
+  applied_steps_count?: number;
+}>) {
+  const expected = migrationManifest.slice(0, migrationManifest.length - programsRehearsalMigrations.length);
+  const applied = rows.filter(row => row.rolled_back_at == null);
+  const rolledBack = rows.filter(row => row.rolled_back_at != null);
+  const historical = rolledBack[0];
+  const retry = applied[0];
+  const millis = (value: unknown) => value instanceof Date ? value.getTime() : Date.parse(String(value));
+  const start = millis(historical?.started_at);
+  const rollback = millis(historical?.rolled_back_at);
+  const retryStart = millis(retry?.started_at);
   if (
     migrationManifest.length !== 28 ||
-    !programsRehearsalMigrations.every(
-      (name, index) =>
-        migrationManifest[expected.length + index]?.name === name,
-    ) ||
-    rows.length !== expected.length ||
-    rows.some(
-      (row, index) =>
-        row.migration_name !== expected[index]?.name ||
+    !programsRehearsalMigrations.every((name, index) => migrationManifest[expected.length + index]?.name === name) ||
+    rows.length !== expected.length + 1 ||
+    applied.length !== expected.length ||
+    rolledBack.length !== 1 ||
+    historical?.migration_name !== expected[0]?.name ||
+    historical?.checksum !== expected[0]?.checksum ||
+    historical?.finished_at != null ||
+    historical?.applied_steps_count !== 0 ||
+    !Number.isFinite(start) || !Number.isFinite(rollback) || !Number.isFinite(retryStart) ||
+    !(start < rollback && rollback < retryStart) ||
+    applied.some((row, index) => {
+      const started = millis(row.started_at);
+      const finished = millis(row.finished_at);
+      return row.migration_name !== expected[index]?.name ||
         row.checksum !== expected[index]?.checksum ||
-        !row.finished_at ||
-        row.rolled_back_at != null,
-    )
-  )
-    throw Error('Unexpected migration history for rehearsal target.');
+        row.finished_at == null ||
+        row.rolled_back_at != null ||
+        row.applied_steps_count !== 1 ||
+        !Number.isFinite(started) || !Number.isFinite(finished) || !(started < finished);
+    })
+  ) throw Error('Unexpected migration history for rehearsal target.');
   return programsRehearsalMigrations;
 }
