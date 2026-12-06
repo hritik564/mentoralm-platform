@@ -266,6 +266,7 @@ export function CourseEditor({
 export function StructureEditor({
   kind,
   sessionLabels = false,
+  defaultItemType = 'LESSON',
   courseRef,
   sectionRef,
   initial,
@@ -274,6 +275,7 @@ export function StructureEditor({
 }: {
   kind: 'section' | 'item';
   sessionLabels?: boolean;
+  defaultItemType?: string;
   courseRef: string;
   sectionRef?: string;
   initial?: {
@@ -341,7 +343,7 @@ export function StructureEditor({
         ) : (
           <>
             <Field label="Learning item type">
-              <select name="type" defaultValue="LESSON">
+              <select name="type" defaultValue={defaultItemType}>
                 {[
                   'LESSON',
                   'QUIZ',
