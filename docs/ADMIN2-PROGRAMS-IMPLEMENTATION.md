@@ -9,7 +9,7 @@
 
 ## Data and authorization
 
-Migration `20261207120000_admin2_program_metadata` adds nullable `Program.description` and `Program.thumbnailPath` columns with length and allowlist constraints. It performs no backfill. The migration was applied only inside isolated temporary schemas created by the Development/Test domain tests; it was not applied to a shared Development or Production database.
+Migration `20261207120000_admin2_program_metadata` adds nullable `Program.description` and `Program.thumbnailPath` columns with length and allowlist constraints. It performs no backfill. It was applied to a fresh, loopback-only isolated local `mentoralm_dev` cluster and isolated Test schemas; no existing shared Development or Production database was modified.
 
 Reads and writes continue through the existing Admin academic API and persisted permission checks. Course references are resolved server-side, ownership is checked in the same transaction, reassignment is rejected, and Program mutations use the existing academic audit path.
 
@@ -23,12 +23,31 @@ Reads and writes continue through the existing Admin academic API and persisted 
 - Admin A2 domain regression: 21 passed, 0 failed.
 - Focused Admin UI fixture tests: 5 passed, 0 failed. These use the repository's offline synthetic UI harness and are test evidence only, not genuine application screenshots.
 - Prisma formatting, changed-file Prettier, and `git diff --check`: passed.
+- Local authenticated Admin workflow: passed against the isolated `mentoralm_dev` database with a synthetic Clerk Development identity. Course create, linked Program create, empty Program create, metadata edit, workspace reads, and unauthorized API denial were exercised through the real browser and HTTP routes.
+- TypeScript typecheck, ESLint, Prisma validation, production build with local-only configuration, Admin A2 domain regression, and `git diff --check`: passed; Admin A2 domain tests: 21 passed, 0 failed.
+- Full-repository `npm run format:check`: reports pre-existing formatting issues in four unchanged files: `scripts/production/bootstrap-first-governor.ts`, `scripts/production/intent.ts`, `scripts/programs/rehearsal-guards.ts`, and `tests/production-providers.test.ts`. The changed implementation report passes focused Prettier validation.
 
-## Screenshot review blocker
+## Local Development verification and screenshots
 
-The requested genuine screenshots from an authenticated running Development application could not be captured safely in this environment. This checkout has no Clerk Development keys, no local `.env.local`, and no authenticated synthetic Admin session. The offline fixture screenshots were written only to `/tmp` by the existing UI test harness and are not included or represented as application captures.
+The Clerk Development keys in the ignored `.env.local` were verified without printing or changing their values. The existing local PostgreSQL instance on port 5432 had a different migration history and existing records, so it was left untouched. An isolated PostgreSQL 16 cluster was started on loopback port 5433 with a fresh `mentoralm_dev` database; all 29 migrations in this feature checkout were applied there and Prisma reports the schema up to date.
 
-To complete visual review, provide the authorized Clerk Development configuration and a synthetic Development Admin identity/session for this isolated checkout. Then capture the desktop Programs directory, each of the three wizard steps, and the mobile Programs/sidebar view under `docs/screenshots/admin2/`. No Production credentials, data, migrations, or services are involved in this branch.
+A synthetic Clerk Development identity signed in through a short-lived Clerk sign-in ticket in a real browser session. The canonical local provisioning route created its MentoraLM User record. The guarded `dev:admin-role` command added ADMIN while preserving primary STUDENT; the guarded local Governance bootstrap then granted the local synthetic operator full Admin permissions and wrote the existing audit records. No owner or real student identity was used.
+
+The running application at `http://localhost:3000` was exercised through authenticated UI actions and the actual Admin HTTP routes. A draft Course was created through the existing Course Builder; the wizard attached it to one Program, and a second Program was created empty. Program metadata was edited, both Program workspaces opened, and their Course counts/relationship were visible. All observed authenticated Admin API responses for these actions were 200; a separate unauthenticated Admin API request returned 401. Neither Course was published and no Enrollment, payment, or LMS grant was created. Synthetic test Courses/Programs from failed/repeated screenshot passes were removed from the isolated local database after verifying they had no related academic, batch, enrollment, media, or commerce records. The final screenshot run left only one linked Program, one empty Program, and one draft Course for local review.
+
+Genuine application screenshots (not fixtures or intercepted responses) are saved here:
+
+- `docs/screenshots/admin2/desktop-programs-sidebar.png` — desktop Admin sidebar and Programs directory.
+- `docs/screenshots/admin2/desktop-create-details.png` — wizard Step 1, Program Details.
+- `docs/screenshots/admin2/desktop-create-add-courses.png` — wizard Step 2, one eligible draft Course.
+- `docs/screenshots/admin2/desktop-create-review.png` — wizard Step 3, review and confirmation.
+- `docs/screenshots/admin2/mobile-programs-navigation.png` — mobile Programs page with the accessible navigation drawer open.
+
+The desktop and mobile pages had no horizontal overflow at 1440×1000 and 390×844 respectively. The mobile drawer opened via its accessible navigation button. The profile/avatar remained visible in the header. Next.js development overlays were excluded from the captures; the application UI itself is genuine.
+
+## Local-only readiness caveat
+
+`/api/readiness` returned 503 on this feature branch. The release readiness manifest contains the prior 28 migrations and rejects the additional additive Admin 2.0 migration. This check was left fail-closed and no release manifest or migration safety guard was changed. The Admin pages and authenticated academic APIs used for this review operated successfully against the isolated local database. This is a local readiness limitation to resolve through the release review process, not evidence of a Production database change.
 
 ## Release boundaries
 
