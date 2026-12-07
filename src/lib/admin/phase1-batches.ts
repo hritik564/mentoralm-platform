@@ -6,6 +6,7 @@ import { requireAdminPermission } from '../auth/admin-policy';
 import { academicTransaction } from '../lms/completion';
 import { zonedInstant } from '../lms/live-policy';
 import { StudentError } from '../student/errors';
+import { phase1Availability } from './phase1-deadline';
 import { adminHandle as h } from './handles';
 import { parseInput } from './validation';
 import {
@@ -196,27 +197,29 @@ export class AdminPhase1Batches {
         endsAt: batch.endsAt?.toISOString() || null,
         students: batch._count.memberships,
         instructors: batch.instructors.length,
-        schedules: batch.sessions.map((session) => ({
-          title: session.title,
-          curriculumSession: session.curriculumSession?.title || null,
-          startsAt: session.startsAt.toISOString(),
-          endsAt: session.endsAt.toISOString(),
-          status: session.status,
-          completedAt: session.completedAt?.toISOString() || null,
-          recordingAvailable:
-            session.recording?.status === 'PUBLISHED' &&
-            !!session.recording.readyAt &&
-            !!session.recording.publishedAt &&
-            !session.recording.cleanupRequestedAt,
-          pdfAvailable: !!session.curriculumSession?.items.some(
-            (item) => item.published && !!item.resource?.storageKey,
-          ),
-          resourcesDueAt: session.completedAt
-            ? new Date(
-                session.completedAt.getTime() + 24 * 60 * 60 * 1000,
-              ).toISOString()
-            : null,
-        })),
+        schedules: batch.sessions.map((session) => {
+          const recordingAvailable =
+              session.recording?.status === 'PUBLISHED' &&
+              !!session.recording.readyAt &&
+              !!session.recording.publishedAt &&
+              !session.recording.cleanupRequestedAt,
+            pdfAvailable = !!session.curriculumSession?.items.some(
+              (item) => item.published && !!item.resource?.storageKey,
+            );
+          return {
+            title: session.title,
+            curriculumSession: session.curriculumSession?.title || null,
+            startsAt: session.startsAt.toISOString(),
+            endsAt: session.endsAt.toISOString(),
+            status: session.status,
+            completedAt: session.completedAt?.toISOString() || null,
+            recording: phase1Availability(
+              session.completedAt,
+              recordingAvailable,
+            ),
+            pdf: phase1Availability(session.completedAt, pdfAvailable),
+          };
+        }),
       })),
     };
   }

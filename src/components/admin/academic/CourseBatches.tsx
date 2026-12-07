@@ -33,9 +33,8 @@ type Workspace = {
       endsAt: string;
       status: string;
       completedAt: string | null;
-      recordingAvailable: boolean;
-      pdfAvailable: boolean;
-      resourcesDueAt: string | null;
+      recording: { state: string; dueAt: string | null };
+      pdf: { state: string; dueAt: string | null };
     }>;
   }>;
 };
@@ -111,18 +110,16 @@ export function CourseBatches({ course }: { course: Builder }) {
                         <span>
                           Completed{' '}
                           {new Date(schedule.completedAt).toLocaleString()} ·{' '}
-                          recording{' '}
-                          {schedule.recordingAvailable
-                            ? 'available'
-                            : 'pending'}{' '}
-                          · PDF{' '}
-                          {schedule.pdfAvailable ? 'available' : 'pending'}
-                          {schedule.resourcesDueAt &&
-                          Date.now() > Date.parse(schedule.resourcesDueAt)
-                            ? ' · 24-hour availability window overdue'
-                            : schedule.resourcesDueAt
-                              ? ` · due ${new Date(schedule.resourcesDueAt).toLocaleString()}`
-                              : ''}
+                          Recording: {schedule.recording.state.toLowerCase()}
+                          {schedule.recording.dueAt &&
+                          schedule.recording.state !== 'AVAILABLE'
+                            ? ` (due ${new Date(schedule.recording.dueAt).toLocaleString()})`
+                            : ''}{' '}
+                          · PDF: {schedule.pdf.state.toLowerCase()}
+                          {schedule.pdf.dueAt &&
+                          schedule.pdf.state !== 'AVAILABLE'
+                            ? ` (due ${new Date(schedule.pdf.dueAt).toLocaleString()})`
+                            : ''}
                         </span>
                       ) : (
                         <span>
