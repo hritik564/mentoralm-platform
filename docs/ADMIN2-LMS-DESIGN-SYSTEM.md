@@ -32,4 +32,4 @@ Existing untouched controls retain compatibility styles so their current handler
 
 ## Scope
 
-This layer is available for Admin, Web LMS and future Mobile LMS implementation. This change updates Dashboard actions/metrics and the Checkpoint B LMS Home, Course and live-class actions. It does not implement Checkpoints C/D or the Mobile LMS redesign.
+This layer is shared by Admin and Web LMS. ProductButton is the reusable button for new and touched controls; existing Admin controls retain a compatibility adapter that uses the same product tokens until each interaction is next revised. Checkpoint D applies the typography, surface, control, spacing and responsive tokens across the existing Admin workspaces without changing their domain behavior or permissions. Checkpoint C covers the Web LMS Session Player. The separate Mobile LMS redesign remains out of scope.

@@ -22,6 +22,7 @@ import '@/styles/admin-learning.css';
 import '@/styles/admin-programs.css';
 import '@/styles/admin-premium.css';
 import '@/styles/product-system.css';
+import '@/styles/admin-checkpoint-d.css';
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   title: 'Mentora Admin',

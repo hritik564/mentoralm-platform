@@ -6,6 +6,10 @@ import { PrismaClient } from '../src/generated/prisma/client';
 import { localSeedUrl, verifyDatabase } from '../scripts/lms-owner/safety';
 import AxeBuilder from '@axe-core/playwright';
 import { mkdir } from 'node:fs/promises';
+import {
+  adminPathPermission,
+  adminPermissions,
+} from '../src/lib/admin/permissions';
 
 loadEnvConfig(process.cwd(), true);
 
@@ -15,22 +19,41 @@ test('Existing Development Admin Dashboard light and dark visual review', async 
 }) => {
   const url = localSeedUrl(process.env);
   const owner = process.env.ADMIN_UI_OWNER;
-  if (!owner)
-    throw Error('ADMIN_UI_OWNER must identify the existing Development Admin.');
-
   const clerk = createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY });
-  const users = owner.startsWith('user_')
-    ? [await clerk.users.getUser(owner)]
-    : (await clerk.users.getUserList({ emailAddress: [owner], limit: 2 })).data;
-  expect(users).toHaveLength(1);
-
   const db = new PrismaClient({
     adapter: new PrismaPg({ connectionString: url }, { schema: 'public' }),
   });
+  let users: Awaited<ReturnType<typeof clerk.users.getUser>>[];
   let sessionId: string | undefined;
   let tokenId: string | undefined;
   try {
     await verifyDatabase(db);
+    if (owner) {
+      users = owner.startsWith('user_')
+        ? [await clerk.users.getUser(owner)]
+        : (await clerk.users.getUserList({ emailAddress: [owner], limit: 2 }))
+            .data;
+    } else {
+      const candidates = await db.userRoleAssignment.findMany({
+        where: {
+          role: 'ADMIN',
+          user: {
+            clerkUserId: { not: '' },
+            adminAuthorization: { is: { authority: 'GOVERNANCE' } },
+          },
+        },
+        select: { user: { select: { clerkUserId: true } } },
+        take: 2,
+      });
+      const clerkUserId = candidates[0]?.user.clerkUserId;
+      if (candidates.length !== 1 || !clerkUserId) {
+        throw Error(
+          'Set ADMIN_UI_OWNER to the existing authorized Development Admin; automatic discovery requires exactly one Governance Admin.',
+        );
+      }
+      users = [await clerk.users.getUser(clerkUserId)];
+    }
+    expect(users).toHaveLength(1);
     const actor = await db.user.findUniqueOrThrow({
       where: { clerkUserId: users[0].id },
       select: { id: true, role: true },
@@ -43,6 +66,14 @@ test('Existing Development Admin Dashboard light and dark visual review', async 
         'The selected existing Development identity has no authorized Admin assignment.',
       );
     }
+    const policy = await db.adminAuthorization.findUnique({
+      where: { userId: actor.id },
+      select: { authority: true, permissions: true },
+    });
+    const permissions =
+      policy?.authority === 'GOVERNANCE'
+        ? [...adminPermissions]
+        : (policy?.permissions ?? []);
 
     await mkdir('docs/screenshots/admin2/premium-ui', { recursive: true });
     await context.addCookies([
@@ -166,8 +197,197 @@ test('Existing Development Admin Dashboard light and dark visual review', async 
       style: 'nextjs-portal { display: none !important; }',
     });
 
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.goto('/admin/courses');
+    await expect(page.locator('.admin-content h1').first()).toBeVisible();
+    await scan();
+
     await page.setViewportSize({ width: 390, height: 844 });
     await scan();
+
+    const routes = [
+      { href: '/admin/programs', label: 'Programs', capture: true },
+      { href: '/admin/courses', label: 'Courses', capture: true },
+      { href: '/admin/batches', label: 'Batches', capture: true },
+      { href: '/admin/learning/classes', label: 'Live Classes', capture: true },
+      { href: '/admin/assignments', label: 'Assignments' },
+      { href: '/admin/assessments', label: 'Assessments' },
+      { href: '/admin/students', label: 'Students', capture: true },
+      { href: '/admin/instructors', label: 'Instructors' },
+      { href: '/admin/marketplace', label: 'Marketplace', capture: true },
+      { href: '/admin/communications', label: 'Communications' },
+      { href: '/admin/support', label: 'Support' },
+      { href: '/admin/users', label: 'Users & Permissions' },
+      { href: '/admin/settings', label: 'Settings', capture: true },
+    ];
+    await mkdir('docs/screenshots/admin2/checkpoint-d', { recursive: true });
+    await context.addCookies([
+      {
+        name: 'mentoralm-product-theme',
+        value: 'light',
+        url: 'http://127.0.0.1:3001',
+      },
+    ]);
+    const screenshotMasks = [
+      page.locator('.admin-shell table tbody'),
+      page.locator('.admin-activity-list li'),
+      page.locator('.admin-account'),
+      page.locator('.admin-welcome-name'),
+    ];
+    const captureRoutes = new Set([
+      '/admin/programs',
+      '/admin/courses',
+      '/admin/batches',
+      '/admin/learning/classes',
+      '/admin/students',
+      '/admin/marketplace',
+      '/admin/settings',
+    ]);
+    for (const route of routes) {
+      const permission = adminPathPermission(route.href);
+      const hasPermission =
+        permission === null || permissions.includes(permission);
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      await page.goto(route.href);
+      await expect(page.locator('.admin-shell')).toBeVisible();
+      await expect(page.getByText(/^Loading workspace/)).toHaveCount(0, {
+        timeout: 30_000,
+      });
+      if (!hasPermission) {
+        await expect(
+          page.getByRole('heading', { name: 'Access unavailable' }),
+        ).toBeVisible();
+        await expect(
+          page
+            .getByRole('navigation', { name: 'Admin navigation' })
+            .getByRole('link', { name: route.label, exact: true }),
+        ).toHaveCount(0);
+        continue;
+      }
+
+      await expect(page.locator('.admin-content h1').first()).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: 'Access unavailable' }),
+      ).toHaveCount(0);
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        )
+        .toBe(true);
+      const nav = page.getByRole('navigation', { name: 'Admin navigation' });
+      await expect(
+        nav.getByRole('link', { name: route.label, exact: true }),
+      ).toBeVisible();
+      await scan();
+
+      if (captureRoutes.has(route.href)) {
+        await page.screenshot({
+          path: `docs/screenshots/admin2/checkpoint-d/${route.href.replace('/admin/', '').replaceAll('/', '-')}-light.png`,
+          fullPage: true,
+          mask: screenshotMasks,
+          maskColor: '#ffffff',
+          style: 'nextjs-portal { display: none !important; }',
+        });
+      }
+
+      if (route.href === '/admin/programs') {
+        await page
+          .getByRole('button', { name: 'Create Program', exact: true })
+          .first()
+          .click();
+        const wizard = page.getByRole('dialog', { name: 'Create Program' });
+        await expect(wizard).toBeVisible();
+        await expect(
+          wizard.getByRole('heading', { name: 'Program Details' }),
+        ).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(wizard).toHaveCount(0);
+
+        await page
+          .getByPlaceholder('Search by Program name')
+          .fill('checkpoint-d-no-match');
+        await page.getByRole('button', { name: 'Search', exact: true }).click();
+        await expect(
+          page.getByRole('heading', { name: 'No Programs found' }),
+        ).toBeVisible();
+        await page
+          .locator('.program-directory-toolbar')
+          .getByRole('button', { name: 'Clear search', exact: true })
+          .click();
+        await expect(
+          page.getByRole('heading', { name: 'Programs', exact: true }),
+        ).toBeVisible();
+      }
+
+      if (route.href === '/admin/courses') {
+        await page
+          .getByPlaceholder('Search title')
+          .fill('checkpoint-d-no-match');
+        await page.getByRole('button', { name: 'Search', exact: true }).click();
+        await expect(
+          page.getByText('No Courses match these filters.'),
+        ).toBeVisible();
+      }
+    }
+
+    await context.addCookies([
+      {
+        name: 'mentoralm-product-theme',
+        value: 'dark',
+        url: 'http://127.0.0.1:3001',
+      },
+    ]);
+    await page.goto('/admin/programs');
+    await expect(page.locator('.admin-shell')).toHaveAttribute(
+      'data-admin-theme',
+      'dark',
+    );
+    for (const route of routes.filter(({ href }) => captureRoutes.has(href))) {
+      const permission = adminPathPermission(route.href);
+      if (permission && !permissions.includes(permission)) continue;
+      await page.goto(route.href);
+      await expect(page.locator('.admin-shell')).toHaveAttribute(
+        'data-admin-theme',
+        'dark',
+      );
+      await expect(page.locator('.admin-content h1').first()).toBeVisible();
+      await expect(page.getByText(/^Loading workspace/)).toHaveCount(0, {
+        timeout: 30_000,
+      });
+      await scan();
+      await page.screenshot({
+        path: `docs/screenshots/admin2/checkpoint-d/${route.href.replace('/admin/', '').replaceAll('/', '-')}-dark.png`,
+        fullPage: true,
+        mask: screenshotMasks,
+        maskColor: '#1b293f',
+        style: 'nextjs-portal { display: none !important; }',
+      });
+    }
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/admin/programs');
+    if (permissions.includes('ACADEMICS_MANAGE')) {
+      await expect(page.locator('.admin-content h1').first()).toBeVisible();
+      await page.getByRole('button', { name: 'Open Admin navigation' }).click();
+      await expect(
+        page.getByRole('dialog', { name: 'Admin navigation' }),
+      ).toBeVisible();
+      await expect(
+        page
+          .getByRole('dialog', { name: 'Admin navigation' })
+          .getByRole('link', { name: 'Programs', exact: true }),
+      ).toBeVisible();
+      await scan();
+      await page.screenshot({
+        path: 'docs/screenshots/admin2/checkpoint-d/programs-mobile-dark.png',
+        fullPage: true,
+        mask: screenshotMasks,
+        maskColor: '#1b293f',
+        style: 'nextjs-portal { display: none !important; }',
+      });
+    }
   } finally {
     if (sessionId)
       await clerk.sessions.revokeSession(sessionId).catch(() => {});
