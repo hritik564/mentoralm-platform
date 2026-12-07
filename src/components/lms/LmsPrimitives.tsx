@@ -8,6 +8,8 @@ export function LmsIcon({ name = 'learn' }: { name?: string }) {
     support: 'M3 14v-3a9 9 0 0 1 18 0v7l-4 3h-5M3 12h4v7H3ZM17 12h4v7h-4Z',
     lesson: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM10 7l7 5-7 5Z',
     assignment: 'M5 3h14v18H5ZM9 7h6M9 11h6M9 15h4',
+    video:
+      'M4 6h11a2 2 0 0 1 2 2v2l4-3v10l-4-3v2a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z',
     resource: 'M3 6h7l2 3h9v12H3ZM3 6V3h7l2 3h9v3',
     attendance: 'M3 5h18v16H3ZM7 2v6M17 2v6M3 10h18M7 14h3M14 14h3M7 18h3',
     certificate:

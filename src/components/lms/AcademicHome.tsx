@@ -9,7 +9,7 @@ export async function AcademicHome({
   discussions,
   support,
 }: {
-  continueLearning: ReactNode;
+  continueLearning?: ReactNode;
   batches: ReactNode;
   discussions: ReactNode;
   support: ReactNode;

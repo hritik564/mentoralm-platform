@@ -7,6 +7,7 @@ import { LmsShell } from '@/components/lms/LmsShell';
 import '@/styles/lms.css';
 import '@/styles/lms-reset.css';
 import '@/styles/lms-theme.css';
+import '@/styles/lms-checkpoint-b.css';
 import '@/styles/lms-account.css';
 import '@/styles/lms-auth.css';
 import { LmsAuthFrame } from '@/components/lms/LmsAuthFrame';
