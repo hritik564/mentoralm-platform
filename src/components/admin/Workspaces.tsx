@@ -6,9 +6,27 @@ import { useAdminAccess } from './AdminShell';
 import { AdminIcon } from './AdminIcon';
 import { LearningHome } from './LearningHome';
 export { LearningSessions } from './LearningDelivery';
-export function AdminQuickActions({ compact = false }: { compact?: boolean }) {
+export function AdminQuickActions({
+  compact = false,
+  dashboard = false,
+}: {
+  compact?: boolean;
+  dashboard?: boolean;
+}) {
   const { permissions } = useAdminAccess();
   const actions = [
+    ...(dashboard
+      ? [
+          {
+            label: 'Create Program',
+            description: 'Start a learning pathway',
+            path: '/admin/programs',
+            query: '?create=program',
+            permission: 'ACADEMICS_MANAGE',
+            icon: 'programs',
+          },
+        ]
+      : []),
     {
       label: 'Create Course',
       description: 'Build a new learning experience',
@@ -25,15 +43,19 @@ export function AdminQuickActions({ compact = false }: { compact?: boolean }) {
       permission: 'BATCHES_MANAGE',
       icon: 'batches',
     },
-    {
-      label: 'Schedule Class',
-      description: 'Choose a Batch and plan a session',
-      path: '/admin/learning/classes',
-      query: '',
-      permission: 'BATCHES_MANAGE',
-      icon: 'calendar',
-    },
-    ...(!compact
+    ...(!dashboard
+      ? [
+          {
+            label: 'Schedule Class',
+            description: 'Choose a Batch and plan a session',
+            path: '/admin/learning/classes',
+            query: '',
+            permission: 'BATCHES_MANAGE',
+            icon: 'calendar',
+          },
+        ]
+      : []),
+    ...(!compact && !dashboard
       ? [
           {
             label: 'Publish Recording',

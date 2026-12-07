@@ -241,6 +241,8 @@ const batchDetail = {
 
 const overview = {
   metrics: {
+    programs: 1,
+    courseTotal: 2,
     students: 2,
     enabled: 1,
     batches: 1,
@@ -335,12 +337,15 @@ export function responseFor(
   scenario: Scenario,
 ): unknown {
   const empty = scenario === 'empty';
+  if (pathname === '/api/admin/academic/uploads') return { enabled: false };
   if (pathname === '/api/admin/overview') {
     if (profile === 'support')
       return { metrics: { support: empty ? 0 : 2 }, events: [] };
     if (profile === 'academics')
       return {
         metrics: {
+          programs: empty ? 0 : overview.metrics.programs,
+          courseTotal: empty ? 0 : overview.metrics.courseTotal,
           courses: empty ? 0 : overview.metrics.courses,
           enrollments: empty ? 0 : 1,
         },

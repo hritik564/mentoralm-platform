@@ -1,7 +1,14 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState, useRef, useEffect, createContext, useContext } from 'react';
+import {
+  useState,
+  useRef,
+  useEffect,
+  createContext,
+  useContext,
+  useSyncExternalStore,
+} from 'react';
 import { useClerk } from '@clerk/nextjs';
 import {
   DashboardThemeToggle,
@@ -10,6 +17,7 @@ import {
 import { AccountMenu } from '../auth/AccountMenu';
 import { DashboardDialog } from '../dashboard/DashboardDialog';
 import { AdminIcon } from './AdminIcon';
+import Image from 'next/image';
 import {
   adminWorkspaces,
   workspaceDestinations,
@@ -24,6 +32,30 @@ import type {
   AdminPermission,
   AdminAuthority,
 } from '@/generated/prisma/client';
+const sidebarPreferenceEvent = 'mentoralm-admin-sidebar-preference';
+function subscribeSidebarPreference(callback: () => void) {
+  window.addEventListener('storage', callback);
+  window.addEventListener(sidebarPreferenceEvent, callback);
+  return () => {
+    window.removeEventListener('storage', callback);
+    window.removeEventListener(sidebarPreferenceEvent, callback);
+  };
+}
+function getSidebarPreference() {
+  try {
+    return localStorage.getItem('mentoralm-admin-sidebar-collapsed') === 'true';
+  } catch {
+    return false;
+  }
+}
+function saveSidebarPreference(value: boolean) {
+  try {
+    localStorage.setItem('mentoralm-admin-sidebar-collapsed', String(value));
+    window.dispatchEvent(new Event(sidebarPreferenceEvent));
+  } catch {
+    // The sidebar remains usable when browser storage is unavailable.
+  }
+}
 const AccessContext = createContext<{
   authority: AdminAuthority | null;
   permissions: AdminPermission[];
@@ -62,6 +94,8 @@ function AdminNavigation({
               aria-current={
                 adminSidebarItemIsActive(path, item.href) ? 'page' : undefined
               }
+              aria-label={item.label}
+              title={item.label}
               onClick={onNavigate}
             >
               <AdminIcon name={item.icon} />
@@ -130,6 +164,11 @@ export function AdminShell({
     { signOut } = useClerk(),
     path = usePathname(),
     [open, setOpen] = useState(false),
+    collapsed = useSyncExternalStore(
+      subscribeSidebarPreference,
+      getSidebarPreference,
+      () => false,
+    ),
     navigationTrigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const media = matchMedia('(min-width: 851px)');
@@ -142,13 +181,38 @@ export function AdminShell({
   return (
     <AccessContext.Provider value={access}>
       <IdentityContext.Provider value={user}>
-        <div className="admin-shell" data-admin-theme={theme}>
+        <div
+          className="admin-shell"
+          data-admin-theme={theme}
+          data-sidebar-collapsed={collapsed}
+        >
           <a className="admin-skip" href="#admin-content">
             Skip to Admin content
           </a>
           <aside id="admin-sidebar" className="admin-sidebar">
-            <Link className="admin-wordmark" href={adminHref('/admin')}>
-              Mentora<span>.</span>
+            <Link
+              className="admin-wordmark"
+              href={adminHref('/admin')}
+              aria-label="MentoraLM Admin dashboard"
+            >
+              <span className="admin-brand-mark" aria-hidden="true">
+                <Image
+                  src="/brand/mentoralm-logo.jpeg"
+                  alt=""
+                  width={1320}
+                  height={864}
+                  priority
+                />
+              </span>
+              <span className="admin-brand-wordmark" aria-hidden="true">
+                <Image
+                  src="/brand/mentoralm-logo.jpeg"
+                  alt=""
+                  width={1320}
+                  height={864}
+                  priority
+                />
+              </span>
             </Link>
             <p className="admin-sidebar-context">ADMIN CONSOLE</p>
             <AdminNavigation
@@ -163,6 +227,16 @@ export function AdminShell({
                 <p>Built for better learning.</p>
               </div>
             </div>
+            <button
+              className="admin-sidebar-toggle"
+              type="button"
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-expanded={!collapsed}
+              onClick={() => saveSidebarPreference(!collapsed)}
+            >
+              <AdminIcon name={collapsed ? 'expand' : 'collapse'} />
+              <span>{collapsed ? 'Expand' : 'Collapse'}</span>
+            </button>
           </aside>
           {open && (
             <DashboardDialog
@@ -199,6 +273,14 @@ export function AdminShell({
                 )?.label || 'Admin Console'}
               </span>
               <div className="admin-topbar-controls">
+                <Link
+                  className="admin-icon-button admin-notifications"
+                  href={`${adminHref('/admin')}#needs-attention`}
+                  aria-label="Notifications and items needing attention"
+                  title="Notifications and items needing attention"
+                >
+                  <AdminIcon name="bell" />
+                </Link>
                 <DashboardThemeToggle className="admin-icon-button" />
                 <span className="admin-role">
                   {access.authority === 'GOVERNANCE' ? 'Governance' : 'Admin'}

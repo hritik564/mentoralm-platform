@@ -295,7 +295,11 @@ test('Admin dashboard preserves scoped reads, UTC boundaries and safe projection
           expected = [...courses]
             .sort((a, b) => a.id.localeCompare(b.id))
             .slice(0, 5);
-        assert.deepEqual(data.metrics, { courses: 4 });
+        assert.deepEqual(data.metrics, {
+          courses: 4,
+          courseTotal: 4,
+          programs: 1,
+        });
         assert.equal(data.todaySessions, undefined);
         assert.equal(data.readyRecordings, undefined);
         assert.deepEqual(
@@ -336,6 +340,8 @@ test('Admin dashboard preserves scoped reads, UTC boundaries and safe projection
         assert.equal(data.metrics.enabled, 1);
         assert.equal(data.metrics.enrollments, 1);
         assert.equal(data.metrics.courses, 4);
+        assert.equal(data.metrics.courseTotal, 4);
+        assert.equal(data.metrics.programs, 1);
         assert.equal(data.metrics.support, 0);
         assert.deepEqual(
           data.events.map((event) => event.action),

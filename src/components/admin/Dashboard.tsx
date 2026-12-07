@@ -36,65 +36,50 @@ export function AdminDashboard() {
     queues = useAdminData<OperationalOverview>('operations/overview');
   const data = overview.data;
   const count = (value: number) => value.toLocaleString('en-GB');
-  const metrics = data
-    ? [
-        {
-          label: 'Students',
-          value: data.metrics.students,
-          caption: 'Registered student accounts',
-          icon: 'students',
-          path: '/admin/students',
-        },
-        {
-          label: 'Active Batches',
-          value: data.metrics.batches,
-          caption: 'Currently active cohorts',
-          icon: 'batches',
-          path: '/admin/batches',
-        },
-        {
-          label: 'Courses',
-          value: data.metrics.courses,
-          caption: 'Published learning courses',
-          icon: 'courses',
-          path: '/admin/courses',
-        },
-        {
-          label: 'Live Classes',
-          value: data.metrics.sessions,
-          caption: 'Scheduled sessions',
-          icon: 'calendar',
-          path: '/admin/learning/classes',
-        },
-        {
-          label: 'Recordings',
-          value: data.metrics.recordings,
-          caption: 'Published recordings',
-          icon: 'video',
-          path: '/admin/learning/recordings',
-        },
-        {
-          label: 'Enrollments',
-          value: data.metrics.enrollments,
-          caption: 'Enrolled or in progress',
-          icon: 'check',
-          path: '/admin/students',
-        },
-        ...(!permissions.includes('STUDENTS_MANAGE') &&
-        !permissions.includes('BATCHES_MANAGE') &&
-        !permissions.includes('ACADEMICS_MANAGE')
-          ? [
-              {
-                label: 'Open Support',
-                value: data.metrics.support,
-                caption: 'Awaiting resolution',
-                icon: 'inbox',
-                path: '/admin/support',
-              },
-            ]
-          : []),
-      ].filter((m) => m.value !== undefined)
-    : [];
+  const metrics = [
+    {
+      label: 'Programs',
+      value: data?.metrics.programs,
+      loading: overview.loading,
+      error: overview.error,
+      icon: 'programs',
+      path: '/admin/programs',
+      tone: 'gold',
+    },
+    {
+      label: 'Courses',
+      value: data?.metrics.courseTotal,
+      loading: overview.loading,
+      error: overview.error,
+      icon: 'courses',
+      path: '/admin/courses',
+      tone: 'blue',
+    },
+    {
+      label: 'Students',
+      value: data?.metrics.students,
+      loading: overview.loading,
+      error: overview.error,
+      icon: 'students',
+      path: '/admin/students',
+      tone: 'cyan',
+    },
+    {
+      label: 'Batches',
+      value: data?.metrics.batches,
+      loading: overview.loading,
+      error: overview.error,
+      icon: 'batches',
+      path: '/admin/batches',
+      tone: 'coral',
+    },
+  ].filter((metric) =>
+    metric.label === 'Programs' || metric.label === 'Courses'
+      ? permissions.includes('ACADEMICS_MANAGE')
+      : metric.label === 'Students'
+        ? permissions.includes('STUDENTS_MANAGE')
+        : permissions.includes('BATCHES_MANAGE'),
+  );
   const attention = [
     {
       label: 'Support tickets awaiting resolution',
@@ -152,43 +137,65 @@ export function AdminDashboard() {
   ].filter((a) => a.value !== undefined);
   return (
     <>
-      <div className="admin-page-heading admin-dashboard-heading">
+      <section
+        className="admin-welcome-banner"
+        aria-labelledby="admin-welcome-title"
+      >
         <div>
-          <p className="admin-eyebrow">Overview</p>
-          <h1>
+          <p className="admin-eyebrow">Admin dashboard</p>
+          <h1 id="admin-welcome-title">
             {greeting},{' '}
             {identity.firstName || identity.name.split(' ')[0] || 'Admin'}
-            <span className="admin-greeting-dot">.</span>
           </h1>
-          <p>Here&apos;s what&apos;s happening on MentoraLM today.</p>
+          <p>Your learning platform at a glance.</p>
         </div>
-        <span className="admin-dashboard-label">
-          <span /> Admin Console
+        <span className="admin-welcome-art" aria-hidden="true">
+          <span className="welcome-orbit welcome-orbit-one" />
+          <span className="welcome-orbit welcome-orbit-two" />
+          <AdminIcon name="learning" />
         </span>
-      </div>
-      <AdminQuickActions />
+      </section>
       <State {...overview} />
       {!!metrics.length && (
         <section
           className="admin-summary-metrics"
           aria-label="Platform summary"
         >
-          {metrics.map((m) => (
+          {metrics.map((metric) => (
             <Link
-              className="admin-card admin-summary-metric"
-              key={m.label}
-              href={adminHref(m.path)}
+              className={`admin-card admin-summary-metric is-${metric.tone}`}
+              key={metric.label}
+              href={adminHref(metric.path)}
             >
-              <span className="admin-metric-top">
-                <span>{m.label}</span>
-                <AdminIcon name={m.icon} />
+              <span className="admin-metric-icon">
+                <AdminIcon name={metric.icon} />
               </span>
-              <strong>{count(m.value!)}</strong>
-              <small>{m.caption}</small>
+              <span className="admin-metric-label">{metric.label}</span>
+              <strong>
+                {metric.value === undefined
+                  ? metric.error
+                    ? '—'
+                    : metric.loading
+                      ? '…'
+                      : '—'
+                  : count(metric.value)}
+              </strong>
+              <small>
+                {metric.error
+                  ? 'Could not load this total'
+                  : metric.value === undefined
+                    ? metric.loading
+                      ? 'Loading live total'
+                      : 'No total available'
+                    : metric.label === 'Courses'
+                      ? 'Course catalog total'
+                      : 'Live total'}
+              </small>
             </Link>
           ))}
         </section>
       )}
+      <AdminQuickActions dashboard />
       <div className="admin-dashboard-grid">
         {permissions.includes('BATCHES_MANAGE') && (
           <section className="admin-card admin-today">
@@ -270,7 +277,10 @@ export function AdminDashboard() {
           'ATTENDANCE_MANAGE',
           'CERTIFICATES_MANAGE',
         ].some((p) => permissions.some((v) => v === p)) && (
-          <section className="admin-card admin-needs-attention">
+          <section
+            className="admin-card admin-needs-attention"
+            id="needs-attention"
+          >
             <header className="admin-card-heading">
               <div>
                 <h2>Needs Attention</h2>

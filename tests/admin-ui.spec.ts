@@ -79,6 +79,7 @@ test.beforeAll(async () => {
       'admin-workspaces.css',
       'admin-learning.css',
       'admin-programs.css',
+      'admin-premium.css',
       'admin-marketplace.css',
     ].map((name) => readFile(join(repoRoot, 'src/styles', name), 'utf8')),
   );
@@ -151,6 +152,15 @@ async function setup(
         status: 405,
         contentType: 'application/json',
         body: JSON.stringify({ error: 'Offline fixture is read-only.' }),
+      });
+      return;
+    }
+    if (url.pathname === '/brand/mentoralm-logo.jpeg') {
+      await route.fulfill({
+        contentType: 'image/jpeg',
+        body: await readFile(
+          join(repoRoot, 'public/brand/mentoralm-logo.jpeg'),
+        ),
       });
       return;
     }
@@ -290,12 +300,14 @@ test('grouped Admin navigation and existing creation/navigation workflows', asyn
   await expect(primaryNav(page).locator('[aria-current="page"]')).toHaveText(
     'Dashboard',
   );
+  await expect(
+    page.getByRole('button', { name: 'Open Admin navigation' }),
+  ).toBeHidden();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Morgan');
   for (const [label, href] of [
+    ['Create Program', '/admin/programs?create=program'],
     ['Create Course', '/admin/courses?create=course'],
     ['Create Batch', '/admin/batches?create=batch'],
-    ['Schedule Class', '/admin/learning/classes'],
-    ['Publish Recording', '/admin/learning/recordings'],
   ])
     await expect(
       page
@@ -303,6 +315,37 @@ test('grouped Admin navigation and existing creation/navigation workflows', asyn
         .getByRole('link', { name: new RegExp(label, 'i') })
         .first(),
     ).toHaveAttribute('href', href);
+  await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+  await expect(page.locator('.admin-shell')).toHaveAttribute(
+    'data-sidebar-collapsed',
+    'true',
+  );
+  expect(
+    await page.evaluate(() =>
+      localStorage.getItem('mentoralm-admin-sidebar-collapsed'),
+    ),
+  ).toBe('true');
+  await expect(
+    primaryNav(page).getByRole('link', { name: 'Dashboard' }),
+  ).toHaveAttribute('title', 'Dashboard');
+  await page.getByRole('button', { name: 'Expand sidebar' }).click();
+  await expect(page.locator('.admin-shell')).toHaveAttribute(
+    'data-sidebar-collapsed',
+    'false',
+  );
+  await page
+    .getByRole('link', { name: /Create Program/i })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/admin\/programs\?create=program$/);
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Program Details' }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.goto('/admin');
+  await ready(page);
   await page
     .getByRole('link', { name: /Create Course/i })
     .first()
@@ -1366,6 +1409,9 @@ test('mobile drawer contains focus, restores trigger on Escape, and closes after
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await setup(page);
+  await page.addInitScript(() => {
+    localStorage.setItem('mentoralm-admin-sidebar-collapsed', 'true');
+  });
   await page.goto('/admin');
   await ready(page);
   const trigger = page.getByRole('button', {
@@ -1381,6 +1427,13 @@ test('mobile drawer contains focus, restores trigger on Escape, and closes after
       .getByRole('navigation', { name: 'Admin navigation', exact: true })
       .getByRole('link'),
   ).toHaveText(primaryLabels);
+  await expect(drawer.locator('.admin-nav-group-label').first()).toBeVisible();
+  await expect(
+    drawer
+      .getByRole('navigation', { name: 'Admin navigation', exact: true })
+      .getByRole('link', { name: 'Dashboard' })
+      .locator('span'),
+  ).toBeVisible();
   await expect(drawer.locator(':focus')).toHaveCount(1);
   const controls = drawer.locator('a[href],button:not([disabled])');
   await controls.last().focus();

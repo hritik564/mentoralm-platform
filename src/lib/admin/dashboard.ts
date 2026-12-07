@@ -28,6 +28,8 @@ export async function readAdminDashboard(
     active,
     enrollments,
     courses,
+    courseTotal,
+    programs,
     tickets,
     events,
     sessions,
@@ -49,6 +51,8 @@ export async function readAdminDashboard(
         })
       : -1,
     academics ? db.course.count({ where: { published: true } }) : -1,
+    academics ? db.course.count() : -1,
+    academics ? db.program.count() : -1,
     support
       ? db.supportTicket.count({
           where: { status: { in: ['OPEN', 'IN_PROGRESS'] } },
@@ -111,6 +115,8 @@ export async function readAdminDashboard(
       batches: active,
       enrollments,
       courses,
+      courseTotal,
+      programs,
       support: tickets,
       sessions,
       recordings,

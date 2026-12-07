@@ -26,6 +26,9 @@ const paths: Record<string, string> = {
   arrow: 'M5 12h14M13 6l6 6-6 6',
   plus: 'M12 4v16M4 12h16',
   menu: 'M4 6h16M4 12h16M4 18h16',
+  bell: 'M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4',
+  collapse: 'M15 18l-6-6 6-6M20 4v16',
+  expand: 'M9 18l6-6-6-6M4 4v16',
 };
 export function AdminIcon({ name }: { name: string }) {
   return (
