@@ -17,15 +17,15 @@ export function BatchRegistrationClaim({ token }: { token: string }) {
       <section className="batch-registration-card">
         <h1>Join your MentoraLM Batch</h1>
         <p>Sign in with your own MentoraLM account to continue.</p>
-        <div className="admin-actions">
+        <div className="batch-registration-actions">
           <Link
-            className="admin-button"
+            className="lms-action"
             href={`/lms-auth/sign-in?redirect_url=${encodeURIComponent(returnTo)}`}
           >
             Sign in
           </Link>
           <Link
-            className="admin-button secondary"
+            className="lms-action lms-action--secondary"
             href={`/lms-auth/sign-up?redirect_url=${encodeURIComponent(returnTo)}`}
           >
             Create account
@@ -35,7 +35,7 @@ export function BatchRegistrationClaim({ token }: { token: string }) {
     );
   return (
     <section className="batch-registration-card">
-      <p className="admin-eyebrow">MentoraLM Student Access</p>
+      <p className="lms-eyebrow">MentoraLM Student Access</p>
       <h1>Join your MentoraLM Batch</h1>
       <p>
         Registration requires your signed-in account and a verified primary
@@ -83,12 +83,12 @@ export function BatchRegistrationClaim({ token }: { token: string }) {
             onChange={(event) => setCode(event.target.value)}
           />
         </label>
-        <button className="admin-button" disabled={busy}>
+        <button className="lms-action" disabled={busy}>
           {busy ? 'Verifying…' : 'Verify and join Batch'}
         </button>
       </form>
       {message && <p role="alert">{message}</p>}
-      <p className="admin-muted">
+      <p className="lms-muted">
         A forwarded link or shared code cannot create a Clerk identity or grant
         access without your verified account and the matching Batch eligibility
         check.

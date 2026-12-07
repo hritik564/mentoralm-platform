@@ -75,3 +75,20 @@ These are genuine screenshots of the running local application under normal Cler
 - Authenticated local Playwright flow — PASS for the HTTP route assertions listed above, Admin/LMS pages, recording library listing, and opening the player UI.
 - Screenshot review revealed the recording player compressed its session row. The player row now wraps at full width while open; screenshot re-capture confirms the title remains readable and the player stays within the card.
 - No full end-to-end suite, actual provider classroom session, real video decode, attendance marking, student disable/re-enable, or Production check was performed.
+
+## Batch Registration Link demonstration
+
+The existing Admin was signed in through Clerk Development. On KPS 1 → Students → Enrollment methods, all three existing methods were visible: add existing student, bulk CSV import, and Batch registration link. The prior KPS 1 link row was absent before this demonstration. The configured/default eligibility option was `ENROLLMENT_CODE` (verified account plus Batch enrollment code).
+
+The link was issued through the authenticated Admin UI/API (`POST /api/admin/academic/batches/:batchRef/enrollment/link`, HTTP 200) with a 24-hour expiry. Its one-time path and code were handled only in process/browser memory and omitted from screenshots, stdout/stderr, and this report. The existing verified synthetic Development student who was active in KPS 2 but not KPS 1 opened the linked registration page (`GET /batch-register/[redacted]`, HTTP 200) and saw the form. The sanitized form screenshot was captured before entering the code.
+
+The student submitted the code through the page form to `POST /api/batch-registration/[redacted]/claim` and received HTTP 200. Read-only verification confirmed an ACTIVE KPS 1 BatchMembership, the existing active Course Enrollment, and a single successful link use. The student then loaded `/learn/lectures` with HTTP 200 and the KPS 1 Session A context was present. The link was revoked through the authenticated Admin UI (`POST /api/admin/academic/batches/:batchRef/enrollment/revoke-link`, HTTP 200) after the test; it is not left active. No identity, Clerk credential, token, or code is included in the screenshots/evidence.
+
+The initial registration-form capture exposed a UI defect: the route sat outside the LMS style layout and used Admin-only button classes, so the form rendered unstyled. A route-local layout now loads the existing LMS styles/theme and the form uses LMS action styles. The form was recaptured in its styled state; the authorization and claim behavior was unchanged.
+
+Additional genuine local screenshots:
+
+- `docs/screenshots/admin2/phase1/batch-enrollment-methods.png` — settled Admin panel showing all three methods, with no student rows or generated secrets.
+- `docs/screenshots/admin2/phase1/batch-registration-form.png` — signed-in synthetic student registration form with the code field blank; the token is absent from page content and the screenshot omits browser chrome.
+
+Focused checks after the registration-route styling correction: TypeScript, ESLint, Prettier, Admin 2.0 domain tests (28/28, including Batch enrollment/claim coverage), and `git diff --check` passed. The previously run LMS L4 domain suite passed 11/11 and was not rerun because its modules were unchanged. No migration or Production operation occurred.
