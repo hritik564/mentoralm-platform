@@ -1018,6 +1018,10 @@
     padding: 17px 14px;
     min-height: 0;
   }
+  .l2-content > .lms-action {
+    max-width: 100%;
+    white-space: normal;
+  }
   .l2-content > h2 {
     font-size: 19px;
   }

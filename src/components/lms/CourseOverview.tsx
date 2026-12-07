@@ -60,7 +60,7 @@ function SessionItems({
               ) : resourceItem ? (
                 <a href="#lms-b-course-resources">{item.title}</a>
               ) : liveSession ? (
-                <Link href={lmsHref('/learn/lectures#live-classes')}>
+                <Link href={`${lmsHref('/learn/lectures')}#live-classes`}>
                   {item.title}
                 </Link>
               ) : (

@@ -92,7 +92,11 @@ test('Checkpoint B authenticated Home and Course views', async ({ page }) => {
     };
     const toggle = page.getByRole('button', { name: 'Dark mode', exact: true });
     const identity = page.locator('.lms-identity');
-    const screenshotOptions = { mask: [identity] };
+    const screenshotMasks = [
+      identity,
+      page.locator('.lms-heading h1'),
+      page.locator('.lms-account-menu'),
+    ];
 
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto('/learn');
@@ -117,7 +121,8 @@ test('Checkpoint B authenticated Home and Course views', async ({ page }) => {
     await page.screenshot({
       path: 'docs/screenshots/admin2/premium-ui/lms-home-dark.png',
       fullPage: true,
-      ...screenshotOptions,
+      mask: screenshotMasks,
+      maskColor: '#1b293f',
     });
     await toggle.click();
     await expect(page.locator('.lms-shell')).toHaveAttribute(
@@ -128,7 +133,8 @@ test('Checkpoint B authenticated Home and Course views', async ({ page }) => {
     await page.screenshot({
       path: 'docs/screenshots/admin2/premium-ui/lms-home-light.png',
       fullPage: true,
-      ...screenshotOptions,
+      mask: screenshotMasks,
+      maskColor: '#f2f7fc',
     });
 
     await page.goto(`/learn/courses/${course.id}`);
@@ -159,7 +165,8 @@ test('Checkpoint B authenticated Home and Course views', async ({ page }) => {
     await page.screenshot({
       path: 'docs/screenshots/admin2/premium-ui/lms-course-light.png',
       fullPage: true,
-      ...screenshotOptions,
+      mask: screenshotMasks,
+      maskColor: '#f2f7fc',
     });
     await toggle.click();
     await expect(page.locator('.lms-shell')).toHaveAttribute(
@@ -170,13 +177,18 @@ test('Checkpoint B authenticated Home and Course views', async ({ page }) => {
     await page.screenshot({
       path: 'docs/screenshots/admin2/premium-ui/lms-course-dark.png',
       fullPage: true,
-      ...screenshotOptions,
+      mask: screenshotMasks,
+      maskColor: '#1b293f',
     });
 
     await page.setViewportSize({ width: 820, height: 1000 });
     for (const path of ['/learn', `/learn/courses/${course.id}`]) {
       await page.goto(path);
-      await expect(page.locator('.lms-content h1').first()).toBeVisible();
+      // Home/course render separate mobile and desktop compositions; inspect the
+      // visible heading instead of the first (possibly hidden) responsive copy.
+      await expect(
+        page.locator('.lms-content h1:visible').first(),
+      ).toBeVisible();
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,

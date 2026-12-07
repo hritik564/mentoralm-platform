@@ -483,9 +483,14 @@
     place-items: center;
     border-radius: 14px;
     background: #2477f014;
-    color: var(--lms-b-blue);
+    color: #1b5fbf;
     font-size: 13px;
     font-weight: 750;
+  }
+
+  .lms-shell[data-lms-theme='dark'] .lms-b-session-number,
+  .lms-shell[data-lms-theme='dark'] .lms-b-item-number {
+    color: #a9c9ff;
   }
 
   .lms-b-session-title {

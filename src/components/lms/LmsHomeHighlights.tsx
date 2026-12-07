@@ -98,7 +98,7 @@ function RecordingsPreview() {
           <span>{recording.batch}</span>
           <Link
             className="lms-b-action"
-            href={lmsHref('/learn/lectures#recording-library')}
+            href={`${lmsHref('/learn/lectures')}#recording-library`}
           >
             Watch recording <span aria-hidden="true">→</span>
           </Link>
@@ -195,7 +195,7 @@ export function LmsHomeHighlights({
             <p>No upcoming class scheduled.</p>
             <Link
               className="lms-b-action"
-              href={lmsHref('/learn/lectures#live-classes')}
+              href={`${lmsHref('/learn/lectures')}#live-classes`}
             >
               View class schedule <span aria-hidden="true">→</span>
             </Link>
