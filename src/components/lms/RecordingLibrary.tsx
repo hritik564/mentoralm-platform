@@ -91,7 +91,10 @@ export function RecordingLibrary() {
       {page.rows.length > 0 && (
         <ul className="lms-dense-list">
           {page.rows.map((recording) => (
-            <li className="lms-learning-row" key={recording.sessionId}>
+            <li
+              className={`lms-learning-row${playing === recording.sessionId ? ' lms-learning-row--recording-playing' : ''}`}
+              key={recording.sessionId}
+            >
               <div className="lms-row-main">
                 <span className="lms-eyebrow">
                   {recording.courseTitle} · {recording.batch} (
