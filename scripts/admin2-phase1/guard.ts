@@ -29,6 +29,7 @@ export function assertLocalDevelopmentEnvironment(
 export function validateLoopbackDatabaseUrl(
   value: string | undefined,
   expectedDatabase: string,
+  expectedPort: string,
 ) {
   let url: URL;
   try {
@@ -40,7 +41,7 @@ export function validateLoopbackDatabaseUrl(
   if (
     !host ||
     !['postgres:', 'postgresql:'].includes(url.protocol) ||
-    url.port !== '5433' ||
+    url.port !== expectedPort ||
     decodeURIComponent(url.pathname.slice(1)) !== expectedDatabase ||
     url.hash ||
     [...url.searchParams].some(

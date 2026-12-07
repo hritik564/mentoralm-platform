@@ -58,8 +58,9 @@ test('migration target must be mentoralm_test on the isolated loopback port', ()
   assert.equal(
     new URL(
       validateLoopbackDatabaseUrl(
-        'postgresql://test_migrator:synthetic@127.0.0.1:5433/mentoralm_test?schema=public',
+        'postgresql://test_migrator:synthetic@127.0.0.1:5434/mentoralm_test?schema=public',
         'mentoralm_test',
+        '5434',
       ),
     ).pathname,
     '/mentoralm_test',
@@ -68,18 +69,21 @@ test('migration target must be mentoralm_test on the isolated loopback port', ()
     validateLoopbackDatabaseUrl(
       'postgresql://test_migrator:synthetic@127.0.0.1:5433/mentoralm_dev?schema=public',
       'mentoralm_test',
+      '5434',
     ),
   );
   assert.throws(() =>
     validateLoopbackDatabaseUrl(
-      'postgresql://test_migrator:synthetic@127.0.0.1:5432/mentoralm_test?schema=public',
+      'postgresql://test_migrator:synthetic@127.0.0.1:5433/mentoralm_test?schema=public',
       'mentoralm_test',
+      '5434',
     ),
   );
   assert.throws(() =>
     validateLoopbackDatabaseUrl(
       'postgresql://test_migrator:synthetic@db.example.test:5433/mentoralm_test?schema=public',
       'mentoralm_test',
+      '5434',
     ),
   );
 });

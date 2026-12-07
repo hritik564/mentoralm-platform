@@ -18,8 +18,12 @@ const target = process.argv[2];
 const callerEnvironment = process.env.NODE_ENV;
 loadEnvConfig(process.cwd(), true);
 
-function loopbackDatabaseUrl(value: string | undefined, name: string) {
-  return validateLoopbackDatabaseUrl(value, name);
+function loopbackDatabaseUrl(
+  value: string | undefined,
+  name: string,
+  port: string,
+) {
+  return validateLoopbackDatabaseUrl(value, name, port);
 }
 
 function connectionFor(name: string) {
@@ -30,10 +34,11 @@ function connectionFor(name: string) {
     return loopbackDatabaseUrl(
       localSeedUrl({ ...process.env, NODE_ENV: callerEnvironment }),
       name,
+      '5433',
     );
   if (process.env.ALLOW_DATABASE_TESTS !== '1')
     throw Error('Explicit isolated Test database permission required.');
-  return loopbackDatabaseUrl(process.env.TEST_DATABASE_URL, name);
+  return loopbackDatabaseUrl(process.env.TEST_DATABASE_URL, name, '5434');
 }
 
 async function main() {
@@ -46,13 +51,20 @@ async function main() {
   });
   await client.connect();
   try {
-    const identity = await client.query<{ name: string; schema: string }>(
-      'SELECT current_database() AS name, current_schema() AS schema',
+    const identity = await client.query<{
+      name: string;
+      schema: string;
+      host: string;
+      port: number;
+    }>(
+      'SELECT current_database() AS name, current_schema() AS schema, inet_server_addr()::text AS host, inet_server_port() AS port',
     );
     if (
       identity.rows.length !== 1 ||
       identity.rows[0].name !== databaseName ||
-      identity.rows[0].schema !== 'public'
+      identity.rows[0].schema !== 'public' ||
+      !['127.0.0.1/32', '::1/128'].includes(identity.rows[0].host) ||
+      identity.rows[0].port !== (target === 'test' ? 5434 : 5433)
     )
       throw Error('Database identity mismatch.');
     const before = (
