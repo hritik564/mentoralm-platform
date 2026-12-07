@@ -413,6 +413,34 @@ export function responseFor(
             },
           ],
     };
+  if (
+    pathname === '/api/admin/academic/courses' &&
+    search.get('unassigned') === 'true'
+  )
+    return {
+      page: 1,
+      total: empty ? 0 : 2,
+      rows: empty
+        ? []
+        : [
+            {
+              ref: 'fixture_course_1',
+              title: 'AI Foundations — Basic',
+              program: 'Independent',
+              published: false,
+              sections: 0,
+              enrollments: 0,
+            },
+            {
+              ref: 'fixture_course_2',
+              title: 'AI Foundations — Advanced',
+              program: 'Independent',
+              published: false,
+              sections: 0,
+              enrollments: 0,
+            },
+          ],
+    };
   if (pathname === '/api/admin/academic/courses')
     return {
       page: 1,

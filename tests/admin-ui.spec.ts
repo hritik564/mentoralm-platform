@@ -18,12 +18,19 @@ const output = resolve(
 );
 const origin = 'http://127.0.0.1:3191';
 const primaryLabels = [
-  'Overview',
-  'Marketplace',
-  'Learning',
+  'Dashboard',
+  'Programs',
+  'Courses',
+  'Batches',
+  'Live Classes',
+  'Assignments',
+  'Assessments',
   'Students',
-  'People',
-  'Inbox',
+  'Instructors',
+  'Marketplace',
+  'Communications',
+  'Support',
+  'Users & Permissions',
   'Settings',
 ];
 const screenshots: {
@@ -273,7 +280,7 @@ async function capture(
   });
 }
 
-test('seven primary destinations and existing creation/navigation workflows', async ({
+test('grouped Admin navigation and existing creation/navigation workflows', async ({
   page,
 }) => {
   await setup(page);
@@ -281,7 +288,7 @@ test('seven primary destinations and existing creation/navigation workflows', as
   await ready(page);
   await expect(primaryNav(page).getByRole('link')).toHaveText(primaryLabels);
   await expect(primaryNav(page).locator('[aria-current="page"]')).toHaveText(
-    'Overview',
+    'Dashboard',
   );
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Morgan');
   for (const [label, href] of [
@@ -449,7 +456,75 @@ test('Batch section query values select the matching existing section', async ({
   }
 });
 
-test('Learning exposes four primary areas, three creation actions and compact attention', async ({
+test('Programs directory opens the three-step wizard with optional metadata and eligible Courses', async ({
+  page,
+}) => {
+  await setup(page);
+  await page.goto('/admin/programs');
+  await ready(page);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Programs', exact: true }),
+  ).toBeVisible();
+  const card = page.locator('.program-directory-card');
+  await expect(card).toContainText('Career Development');
+  await expect(card).toContainText('1 Course');
+  await expect(
+    card.getByRole('link', { name: 'Manage Program' }),
+  ).toHaveAttribute('href', '/admin/programs/fixture_program_1');
+  await page.getByRole('button', { name: 'Create Program' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Create Program' });
+  await expect(dialog.getByText('STEP 1 OF 3')).toBeVisible();
+  await dialog.getByRole('button', { name: /Continue to Courses/ }).click();
+  await expect(dialog.getByRole('alert')).toContainText(
+    'Enter a Program name to continue.',
+  );
+  await dialog
+    .getByRole('textbox', { name: 'Program name' })
+    .fill('AI for YoungMinds');
+  await dialog
+    .getByRole('textbox', { name: 'Description (optional)' })
+    .fill('A synthetic program description.');
+  await dialog.getByRole('button', { name: /Continue to Courses/ }).click();
+  await expect(dialog.getByText('STEP 2 OF 3')).toBeVisible();
+  await expect(dialog).toContainText('AI Foundations — Basic');
+  await dialog.getByLabel(/AI Foundations — Basic/).check();
+  await dialog.getByRole('button', { name: 'Review Program' }).click();
+  await expect(dialog.getByText('STEP 3 OF 3')).toBeVisible();
+  await expect(dialog).toContainText('AI for YoungMinds');
+  await expect(dialog).toContainText('AI Foundations — Basic');
+  await dialog
+    .getByLabel('I confirm these details and selected Courses.')
+    .check();
+  await expect(
+    dialog.getByRole('button', { name: 'Create Program' }),
+  ).toBeEnabled();
+  expect(safety.get(page)!.mutations).toEqual([]);
+});
+
+test('empty Program review works without Courses and keeps Create Program available', async ({
+  page,
+}) => {
+  await setup(page, { scenario: 'empty' });
+  await page.goto('/admin/programs');
+  await ready(page);
+  await expect(page.getByText('Create your first Program')).toBeVisible();
+  await page.getByRole('button', { name: 'Create Program' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Create Program' });
+  await dialog
+    .getByRole('textbox', { name: 'Program name' })
+    .fill('Empty Program');
+  await dialog.getByRole('button', { name: /Continue to Courses/ }).click();
+  await expect(dialog).toContainText('No unassigned Courses match.');
+  await dialog.getByRole('button', { name: 'Skip for now' }).click();
+  await expect(dialog.getByText('STEP 3 OF 3')).toBeVisible();
+  await expect(dialog).toContainText('0 selected Courses');
+  await expect(
+    dialog.getByRole('button', { name: 'Create Program' }),
+  ).toBeVisible();
+  expect(safety.get(page)!.mutations).toEqual([]);
+});
+
+test('Learning retains secondary destinations, creation actions and compact attention', async ({
   page,
 }) => {
   await setup(page);
@@ -498,7 +573,18 @@ test('Learning exposes four primary areas, three creation actions and compact at
       page
         .getByRole('navigation', { name: 'Learning workspace', exact: true })
         .getByRole('link'),
-    ).toHaveText(['Programs', 'Batches', 'Live Classes', 'Recordings']);
+    ).toHaveText([
+      'Programs',
+      'Batches',
+      'Live Classes',
+      'Recordings',
+      'Attendance',
+      'Assignments',
+      'Assignment Reviews',
+      'Assessments',
+      'Assessment Reviews',
+      'Certificates',
+    ]);
   }
 });
 
@@ -514,7 +600,7 @@ test('Marketplace is a separate permission-scoped Admin domain on every retained
     await page.goto(path);
     await ready(page);
     await expect(primaryNav(page).getByRole('link')).toHaveText([
-      'Overview',
+      'Dashboard',
       'Marketplace',
     ]);
     await expect(primaryNav(page).locator('[aria-current="page"]')).toHaveText(
@@ -1014,10 +1100,7 @@ for (const [profile, context, choice, action, destination] of [
     await setup(page, { profile });
     await page.goto('/admin/learning');
     await ready(page);
-    await expect(primaryNav(page).getByRole('link')).toHaveText([
-      'Overview',
-      'Learning',
-    ]);
+    await expect(primaryNav(page).getByRole('link')).toHaveText(['Dashboard']);
     await expect(
       page.locator('section[aria-label="Learning areas"]').getByRole('link'),
     ).toHaveCount(0);
@@ -1046,44 +1129,64 @@ for (const [profile, context, choice, action, destination] of [
     ).toBe(false);
   });
 
-test('legacy destinations and descendants keep the correct active workflow', async ({
+test('legacy destinations remain available and primary sidebar routes highlight correctly', async ({
   page,
 }) => {
   await setup(page);
-  const mappings = [
-    ['Marketplace', 'marketplace'],
-    ['Marketplace', 'marketplace/new'],
-    ['Marketplace', 'marketplace/fixture_offering_1'],
-    ['Learning', 'courses'],
-    ['Learning', 'courses/fixture_course_1'],
-    ['Learning', 'batches'],
-    ['Learning', 'batches/fixture_batch_1'],
-    ['Learning', 'attendance'],
-    ['Learning', 'attendance/fixture_session_1'],
-    ['Learning', 'assessments'],
-    ['Learning', 'assignments'],
-    ['Learning', 'submissions/fixture_submission_1'],
-    ['Learning', 'attempts/fixture_attempt_1'],
-    ['Learning', 'question-banks/fixture_bank_1'],
-    ['Learning', 'certificates'],
-    ['Students', 'students'],
-    ['Students', 'students/fixture_student_1'],
-    ['Students', 'referrals'],
-    ['People', 'people'],
-    ['People', 'instructors'],
-    ['People', 'users/fixture_user_1'],
-    ['Inbox', 'inbox'],
-    ['Inbox', 'support/fixture_ticket_1'],
-    ['Inbox', 'discussions'],
-    ['Inbox', 'communications/new'],
-    ['Settings', 'settings'],
-    ['Settings', 'audit'],
+  const routes = [
+    'marketplace',
+    'marketplace/new',
+    'marketplace/fixture_offering_1',
+    'courses',
+    'courses/fixture_course_1',
+    'batches',
+    'batches/fixture_batch_1',
+    'learning/classes',
+    'learning/recordings',
+    'attendance',
+    'attendance/fixture_session_1',
+    'assessments',
+    'assignments',
+    'submissions/fixture_submission_1',
+    'attempts/fixture_attempt_1',
+    'question-banks/fixture_bank_1',
+    'certificates',
+    'students',
+    'students/fixture_student_1',
+    'referrals',
+    'people',
+    'instructors',
+    'users/fixture_user_1',
+    'inbox',
+    'support/fixture_ticket_1',
+    'discussions',
+    'communications/new',
+    'settings',
+    'audit',
   ];
-  for (const [group, path] of mappings) {
+  for (const path of routes) {
+    await page.goto(`/admin/${path}`);
+    await ready(page);
+    await expect(page.locator('#admin-content h1')).toBeVisible();
+  }
+  for (const [label, path] of [
+    ['Marketplace', 'marketplace/new'],
+    ['Courses', 'courses/fixture_course_1'],
+    ['Batches', 'batches/fixture_batch_1'],
+    ['Live Classes', 'learning/classes'],
+    ['Assessments', 'assessments'],
+    ['Assignments', 'assignments'],
+    ['Students', 'students/fixture_student_1'],
+    ['Instructors', 'instructors'],
+    ['Communications', 'communications/new'],
+    ['Support', 'support/fixture_ticket_1'],
+    ['Users & Permissions', 'users/fixture_user_1'],
+    ['Settings', 'settings'],
+  ]) {
     await page.goto(`/admin/${path}`);
     await ready(page);
     await expect(primaryNav(page).locator('[aria-current="page"]')).toHaveText(
-      group,
+      label,
     );
   }
 });
@@ -1191,8 +1294,8 @@ test('Support-only admin sees Inbox and does not request unrelated data', async 
   await page.goto('/admin');
   await ready(page);
   await expect(primaryNav(page).getByRole('link')).toHaveText([
-    'Overview',
-    'Inbox',
+    'Dashboard',
+    'Support',
   ]);
   await expect(page.locator('#admin-content')).not.toContainText(
     'AI Foundations',
@@ -1218,22 +1321,22 @@ test('Support-only admin sees Inbox and does not request unrelated data', async 
   await capture(page, '1440-inbox-scoped-light', 'light');
 });
 
-for (const [profile, group, destination] of [
-  ['audit', 'Settings', '/admin/audit'],
+for (const [profile, label, destination] of [
+  ['audit', 'Audit Logs', '/admin/audit'],
   ['referrals', 'Students', '/admin/referrals'],
 ] as const)
-  test(`${profile}-only admin retains access through ${group}`, async ({
+  test(`${profile}-only admin retains access through ${label}`, async ({
     page,
   }) => {
     await setup(page, { profile });
     await page.goto('/admin');
     await ready(page);
     await expect(primaryNav(page).getByRole('link')).toHaveText([
-      'Overview',
-      group,
+      'Dashboard',
+      label,
     ]);
     await primaryNav(page)
-      .getByRole('link', { name: group, exact: true })
+      .getByRole('link', { name: label, exact: true })
       .click();
     await ready(page);
     if (new URL(page.url()).pathname !== destination) {
@@ -1290,9 +1393,9 @@ test('mobile drawer contains focus, restores trigger on Escape, and closes after
   await trigger.click();
   await page
     .getByRole('dialog')
-    .getByRole('link', { name: 'Learning', exact: true })
+    .getByRole('link', { name: 'Courses', exact: true })
     .click();
-  await expect(page).toHaveURL(/\/admin\/learning$/);
+  await expect(page).toHaveURL(/\/admin\/courses$/);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await ready(page);
 });

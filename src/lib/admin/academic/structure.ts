@@ -21,6 +21,7 @@ import {
   validatePublishedItem,
 } from './publication';
 import { StudentError } from '../../student/errors';
+import { adminId } from '../handles';
 async function nextPosition(
   tx: TX,
   kind: 'section' | 'item',
@@ -44,15 +45,37 @@ export class AcademicStructure extends AcademicCatalog {
   async saveProgram(id: string | null, input: unknown) {
     const c = parseInput(programInput, input);
     return this.write('ProgramSaved', async (tx) => {
+      const { courseRefs = [], ...data } = c;
+      if (id && courseRefs.length) throw new StudentError('CONFLICT');
       const old = id ? await tx.program.findUnique({ where: { id } }) : null;
       if (id && !old) throw new StudentError('NOT_FOUND');
       const row = id
-        ? await tx.program.update({ where: { id }, data: c })
-        : await tx.program.create({ data: c });
+        ? await tx.program.update({ where: { id }, data })
+        : await tx.program.create({ data });
+      if (courseRefs.length) {
+        const courseIds = courseRefs.map((ref) => adminId('course', ref));
+        const eligible = await tx.course.findMany({
+          where: { id: { in: courseIds }, programId: null },
+          select: { id: true },
+        });
+        if (eligible.length !== courseIds.length)
+          throw new StudentError('CONFLICT');
+        const claimed = await tx.course.updateMany({
+          where: { id: { in: courseIds }, programId: null },
+          data: { programId: row.id },
+        });
+        if (claimed.count !== courseIds.length)
+          throw new StudentError('CONFLICT');
+      }
       return {
         value: row.id,
         targetId: row.id,
-        details: { before: old?.title || null, after: row.title },
+        details: {
+          before: old?.title || null,
+          after: row.title,
+          coursesAttached: courseRefs.length,
+          metadataChanged: true,
+        },
       };
     });
   }

@@ -119,11 +119,13 @@ model StudentProfile {
 }
 
 model Program {
-  id        String     @id @default(cuid())
-  title     String
-  batches   Batch[]
-  courses   Course[]
-  resources Resource[]
+  id            String     @id @default(cuid())
+  title         String
+  description   String?    @db.Text
+  thumbnailPath String?
+  batches       Batch[]
+  courses       Course[]
+  resources     Resource[]
 }
 
 model Course {
