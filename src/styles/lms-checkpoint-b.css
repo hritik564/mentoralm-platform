@@ -98,41 +98,6 @@
     font-size: 13px;
   }
 
-  .lms-b-icon {
-    width: 54px;
-    height: 54px;
-    flex: 0 0 54px;
-    display: grid;
-    place-items: center;
-    border-radius: 18px;
-    color: #fff;
-    box-shadow:
-      0 8px 18px #193c6430,
-      inset 0 1px #ffffff65;
-  }
-
-  .lms-b-icon svg {
-    width: 26px;
-    height: 26px;
-    stroke-width: 1.8;
-  }
-
-  .lms-b-icon--blue {
-    background: linear-gradient(145deg, #55a8ff, #2477f0 70%);
-  }
-
-  .lms-b-icon--cyan {
-    background: linear-gradient(145deg, #36e0ee, #10a8d9 75%);
-  }
-
-  .lms-b-icon--gold {
-    background: linear-gradient(145deg, #ffd66e, #f39a20 78%);
-  }
-
-  .lms-b-icon--coral {
-    background: linear-gradient(145deg, #ff9a88, #e9556b 80%);
-  }
-
   .lms-b-continue-summary,
   .lms-b-empty,
   .lms-b-recording-summary {

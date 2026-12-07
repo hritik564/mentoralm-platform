@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { LiveClassList as Classes } from '@/lib/lms/live-classes';
+import { ProductButton } from '@/components/ui/ProductButton';
 export function LiveClassList({
   classes,
   featured = false,
@@ -71,10 +72,10 @@ export function LiveClassList({
               </p>
             </div>
             <span className="lms-status">{c.state}</span>
-            <button
-              type="button"
-              className="lms-action"
+            <ProductButton
+              size="small"
               disabled={busy || !c.canJoin}
+              loading={busy}
               onClick={() => join(c.id)}
             >
               {c.canJoin
@@ -82,7 +83,7 @@ export function LiveClassList({
                 : c.state === 'Completed'
                   ? 'Class ended'
                   : 'Join window not open'}
-            </button>
+            </ProductButton>
           </li>
         ))}
       </ul>
@@ -97,13 +98,13 @@ export function LiveClassList({
       {!featured && <h2>Live class schedule</h2>}
       {!featured && (
         <>
-          <button
-            type="button"
-            className="lms-action lms-action--secondary"
+          <ProductButton
+            variant="secondary"
+            size="small"
             onClick={() => router.refresh()}
           >
             Refresh schedule
-          </button>
+          </ProductButton>
           <p>
             Times use each class’s scheduled timezone. Class access is checked
             again when you join.

@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { ProductCardHeading } from '@/components/ui/ProductCardHeading';
+import { ProductIconTile } from '@/components/ui/ProductIconTile';
 export function LmsIcon({ name = 'learn' }: { name?: string }) {
   const paths: Record<string, string> = {
     home: 'M3 10 12 3l9 7v10h-6v-7H9v7H3Z',
@@ -95,13 +97,18 @@ export function LmsSectionCard({
 }) {
   return (
     <section className={`lms-panel ${className}`}>
-      <header className="lms-card-header">
-        <h2>
-          <LmsIcon name={icon} />
-          {title}
-        </h2>
-        {action}
-      </header>
+      <ProductCardHeading
+        className="lms-card-header"
+        title={title}
+        icon={
+          icon ? (
+            <ProductIconTile size="small">
+              <LmsIcon name={icon} />
+            </ProductIconTile>
+          ) : undefined
+        }
+        action={action}
+      />
       {children}
     </section>
   );

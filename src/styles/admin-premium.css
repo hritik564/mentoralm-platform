@@ -335,36 +335,6 @@
   transform: translateY(-3px);
   box-shadow: 0 18px 34px #18345118;
 }
-.admin-summary-metric .admin-metric-icon {
-  grid-row: 1 / span 2;
-  position: static;
-  display: grid;
-  place-items: center;
-  width: 62px;
-  height: 62px;
-  border-radius: 19px;
-  color: white;
-  box-shadow:
-    inset 0 1px #ffffff70,
-    0 8px 16px #18345122;
-}
-.admin-summary-metric .admin-metric-icon svg {
-  width: 29px;
-  height: 29px;
-  stroke-width: 1.8;
-}
-.admin-summary-metric.is-gold .admin-metric-icon {
-  background: linear-gradient(145deg, #ffc449, #f39a26);
-}
-.admin-summary-metric.is-blue .admin-metric-icon {
-  background: linear-gradient(145deg, #438df8, #2860d8);
-}
-.admin-summary-metric.is-cyan .admin-metric-icon {
-  background: linear-gradient(145deg, #30d7e6, #0ba8c3);
-}
-.admin-summary-metric.is-coral .admin-metric-icon {
-  background: linear-gradient(145deg, #ff8e83, #ef5e70);
-}
 .admin-metric-label {
   align-self: end;
   color: var(--a-muted);
@@ -649,15 +619,6 @@
     min-height: 110px;
     padding: 12px;
     border-radius: 16px;
-  }
-  .admin-summary-metric .admin-metric-icon {
-    width: 46px;
-    height: 46px;
-    border-radius: 14px;
-  }
-  .admin-summary-metric .admin-metric-icon svg {
-    width: 23px;
-    height: 23px;
   }
   .admin-summary-metric > strong {
     font-size: 27px;

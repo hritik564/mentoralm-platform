@@ -7,6 +7,12 @@ import { useAdminData } from './client';
 import { AdminIcon } from './AdminIcon';
 import { AdminQuickActions } from './Workspaces';
 import { Pill, State, Table } from './Primitives';
+import { ProductButton } from '@/components/ui/ProductButton';
+import { ProductCardHeading } from '@/components/ui/ProductCardHeading';
+import {
+  ProductIconTile,
+  type ProductIconTone,
+} from '@/components/ui/ProductIconTile';
 import type { Overview } from './types';
 import type { OperationalOverview } from './operational/types';
 function useGreeting() {
@@ -44,7 +50,7 @@ export function AdminDashboard() {
       error: overview.error,
       icon: 'programs',
       path: '/admin/programs',
-      tone: 'gold',
+      tone: 'gold' as ProductIconTone,
     },
     {
       label: 'Courses',
@@ -53,7 +59,7 @@ export function AdminDashboard() {
       error: overview.error,
       icon: 'courses',
       path: '/admin/courses',
-      tone: 'blue',
+      tone: 'blue' as ProductIconTone,
     },
     {
       label: 'Students',
@@ -62,7 +68,7 @@ export function AdminDashboard() {
       error: overview.error,
       icon: 'students',
       path: '/admin/students',
-      tone: 'cyan',
+      tone: 'cyan' as ProductIconTone,
     },
     {
       label: 'Batches',
@@ -71,7 +77,7 @@ export function AdminDashboard() {
       error: overview.error,
       icon: 'batches',
       path: '/admin/batches',
-      tone: 'coral',
+      tone: 'coral' as ProductIconTone,
     },
   ].filter((metric) =>
     metric.label === 'Programs' || metric.label === 'Courses'
@@ -145,9 +151,10 @@ export function AdminDashboard() {
           <p className="admin-eyebrow">Admin dashboard</p>
           <h1 id="admin-welcome-title">
             {greeting},{' '}
-            {identity.firstName || identity.name.split(' ')[0] || 'Admin'}
+            <span className="admin-welcome-name">
+              {identity.firstName || identity.name.split(' ')[0] || 'Admin'}
+            </span>
           </h1>
-          <p>Your learning platform at a glance.</p>
         </div>
         <span className="admin-welcome-art" aria-hidden="true">
           <span className="welcome-orbit welcome-orbit-one" />
@@ -167,9 +174,13 @@ export function AdminDashboard() {
               key={metric.label}
               href={adminHref(metric.path)}
             >
-              <span className="admin-metric-icon">
+              <ProductIconTile
+                className="admin-metric-icon"
+                tone={metric.tone}
+                size="large"
+              >
                 <AdminIcon name={metric.icon} />
-              </span>
+              </ProductIconTile>
               <span className="admin-metric-label">{metric.label}</span>
               <strong>
                 {metric.value === undefined
@@ -180,17 +191,10 @@ export function AdminDashboard() {
                       : '—'
                   : count(metric.value)}
               </strong>
-              <small>
-                {metric.error
-                  ? 'Could not load this total'
-                  : metric.value === undefined
-                    ? metric.loading
-                      ? 'Loading live total'
-                      : 'No total available'
-                    : metric.label === 'Courses'
-                      ? 'Course catalog total'
-                      : 'Live total'}
-              </small>
+              {(metric.error ||
+                (metric.value === undefined && metric.loading)) && (
+                <small>{metric.error ? 'Could not load' : 'Loading'}</small>
+              )}
             </Link>
           ))}
         </section>
@@ -199,20 +203,20 @@ export function AdminDashboard() {
       <div className="admin-dashboard-grid">
         {permissions.includes('BATCHES_MANAGE') && (
           <section className="admin-card admin-today">
-            <header className="admin-card-heading">
-              <div>
-                <h2>Today&apos;s Classes</h2>
-                <p className="admin-muted">
-                  Scheduled sessions · UTC · up to 5
-                </p>
-              </div>
-              <Link
-                className="admin-text-link"
-                href={adminHref('/admin/learning/classes')}
-              >
-                View classes →
-              </Link>
-            </header>
+            <ProductCardHeading
+              className="admin-card-heading"
+              title="Today's Classes"
+              description="Scheduled sessions · UTC"
+              action={
+                <ProductButton
+                  href={adminHref('/admin/learning/classes')}
+                  variant="outline"
+                  size="small"
+                >
+                  View classes <span aria-hidden="true">→</span>
+                </ProductButton>
+              }
+            />
             {data?.todaySessions ? (
               data.todaySessions.rows.length ? (
                 <ul className="admin-class-list">
@@ -251,12 +255,12 @@ export function AdminDashboard() {
                     <AdminIcon name="calendar" />
                   </span>
                   <h3>No live classes scheduled today.</h3>
-                  <Link
-                    className="admin-text-link"
+                  <ProductButton
                     href={adminHref('/admin/learning/classes')}
+                    size="small"
                   >
-                    Schedule a class →
-                  </Link>
+                    Schedule a class <span aria-hidden="true">→</span>
+                  </ProductButton>
                 </div>
               )
             ) : overview.error ? (
@@ -280,13 +284,16 @@ export function AdminDashboard() {
             className="admin-card admin-needs-attention"
             id="needs-attention"
           >
-            <header className="admin-card-heading">
-              <div>
-                <h2>Needs Attention</h2>
-                <p className="admin-muted">A clear next step for your team.</p>
-              </div>
-              <span className="admin-attention-indicator" aria-hidden="true" />
-            </header>
+            <ProductCardHeading
+              className="admin-card-heading"
+              title="Needs Attention"
+              action={
+                <span
+                  className="admin-attention-indicator"
+                  aria-hidden="true"
+                />
+              }
+            />
             <State {...queues} />
             {attention.length ? (
               <ul className="admin-attention-list">
@@ -320,18 +327,19 @@ export function AdminDashboard() {
         )}
         {permissions.includes('ACADEMICS_MANAGE') && (
           <section className="admin-card admin-learning-glance">
-            <header className="admin-card-heading">
-              <div>
-                <h2>Learning at a Glance</h2>
-                <p className="admin-muted">Your current course catalog.</p>
-              </div>
-              <Link
-                className="admin-text-link"
-                href={adminHref('/admin/learning')}
-              >
-                View All Courses →
-              </Link>
-            </header>
+            <ProductCardHeading
+              className="admin-card-heading"
+              title="Learning at a Glance"
+              action={
+                <ProductButton
+                  href={adminHref('/admin/learning')}
+                  variant="outline"
+                  size="small"
+                >
+                  View all courses <span aria-hidden="true">→</span>
+                </ProductButton>
+              }
+            />
             {data?.learningCourses ? (
               data.learningCourses.length ? (
                 <Table
@@ -364,12 +372,13 @@ export function AdminDashboard() {
                     <AdminIcon name="courses" />
                   </span>
                   <h3>No courses yet.</h3>
-                  <Link
-                    className="admin-text-link"
+                  <ProductButton
                     href={`${adminHref('/admin/courses')}?create=course`}
+                    size="small"
+                    endIcon={<span>→</span>}
                   >
-                    Create Course →
-                  </Link>
+                    Create Course
+                  </ProductButton>
                 </div>
               )
             ) : (
@@ -383,20 +392,20 @@ export function AdminDashboard() {
         )}
         {permissions.includes('AUDIT_VIEW') && (
           <section className="admin-card admin-recent-activity">
-            <header className="admin-card-heading">
-              <div>
-                <h2>Recent Activity</h2>
-                <p className="admin-muted">
-                  The latest recorded platform updates.
-                </p>
-              </div>
-              <Link
-                className="admin-text-link"
-                href={adminHref('/admin/audit')}
-              >
-                View audit log →
-              </Link>
-            </header>
+            <ProductCardHeading
+              className="admin-card-heading"
+              title="Recent Activity"
+              action={
+                <ProductButton
+                  href={adminHref('/admin/audit')}
+                  variant="outline"
+                  size="small"
+                  endIcon={<span>→</span>}
+                >
+                  View audit log
+                </ProductButton>
+              }
+            />
             {data ? (
               data.events.length ? (
                 <ol className="admin-activity-list">

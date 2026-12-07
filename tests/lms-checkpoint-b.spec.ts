@@ -91,11 +91,14 @@ test('Checkpoint B authenticated Home and Course views', async ({ page }) => {
       ).toEqual([]);
     };
     const toggle = page.getByRole('button', { name: 'Dark mode', exact: true });
-    const identity = page.locator('.lms-identity');
     const screenshotMasks = [
-      identity,
-      page.locator('.lms-heading h1'),
-      page.locator('.lms-account-menu'),
+      page.locator('.lms-identity .account-avatar'),
+      page.locator('.lms-identity > div:nth-child(2) > strong'),
+      page.locator('.lms-identity b'),
+      page.locator('.lms-current > strong'),
+      page.locator('.lms-current > span:nth-of-type(2)'),
+      page.locator('.lms-account-menu .account-avatar'),
+      page.locator('.lms-welcome-name'),
     ];
 
     await page.setViewportSize({ width: 1440, height: 1000 });
@@ -123,6 +126,7 @@ test('Checkpoint B authenticated Home and Course views', async ({ page }) => {
       fullPage: true,
       mask: screenshotMasks,
       maskColor: '#1b293f',
+      style: 'nextjs-portal { display: none !important; }',
     });
     await toggle.click();
     await expect(page.locator('.lms-shell')).toHaveAttribute(
@@ -135,6 +139,7 @@ test('Checkpoint B authenticated Home and Course views', async ({ page }) => {
       fullPage: true,
       mask: screenshotMasks,
       maskColor: '#f2f7fc',
+      style: 'nextjs-portal { display: none !important; }',
     });
 
     await page.goto(`/learn/courses/${course.id}`);
@@ -167,6 +172,7 @@ test('Checkpoint B authenticated Home and Course views', async ({ page }) => {
       fullPage: true,
       mask: screenshotMasks,
       maskColor: '#f2f7fc',
+      style: 'nextjs-portal { display: none !important; }',
     });
     await toggle.click();
     await expect(page.locator('.lms-shell')).toHaveAttribute(
@@ -179,6 +185,7 @@ test('Checkpoint B authenticated Home and Course views', async ({ page }) => {
       fullPage: true,
       mask: screenshotMasks,
       maskColor: '#1b293f',
+      style: 'nextjs-portal { display: none !important; }',
     });
 
     await page.setViewportSize({ width: 820, height: 1000 });

@@ -19,7 +19,6 @@ export function AdminQuickActions({
       ? [
           {
             label: 'Create Program',
-            description: 'Start a learning pathway',
             path: '/admin/programs',
             query: '?create=program',
             permission: 'ACADEMICS_MANAGE',
@@ -29,7 +28,6 @@ export function AdminQuickActions({
       : []),
     {
       label: 'Create Course',
-      description: 'Build a new learning experience',
       path: '/admin/courses',
       query: '?create=course',
       permission: 'ACADEMICS_MANAGE',
@@ -37,7 +35,6 @@ export function AdminQuickActions({
     },
     {
       label: 'Create Batch',
-      description: 'Bring your next cohort together',
       path: '/admin/batches',
       query: '?create=batch',
       permission: 'BATCHES_MANAGE',
@@ -47,7 +44,6 @@ export function AdminQuickActions({
       ? [
           {
             label: 'Schedule Class',
-            description: 'Choose a Batch and plan a session',
             path: '/admin/learning/classes',
             query: '',
             permission: 'BATCHES_MANAGE',
@@ -59,7 +55,6 @@ export function AdminQuickActions({
       ? [
           {
             label: 'Publish Recording',
-            description: 'Publishing is not configured',
             path: '/admin/learning/recordings',
             query: '',
             permission: 'BATCHES_MANAGE',
@@ -86,7 +81,6 @@ export function AdminQuickActions({
             </span>
             <span>
               <strong>{a.label}</strong>
-              {!dashboard && <small>{a.description}</small>}
             </span>
             <span className="admin-action-arrow">
               <AdminIcon name={a.icon === 'video' ? 'arrow' : 'plus'} />

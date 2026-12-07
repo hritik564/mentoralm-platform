@@ -7,6 +7,9 @@ import type { LiveClassList as Classes } from '@/lib/lms/live-classes';
 import { learningItemHref, lmsHref } from '@/lib/platform/domains';
 import { LiveClassList } from './LiveClassList';
 import { LmsIcon, LmsStatusBadge } from './LmsPrimitives';
+import { ProductButton } from '@/components/ui/ProductButton';
+import { ProductCardHeading } from '@/components/ui/ProductCardHeading';
+import { ProductIconTile } from '@/components/ui/ProductIconTile';
 
 type Recording = {
   sessionId: string;
@@ -76,32 +79,35 @@ function RecordingsPreview() {
   const recording = state.page?.rows[0];
   return (
     <section className="lms-b-card" aria-labelledby="lms-b-recordings-title">
-      <header className="lms-b-card-heading">
-        <span className="lms-b-icon lms-b-icon--coral">
-          <LmsIcon name="video" />
-        </span>
-        <div>
-          <h2 id="lms-b-recordings-title">Recordings</h2>
-          <p>Published sessions</p>
-        </div>
-      </header>
+      <ProductCardHeading
+        className="lms-b-card-heading"
+        title="Recordings"
+        titleId="lms-b-recordings-title"
+        description="Published sessions"
+        icon={
+          <ProductIconTile className="lms-b-icon" tone="coral" size="large">
+            <LmsIcon name="video" />
+          </ProductIconTile>
+        }
+      />
       {state.loading ? (
         <p role="status">Loading recordings…</p>
       ) : state.error ? (
         <p role="alert">{state.error}</p>
       ) : !state.page?.playbackAvailable ? (
-        <p>Private recording playback is not configured.</p>
+        <p>Recording playback isn’t available yet.</p>
       ) : recording ? (
         <div className="lms-b-recording-summary">
           <span className="lms-b-eyebrow">{recording.courseTitle}</span>
           <strong>{recording.recordingTitle || recording.title}</strong>
           <span>{recording.batch}</span>
-          <Link
-            className="lms-b-action"
+          <ProductButton
             href={`${lmsHref('/learn/lectures')}#recording-library`}
+            size="medium"
+            endIcon={<span>→</span>}
           >
-            Watch recording <span aria-hidden="true">→</span>
-          </Link>
+            Watch recording
+          </ProductButton>
           {state.page.nextOffset !== null && (
             <span className="lms-b-meta">More recordings are available.</span>
           )}
@@ -134,15 +140,17 @@ export function LmsHomeHighlights({
         className="lms-b-card lms-b-card--featured"
         aria-labelledby="lms-b-continue-title"
       >
-        <header className="lms-b-card-heading">
-          <span className="lms-b-icon lms-b-icon--blue">
-            <LmsIcon name="lesson" />
-          </span>
-          <div>
-            <h2 id="lms-b-continue-title">Continue Learning</h2>
-            <p>Your next course activity</p>
-          </div>
-        </header>
+        <ProductCardHeading
+          className="lms-b-card-heading"
+          title="Continue Learning"
+          titleId="lms-b-continue-title"
+          description="Your next course activity"
+          icon={
+            <ProductIconTile className="lms-b-icon" tone="blue" size="large">
+              <LmsIcon name="lesson" />
+            </ProductIconTile>
+          }
+        />
         {continueCourse && learningTarget ? (
           <div className="lms-b-continue-summary">
             <span className="lms-b-eyebrow">
@@ -160,45 +168,48 @@ export function LmsHomeHighlights({
                 <span>{continueCourse.progress.percentage}%</span>
               </div>
             )}
-            <Link
-              className="lms-b-action"
+            <ProductButton
               href={learningItemHref(continueCourse.id, learningTarget)}
-              prefetch={false}
+              endIcon={<span>→</span>}
             >
-              Continue <span aria-hidden="true">→</span>
-            </Link>
+              Continue
+            </ProductButton>
           </div>
         ) : (
           <div className="lms-b-empty">
             <p>No course activity is available yet.</p>
-            <Link className="lms-b-action" href={lmsHref('/learn/lectures')}>
-              Explore courses <span aria-hidden="true">→</span>
-            </Link>
+            <ProductButton
+              href={lmsHref('/learn/lectures')}
+              endIcon={<span>→</span>}
+            >
+              Explore courses
+            </ProductButton>
           </div>
         )}
       </section>
 
       <section className="lms-b-card" aria-labelledby="lms-b-next-class-title">
-        <header className="lms-b-card-heading">
-          <span className="lms-b-icon lms-b-icon--gold">
-            <LmsIcon name="attendance" />
-          </span>
-          <div>
-            <h2 id="lms-b-next-class-title">Next Class</h2>
-            <p>For your eligible Batch</p>
-          </div>
-        </header>
+        <ProductCardHeading
+          className="lms-b-card-heading"
+          title="Next Class"
+          titleId="lms-b-next-class-title"
+          icon={
+            <ProductIconTile className="lms-b-icon" tone="gold" size="large">
+              <LmsIcon name="attendance" />
+            </ProductIconTile>
+          }
+        />
         {nextClass ? (
           <LiveClassList classes={[nextClass]} featured />
         ) : (
           <div className="lms-b-empty">
             <p>No upcoming class scheduled.</p>
-            <Link
-              className="lms-b-action"
+            <ProductButton
               href={`${lmsHref('/learn/lectures')}#live-classes`}
+              endIcon={<span>→</span>}
             >
-              View class schedule <span aria-hidden="true">→</span>
-            </Link>
+              View class schedule
+            </ProductButton>
           </div>
         )}
       </section>
@@ -206,17 +217,17 @@ export function LmsHomeHighlights({
       <RecordingsPreview />
 
       <section className="lms-b-card" aria-labelledby="lms-b-courses-title">
-        <header className="lms-b-card-heading">
-          <span className="lms-b-icon lms-b-icon--cyan">
-            <LmsIcon name="learn" />
-          </span>
-          <div>
-            <h2 id="lms-b-courses-title">My Courses</h2>
-            <p>
-              {courses.length} enrolled course{courses.length === 1 ? '' : 's'}
-            </p>
-          </div>
-        </header>
+        <ProductCardHeading
+          className="lms-b-card-heading"
+          title="My Courses"
+          titleId="lms-b-courses-title"
+          description={`${courses.length} enrolled course${courses.length === 1 ? '' : 's'}`}
+          icon={
+            <ProductIconTile className="lms-b-icon" tone="cyan" size="large">
+              <LmsIcon name="learn" />
+            </ProductIconTile>
+          }
+        />
         {courses.length ? (
           <ul className="lms-b-course-list">
             {courses.slice(0, 4).map((course) => (
@@ -239,9 +250,12 @@ export function LmsHomeHighlights({
         ) : (
           <p>No enrolled courses with learning access yet.</p>
         )}
-        <Link className="lms-b-action" href={lmsHref('/learn/lectures')}>
-          View all courses <span aria-hidden="true">→</span>
-        </Link>
+        <ProductButton
+          href={lmsHref('/learn/lectures')}
+          endIcon={<span>→</span>}
+        >
+          View all courses
+        </ProductButton>
       </section>
     </div>
   );

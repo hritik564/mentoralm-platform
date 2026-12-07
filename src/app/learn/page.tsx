@@ -49,7 +49,18 @@ export default async function LmsHome() {
             <div className="lms-b-desktop-tablet">
               <div className="lms-heading">
                 <div>
-                  <h1>Welcome{user.firstName ? `, ${user.firstName}` : ''}.</h1>
+                  <h1>
+                    Welcome
+                    {user.firstName && (
+                      <>
+                        ,{' '}
+                        <span className="lms-welcome-name">
+                          {user.firstName}
+                        </span>
+                      </>
+                    )}
+                    .
+                  </h1>
                   <p>Your next class, courses and sessions.</p>
                 </div>
                 <LmsIdentity user={user} identity={identity} />

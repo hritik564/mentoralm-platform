@@ -4,6 +4,9 @@ import type { LearningCourse } from '@/lib/lms/learning';
 import { learningItemHref, lmsHref } from '@/lib/platform/domains';
 import { LmsIcon, LmsStatusBadge } from './LmsPrimitives';
 import { sessionState } from '@/lib/lms/presentation/session-state';
+import { ProductButton } from '@/components/ui/ProductButton';
+import { ProductCardHeading } from '@/components/ui/ProductCardHeading';
+import { ProductIconTile } from '@/components/ui/ProductIconTile';
 
 function sectionState(section: LearningCourse['sections'][number]) {
   const state = sessionState(section);
@@ -100,9 +103,15 @@ export function CourseOverview({
 }) {
   return (
     <div className="lms-checkpoint-b lms-b-course">
-      <Link className="lms-b-back" href={lmsHref('/learn/lectures')}>
-        <span aria-hidden="true">←</span> All courses
-      </Link>
+      <ProductButton
+        className="lms-b-back"
+        href={lmsHref('/learn/lectures')}
+        variant="outline"
+        size="small"
+        startIcon={<span>←</span>}
+      >
+        All courses
+      </ProductButton>
       <header className="lms-b-course-hero">
         <span className="lms-b-eyebrow">{course.program || 'My learning'}</span>
         <h1>{course.title}</h1>
@@ -134,16 +143,18 @@ export function CourseOverview({
         aria-labelledby="lms-b-sessions-title"
         className="lms-b-sessions"
       >
-        <header className="lms-b-section-heading">
-          <div>
-            <span className="lms-b-eyebrow">Course curriculum</span>
-            <h2 id="lms-b-sessions-title">Sessions</h2>
-          </div>
-          <span className="lms-b-count">
-            {course.sections.length} session
-            {course.sections.length === 1 ? '' : 's'}
-          </span>
-        </header>
+        <ProductCardHeading
+          className="lms-b-section-heading"
+          title="Sessions"
+          titleId="lms-b-sessions-title"
+          description="Course curriculum"
+          action={
+            <span className="lms-b-count">
+              {course.sections.length} session
+              {course.sections.length === 1 ? '' : 's'}
+            </span>
+          }
+        />
         {course.sections.length ? (
           <div className="lms-b-session-list">
             {course.sections.map((section, index) => {
@@ -234,9 +245,9 @@ export function CourseOverview({
           </div>
         ) : (
           <div className="lms-b-card lms-b-empty">
-            <span className="lms-b-icon lms-b-icon--cyan">
+            <ProductIconTile className="lms-b-icon" tone="cyan" size="large">
               <LmsIcon name="learn" />
-            </span>
+            </ProductIconTile>
             <h3>No published sessions yet</h3>
           </div>
         )}

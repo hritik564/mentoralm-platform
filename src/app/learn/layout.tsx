@@ -10,6 +10,7 @@ import '@/styles/lms-theme.css';
 import '@/styles/lms-checkpoint-b.css';
 import '@/styles/lms-account.css';
 import '@/styles/lms-auth.css';
+import '@/styles/product-system.css';
 import { LmsAuthFrame } from '@/components/lms/LmsAuthFrame';
 import { LmsAccessUnavailable } from '@/components/lms/LmsAccessUnavailable';
 import { lmsAuthReturn } from '@/lib/auth/lms-entry';
