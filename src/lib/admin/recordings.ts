@@ -93,19 +93,23 @@ export async function recordingContext(
     include: {
       batch: true,
       item: { include: { section: { include: { course: true } } } },
+      curriculumSession: { include: { course: true } },
     },
   });
   if (!session) throw new StudentError('NOT_FOUND');
-  const course = session.item?.section.course;
+  const curriculumSession =
+    session.curriculumSession || session.item?.section || null;
+  const course = curriculumSession?.course || null;
   if (
     !course ||
-    session.item?.type !== 'LIVE_SESSION' ||
+    !curriculumSession ||
+    (session.item &&
+      (session.item.type !== 'LIVE_SESSION' || !session.item.published)) ||
     (session.courseId && session.courseId !== course.id) ||
     (session.batch.courseId && session.batch.courseId !== course.id) ||
     (session.batch.programId && session.batch.programId !== course.programId) ||
     !course.published ||
-    !session.item.published ||
-    !session.item.section.published
+    !curriculumSession.published
   )
     throw new StudentError('CONFLICT');
   return { session, course };
@@ -478,7 +482,7 @@ export async function authorizedRecording(
   const { session, course } = await recordingContext(db, sessionId);
   if (
     course.id !== courseId ||
-    session.itemId !== itemId ||
+    (session.itemId !== itemId && session.sectionId !== itemId) ||
     !(await db.course.findFirst({
       where: { id: courseId, ...courseAccessWhere(userId) },
       select: { id: true },
@@ -549,18 +553,30 @@ export async function accessiblePublishedRecordings(
     storageProvider: store.name,
     session: {
       is: {
-        item: {
-          is: {
-            type: 'LIVE_SESSION' as const,
-            published: true,
-            section: {
+        OR: [
+          {
+            curriculumSession: {
               is: {
                 published: true,
                 course: courseAccessWhere(userId),
               },
             },
           },
-        },
+          {
+            item: {
+              is: {
+                type: 'LIVE_SESSION' as const,
+                published: true,
+                section: {
+                  is: {
+                    published: true,
+                    course: courseAccessWhere(userId),
+                  },
+                },
+              },
+            },
+          },
+        ],
         batchId: { in: memberBatchIds },
       },
     },
@@ -590,6 +606,7 @@ export async function accessiblePublishedRecordings(
           select: {
             id: true,
             itemId: true,
+            sectionId: true,
             startsAt: true,
             title: true,
             courseId: true,
@@ -612,6 +629,15 @@ export async function accessiblePublishedRecordings(
                       select: { id: true, title: true, programId: true },
                     },
                   },
+                },
+              },
+            },
+            curriculumSession: {
+              select: {
+                id: true,
+                title: true,
+                course: {
+                  select: { id: true, title: true, programId: true },
                 },
               },
             },
@@ -645,15 +671,16 @@ export async function accessiblePublishedRecordings(
     for (let index = 0; index < candidates.length; index++) {
       const candidate = candidates[index],
         session = candidate.session,
-        canonicalCourse = session.item?.section.course,
+        canonicalCourse =
+          session.curriculumSession?.course || session.item?.section.course,
         courseId = canonicalCourse?.id || '',
-        itemId = session.itemId || '';
+        itemId = session.itemId || session.sectionId || '';
       cursor++;
       scanned++;
       if (
         !membershipBatchIds.has(session.batchId) ||
         !canonicalCourse ||
-        !session.item ||
+        (!session.item && !session.curriculumSession) ||
         !courseId ||
         !itemId ||
         (session.courseId && session.courseId !== courseId) ||

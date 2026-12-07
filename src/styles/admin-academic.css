@@ -76,6 +76,113 @@
 .academic-section header .academic-actions {
   justify-content: flex-end;
 }
+.course-wizard {
+  display: grid;
+  gap: 1.1rem;
+  max-height: min(78vh, 850px);
+  overflow: auto;
+  padding: 0.15rem 0.25rem 0.4rem;
+}
+.course-wizard-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.course-wizard-steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.65rem;
+  border: 1px solid var(--a-line);
+  border-radius: 10px;
+  color: var(--a-muted);
+  font-size: 0.8rem;
+}
+.course-wizard-steps li[aria-current='step'] {
+  border-color: var(--a-accent);
+  color: var(--a-text);
+}
+.course-wizard-steps li span {
+  display: grid;
+  place-items: center;
+  flex: 0 0 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--a-card);
+  color: var(--a-text);
+  font-weight: 700;
+}
+.course-wizard .admin-form {
+  display: grid;
+  gap: 0.9rem;
+}
+.course-wizard-curriculum,
+.course-wizard-review {
+  display: grid;
+  gap: 0.8rem;
+}
+.course-wizard-session,
+.course-wizard-review section {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1rem;
+  border: 1px solid var(--a-line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--a-card) 70%, transparent);
+}
+.course-wizard-session-heading,
+.course-wizard-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.course-wizard-session-heading h3,
+.course-wizard-review h2,
+.course-wizard-review h3 {
+  margin: 0;
+}
+.course-wizard-file {
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--a-line);
+  overflow-wrap: anywhere;
+}
+.course-wizard-file small {
+  color: var(--a-muted);
+  margin-left: 0.35rem;
+}
+.course-wizard-review dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+.course-wizard-review dl div {
+  padding: 0.8rem;
+  border-radius: 10px;
+  background: var(--a-card);
+}
+.course-wizard-review dt {
+  color: var(--a-muted);
+  font-size: 0.78rem;
+}
+.course-wizard-review dd {
+  margin: 0.25rem 0 0;
+  font-weight: 650;
+}
+.course-wizard-actions {
+  justify-content: flex-end;
+  position: sticky;
+  bottom: -0.4rem;
+  padding: 0.75rem 0 0.2rem;
+  background: var(--a-bg);
+}
+.academic-section > div[id^='curriculum-'] {
+  margin-top: 0.6rem;
+}
 .academic-item-list {
   list-style: none;
   padding: 0;
@@ -246,6 +353,16 @@
   }
 }
 @media (max-width: 600px) {
+  .course-wizard-steps {
+    grid-template-columns: 1fr;
+  }
+  .course-wizard-review dl {
+    grid-template-columns: 1fr;
+  }
+  .course-wizard-session-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
   .academic-form-grid {
     grid-template-columns: 1fr;
   }
@@ -281,4 +398,181 @@
 
 .academic-editor fieldset {
   min-width: 0;
+}
+
+.phase1-course-batches,
+.phase1-batch-list,
+.phase1-batch-wizard {
+  display: grid;
+  gap: 1rem;
+}
+.phase1-batch-heading,
+.phase1-batch-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+.phase1-batch-heading > div,
+.phase1-batch-card > div {
+  min-width: 0;
+}
+.phase1-batch-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  color: var(--a-muted);
+  font-size: 0.85rem;
+}
+.phase1-batch-schedule {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--a-border);
+  padding-top: 0.75rem;
+  color: var(--a-muted);
+  font-size: 0.85rem;
+}
+.phase1-batch-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.55rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.phase1-batch-steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--a-muted);
+  font-size: 0.82rem;
+}
+.phase1-batch-steps li[aria-current='step'] {
+  color: var(--a-text);
+  font-weight: 650;
+}
+.phase1-batch-steps li span {
+  display: grid;
+  place-items: center;
+  width: 1.7rem;
+  aspect-ratio: 1;
+  border: 1px solid var(--a-line);
+  border-radius: 50%;
+}
+.phase1-batch-steps li[aria-current='step'] span {
+  border-color: var(--a-accent);
+  background: var(--a-accent);
+  color: var(--a-card);
+}
+.phase1-batch-choice-list,
+.phase1-batch-schedules {
+  display: grid;
+  gap: 0.75rem;
+}
+.phase1-batch-choice-list > label {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.75rem;
+  border: 1px solid var(--a-line);
+  border-radius: 0.75rem;
+}
+.phase1-batch-schedules fieldset {
+  min-width: 0;
+  padding: 0.85rem;
+  border: 1px solid var(--a-line);
+  border-radius: 0.8rem;
+}
+.phase1-batch-schedules legend label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.35rem;
+}
+.phase1-batch-date-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.phase1-batch-review dl {
+  display: grid;
+  gap: 0.85rem;
+}
+.phase1-batch-review dl > div {
+  display: grid;
+  grid-template-columns: minmax(9rem, 0.35fr) 1fr;
+  gap: 1rem;
+  border-bottom: 1px solid var(--a-line);
+  padding-bottom: 0.65rem;
+}
+.phase1-batch-review dt {
+  color: var(--a-muted);
+}
+.phase1-batch-review dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 650px) {
+  .phase1-batch-heading,
+  .phase1-batch-card {
+    flex-direction: column;
+  }
+  .phase1-batch-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .phase1-batch-date-grid,
+  .phase1-batch-review dl > div {
+    grid-template-columns: 1fr;
+  }
+}
+
+.batch-enrollment-panel {
+  display: grid;
+  gap: 1rem;
+}
+.batch-enrollment-panel > .admin-card-heading {
+  align-items: flex-start;
+}
+.batch-enrollment-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.batch-enrollment-columns > section {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--a-line);
+  border-radius: 0.9rem;
+}
+.batch-enrollment-columns label {
+  display: grid;
+  gap: 0.4rem;
+}
+.batch-roster-preview {
+  max-height: 14rem;
+  overflow: auto;
+  padding-left: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.batch-registration-one-time {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.85rem;
+  border: 1px solid var(--a-line);
+  border-radius: 0.75rem;
+  background: var(--a-bg, #f6f7fb);
+}
+.batch-registration-one-time code {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+@media (max-width: 760px) {
+  .batch-enrollment-columns {
+    grid-template-columns: 1fr;
+  }
 }

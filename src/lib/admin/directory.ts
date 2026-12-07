@@ -4,12 +4,24 @@ import { StudentError } from '../student/errors';
 export interface Identity {
   name: string;
   email: string;
+  emailVerified?: boolean;
   phone: string | null;
   status: 'Active' | 'Locked';
 }
 export interface Directory {
   search: (query: string) => Promise<string[]>;
   lookup: (ids: string[]) => Promise<Map<string, Identity>>;
+  matchVerifiedEmails?: (emails: string[]) => Promise<
+    Map<
+      string,
+      {
+        clerkUserId: string;
+        email: string;
+        verified: boolean;
+        active: boolean;
+      }
+    >
+  >;
 }
 export const clerkDirectory: Directory = {
   async search(query) {
@@ -33,6 +45,9 @@ export const clerkDirectory: Directory = {
           email:
             u.emailAddresses.find((e) => e.id === u.primaryEmailAddressId)
               ?.emailAddress || '',
+          emailVerified:
+            u.emailAddresses.find((e) => e.id === u.primaryEmailAddressId)
+              ?.verification?.status === 'verified',
           phone:
             u.phoneNumbers.find((p) => p.id === u.primaryPhoneNumberId)
               ?.phoneNumber || null,
@@ -40,5 +55,34 @@ export const clerkDirectory: Directory = {
         },
       ]),
     );
+  },
+  async matchVerifiedEmails(emails) {
+    const normalized = [
+      ...new Set(emails.map((value) => value.trim().toLowerCase())),
+    ];
+    if (normalized.length > 100) throw new StudentError('INVALID_INPUT');
+    if (!normalized.length) return new Map();
+    const result = await (
+      await clerkClient()
+    ).users.getUserList({ emailAddress: normalized, limit: 100 });
+    const resolved = new Map<
+      string,
+      { clerkUserId: string; email: string; verified: boolean; active: boolean }
+    >();
+    for (const user of result.data) {
+      const primary = user.emailAddresses.find(
+        (email) => email.id === user.primaryEmailAddressId,
+      );
+      if (!primary) continue;
+      const email = primary.emailAddress.trim().toLowerCase();
+      if (!normalized.includes(email)) continue;
+      resolved.set(email, {
+        clerkUserId: user.id,
+        email,
+        verified: primary.verification?.status === 'verified',
+        active: !user.banned && !user.locked,
+      });
+    }
+    return resolved;
   },
 };

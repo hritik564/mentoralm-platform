@@ -47,11 +47,14 @@ enum MessageActor {
 }
 
 model User {
-  schoolInvitations  SchoolRegistrationInvitation[]   @relation("SchoolInvitationCreator")
-  schoolSponsorships SchoolSponsorshipAuthorization[] @relation("SchoolSponsorApprover")
-  schoolApplications SchoolRegistrationApplication[]  @relation("SchoolApplicant")
-  schoolConsents     SchoolRegistrationApplication[]  @relation("SchoolConsentVerifier")
-  schoolReviews      SchoolRegistrationApplication[]  @relation("SchoolReviewer")
+  schoolInvitations      SchoolRegistrationInvitation[]   @relation("SchoolInvitationCreator")
+  schoolSponsorships     SchoolSponsorshipAuthorization[] @relation("SchoolSponsorApprover")
+  schoolApplications     SchoolRegistrationApplication[]  @relation("SchoolApplicant")
+  schoolConsents         SchoolRegistrationApplication[]  @relation("SchoolConsentVerifier")
+  schoolReviews          SchoolRegistrationApplication[]  @relation("SchoolReviewer")
+  batchRegistrationLinks BatchRegistrationLink[]          @relation("BatchRegistrationLinkCreator")
+  batchRosterImports     BatchRosterEntry[]               @relation("BatchRosterImporter")
+  batchRosterEntries     BatchRosterEntry[]
 
   id                        String                        @id @default(cuid())
   clerkUserId               String                        @unique
@@ -314,6 +317,10 @@ model Batch {
   id                    String                 @id @default(cuid())
   code                  String                 @unique
   name                  String
+  description           String?                @db.Text
+  seatLimit             Int?
+  registrationLink      BatchRegistrationLink?
+  rosterEntries         BatchRosterEntry[]
   programId             String?
   program               Program?               @relation(fields: [programId], references: [id], onDelete: Restrict)
   courseId              String?
@@ -334,6 +341,55 @@ model Batch {
   @@index([courseId])
   @@index([courseId, status, id])
   @@index([status, startsAt])
+}
+
+enum BatchRegistrationMode {
+  ENROLLMENT_CODE
+  ROSTER_MATCH
+}
+
+enum BatchRosterStatus {
+  PENDING_CLAIM
+  ENROLLED
+  REVOKED
+}
+
+model BatchRegistrationLink {
+  id          String                @id @default(cuid())
+  batchId     String                @unique
+  batch       Batch                 @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  mode        BatchRegistrationMode
+  tokenDigest String                @unique
+  codeDigest  String?
+  createdById String
+  createdBy   User                  @relation("BatchRegistrationLinkCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  expiresAt   DateTime              @db.Timestamptz(6)
+  revokedAt   DateTime?             @db.Timestamptz(6)
+  usedCount   Int                   @default(0)
+  createdAt   DateTime              @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime              @updatedAt @db.Timestamptz(6)
+
+  @@index([expiresAt, revokedAt])
+}
+
+model BatchRosterEntry {
+  id           String            @id @default(cuid())
+  batchId      String
+  batch        Batch             @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  emailDigest  String
+  status       BatchRosterStatus @default(PENDING_CLAIM)
+  userId       String?
+  user         User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  importedById String
+  importedBy   User              @relation("BatchRosterImporter", fields: [importedById], references: [id], onDelete: Restrict)
+  claimedAt    DateTime?         @db.Timestamptz(6)
+  enrolledAt   DateTime?         @db.Timestamptz(6)
+  createdAt    DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime          @updatedAt @db.Timestamptz(6)
+
+  @@unique([batchId, emailDigest])
+  @@unique([batchId, userId])
+  @@index([batchId, status, createdAt])
 }
 
 model BatchMembership {
@@ -368,15 +424,16 @@ model BatchInstructor {
 }
 
 model Section {
-  id          String         @id @default(cuid())
-  courseId    String
-  course      Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  title       String
-  description String?
-  position    Int
-  published   Boolean        @default(false)
-  items       LearningItem[]
-  objectives  String[]       @default([])
+  id            String         @id @default(cuid())
+  courseId      String
+  course        Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title         String
+  description   String?
+  position      Int
+  published     Boolean        @default(false)
+  items         LearningItem[]
+  batchSessions BatchSession[]
+  objectives    String[]       @default([])
 
   @@unique([courseId, position])
 }
@@ -690,28 +747,33 @@ model AssignmentReview {
 }
 
 model BatchSession {
-  id               String             @id @default(cuid())
-  batchId          String
-  batch            Batch              @relation(fields: [batchId], references: [id], onDelete: Restrict)
-  title            String
-  startsAt         DateTime           @db.Timestamptz(6)
-  endsAt           DateTime           @db.Timestamptz(6)
-  courseId         String?
-  course           Course?            @relation(fields: [courseId], references: [id], onDelete: Restrict)
-  itemId           String?
-  item             LearningItem?      @relation(fields: [itemId], references: [id], onDelete: Restrict)
-  status           SessionStatus      @default(SCHEDULED)
-  locationLabel    String?
-  externalTargetId String?
-  attendance       AttendanceRecord[]
+  id                String             @id @default(cuid())
+  batchId           String
+  batch             Batch              @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  title             String
+  startsAt          DateTime           @db.Timestamptz(6)
+  endsAt            DateTime           @db.Timestamptz(6)
+  courseId          String?
+  course            Course?            @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  itemId            String?
+  item              LearningItem?      @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  sectionId         String?
+  curriculumSession Section?           @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  status            SessionStatus      @default(SCHEDULED)
+  completedAt       DateTime?          @db.Timestamptz(6)
+  locationLabel     String?
+  externalTargetId  String?
+  attendance        AttendanceRecord[]
 
   instructorId String?
   instructor   User?                   @relation("SessionInstructor", fields: [instructorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   recording    BatchSessionRecording?
   liveAccess   BatchSessionLiveAccess?
 
+  @@unique([batchId, sectionId])
   @@index([instructorId])
   @@index([batchId, startsAt])
+  @@index([sectionId])
 }
 
 model AttendanceRecord {

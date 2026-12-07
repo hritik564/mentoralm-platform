@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { adminHref } from '@/lib/platform/domains';
 import { useAdminAccess } from '../AdminShell';
 import { Pill } from '../Primitives';
-import { SchoolBatches } from '../programs/SchoolBatches';
+import { CourseBatches } from './CourseBatches';
 import { CourseMarketplacePanel } from '../marketplace/CourseMarketplacePanel';
 import type { Builder } from './types';
 
@@ -110,7 +110,7 @@ export function CourseContext({
         </div>
       </section>
     );
-  if (section === 'batches') return <SchoolBatches course={course} />;
+  if (section === 'batches') return <CourseBatches course={course} />;
   if (section === 'marketplace')
     return permissions.includes('MARKETPLACE_MANAGE') ? (
       <CourseMarketplacePanel course={course} />

@@ -69,6 +69,7 @@ const writes: Record<string, AdminPermission> = Object.fromEntries([
     'AcademicAssetAttached',
     'AcademicAssetCleanupPending',
     'AcademicAssetCleanupConfirmed',
+    'AcademicAssetDetached',
     'AcademicResponseReviewed',
     'SubmissionFileInspected',
   ].map((a) => [a, 'ACADEMICS_MANAGE']),

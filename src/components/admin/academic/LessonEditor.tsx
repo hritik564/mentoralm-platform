@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { adminUpload, useAdminMutation } from '../client';
+import { adminRequest, adminUpload, useAdminMutation } from '../client';
 import { Field, FormActions, Notice } from './forms';
 import type { ItemDetail } from './types';
 import { safeLessonContent, type LessonContent } from '@/lib/lms/content';
@@ -304,6 +304,44 @@ export function MediaAttachment({
           ? `Attached: ${record.fileName} (${record.mimeType})`
           : 'No file attached.'}
       </p>
+      {item.type === 'RESOURCE' && record?.attached && (
+        <div className="academic-actions">
+          <a
+            className="admin-button secondary"
+            href={`/api/admin/${path}/media`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Preview private PDF
+          </a>
+          <button
+            type="button"
+            className="admin-button secondary"
+            disabled={busy || item.published || !item.privateUploadsEnabled}
+            onClick={async () => {
+              if (!confirm('Remove this private PDF from the draft Session?'))
+                return;
+              setBusy(true);
+              setNotice('');
+              try {
+                await adminRequest(`${path}/media/remove`, { confirm: true });
+                setNotice('Private PDF removed and cleanup requested.');
+                onSaved();
+              } catch (error) {
+                setNotice(
+                  error instanceof Error
+                    ? error.message
+                    : 'Unable to remove the PDF.',
+                );
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Remove PDF
+          </button>
+        </div>
+      )}
       <p className="admin-muted">
         Private local storage: PDF/images/text up to 25 MB; lesson video up to
         50 MB. File bytes stay outside PostgreSQL. Production video streaming

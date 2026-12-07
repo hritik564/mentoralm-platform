@@ -17,6 +17,7 @@ import {
 } from './Primitives';
 import { BatchEditor, SessionEditor } from './editors';
 import type { BatchDetail as Detail, Choice, StudentList } from './types';
+import { BatchEnrollmentPanel } from './BatchEnrollmentPanel';
 export function AdminBatchDetail({ refId }: { refId: string }) {
   const search = useSearchParams(),
     router = useRouter(),
@@ -155,7 +156,7 @@ export function AdminBatchDetail({ refId }: { refId: string }) {
                         className="admin-button"
                         onClick={() => setAdding('student')}
                       >
-                        ＋ Add student
+                        ＋ Add existing student
                       </button>
                     </header>
                     <Table
@@ -238,6 +239,13 @@ export function AdminBatchDetail({ refId }: { refId: string }) {
                         );
                       }}
                     />
+                    {permissions.includes('BATCHES_MANAGE') &&
+                      permissions.includes('STUDENTS_MANAGE') && (
+                        <BatchEnrollmentPanel
+                          batchRef={data.ref}
+                          onSaved={reload}
+                        />
+                      )}
                   </section>
                 ) : tab === 'Instructors' ? (
                   <section className="admin-card">

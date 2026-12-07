@@ -191,9 +191,10 @@ export function SessionBuilder({
                   <section>
                     <h3>Batch Scheduling</h3>
                     <p>
-                      Schedule this curriculum for each school Batch without
-                      copying it. New schedules and their live-learning content
-                      start unpublished.
+                      Schedule this curriculum Session for each Batch without
+                      copying it. Add an optional live-class learning item only
+                      when the course needs one. Live links always start
+                      unpublished.
                     </p>
                     {!v.manage ? (
                       <p>Your permissions do not include Batch scheduling.</p>
@@ -222,24 +223,32 @@ export function SessionBuilder({
                               ))}
                           </select>
                         </Field>
+                        {row?.canMarkComplete && (
+                          <button
+                            className="admin-button secondary"
+                            type="button"
+                            disabled={busy}
+                            onClick={() => classStatus('HELD')}
+                          >
+                            Mark class completed
+                          </button>
+                        )}
+                        {row?.completedAt && (
+                          <p>
+                            Completed at{' '}
+                            {new Date(row.completedAt).toLocaleString()}. The
+                            completion time is audited; attendance is unchanged.
+                          </p>
+                        )}
                         {row?.published ? (
                           <div>
                             <p>
-                              Unpublish live-class access before changing its
-                              time, content or instructor. Marking a class held
-                              does not record attendance. Cancelling hides it
-                              from the live class schedule.
+                              Marking a class completed records the actual
+                              completion time, not attendance. It starts the
+                              resource availability window independently of the
+                              scheduled end.
                             </p>
                             <div className="academic-actions">
-                              {row.status === 'SCHEDULED' && (
-                                <button
-                                  className="admin-button secondary"
-                                  disabled={busy}
-                                  onClick={() => classStatus('HELD')}
-                                >
-                                  Mark class held
-                                </button>
-                              )}
                               <button
                                 className="admin-button secondary"
                                 disabled={busy}
@@ -265,6 +274,7 @@ export function SessionBuilder({
                                   ...(row ? { revision: row.revision } : {}),
                                   batchRef: batch,
                                   itemRef: f.get('item') || null,
+                                  curriculumOnly: true,
                                   instructorRef: f.get('instructor') || null,
                                   localStart: `${f.get('date')}T${f.get('time')}`,
                                   timezone: f.get('timezone'),
@@ -302,15 +312,10 @@ export function SessionBuilder({
                             <Field label="Live class content">
                               <select
                                 name="item"
-                                defaultValue={
-                                  row?.itemRef ||
-                                  v.items.find((i) => i.type === 'LIVE_SESSION')
-                                    ?.ref ||
-                                  ''
-                                }
+                                defaultValue={row?.itemRef || ''}
                               >
                                 <option value="">
-                                  Create or reuse the first live class content
+                                  Use the curriculum Session itself
                                 </option>
                                 {v.items
                                   .filter((i) => i.type === 'LIVE_SESSION')
@@ -420,7 +425,6 @@ export function SessionBuilder({
                                 defaultValue={row?.status || 'SCHEDULED'}
                               >
                                 <option>SCHEDULED</option>
-                                <option>HELD</option>
                                 <option>CANCELLED</option>
                               </select>
                             </Field>
@@ -550,16 +554,17 @@ export function SessionBuilder({
                     )}
                     <ul className="learning-context-list">
                       {v.schedules.map((s) => {
-                        const published = v.items.find(
-                          (i) => i.ref === s.itemRef,
-                        )?.published;
+                        const published = s.itemRef
+                          ? v.items.find((i) => i.ref === s.itemRef)?.published
+                          : v.section.published;
                         const reasons = [
                           !s.guided &&
                             'Use existing specialist tools for this legacy occurrence.',
                           !v.coursePublished && 'Publish the Course.',
                           !v.section.published &&
                             'Publish this curriculum session.',
-                          !published &&
+                          s.itemRef &&
+                            !published &&
                             'Configure and publish its live class content.',
                           !s.hasMeeting && 'Add a Webinar.gg link.',
                           s.status !== 'SCHEDULED' && 'Class is not scheduled.',

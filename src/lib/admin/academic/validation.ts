@@ -55,6 +55,42 @@ export const courseInput = z
     requiredAttendancePercent: z.number().min(0).max(100).nullable(),
   })
   .strict();
+const pdfName = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .refine(
+    (v) => !/[\\/<>]/.test(v) && [...v].every((c) => c.charCodeAt(0) >= 32),
+  );
+export const courseWorkspaceInput = z
+  .object({
+    course: courseInput,
+    sessions: z
+      .array(
+        z
+          .object({
+            title: text(),
+            description: text(2000).nullable(),
+            pdfs: z.array(pdfName).max(10),
+          })
+          .strict(),
+      )
+      .max(50),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    const count = data.sessions.reduce(
+      (n, session) => n + session.pdfs.length,
+      0,
+    );
+    if (count > 500)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['sessions'],
+        message: 'Too many curriculum attachments.',
+      });
+  });
 export const sectionInput = z
   .object({
     objectives: z.array(text(300)).max(12).optional(),

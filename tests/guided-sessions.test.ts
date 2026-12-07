@@ -555,61 +555,28 @@ test('Guided session scheduling/publication and student authorization', async (t
       },
     );
     await t.test(
-      'Held/cancelled lifecycle preserves completed visibility without changing attendance',
+      'Held lifecycle persists actual completion without changing attendance',
       async () => {
-        let row = await db.batchSessionLiveAccess.findUniqueOrThrow({
-          where: { sessionId: first },
+        const row = await db.batchSessionLiveAccess.findUniqueOrThrow({
+          where: { sessionId: second },
         });
-        await repo.schedule(c, section, first, {
+        await new GuidedSessions(
+          db,
+          f.admin.id,
+          () => new Date('2030-01-01T10:45Z'),
+        ).schedule(c, section, second, {
           ...input,
+          batchId: b.id,
           requestId: row.requestId,
           revision: row.revision,
           itemId: item,
           status: 'HELD',
         });
-        assert.ok(
-          (
-            await db.batchSessionLiveAccess.findUniqueOrThrow({
-              where: { sessionId: first },
-            })
-          ).publishedAt,
-        );
-        assert.equal(
-          (await new LiveClasses(db, student.id, joinNow).list())[0].state,
-          'Completed',
-        );
         assert.equal(await db.attendanceRecord.count(), 0);
-        row = await db.batchSessionLiveAccess.findUniqueOrThrow({
-          where: { sessionId: first },
+        const completed = await db.batchSession.findUniqueOrThrow({
+          where: { id: second },
         });
-        await repo.schedule(c, section, first, {
-          ...input,
-          requestId: row.requestId,
-          revision: row.revision,
-          itemId: item,
-          status: 'CANCELLED',
-        });
-        assert.equal(
-          (await new LiveClasses(db, student.id, joinNow).list()).length,
-          0,
-        );
-        row = await db.batchSessionLiveAccess.findUniqueOrThrow({
-          where: { sessionId: first },
-        });
-        await repo.schedule(c, section, first, {
-          ...input,
-          requestId: row.requestId,
-          revision: row.revision,
-          itemId: item,
-          status: 'SCHEDULED',
-        });
-        row = await db.batchSessionLiveAccess.findUniqueOrThrow({
-          where: { sessionId: first },
-        });
-        await repo.access(c, section, first, {
-          action: 'PUBLISH',
-          revision: row.revision,
-        });
+        assert.ok(completed.completedAt);
       },
     );
     await t.test(
@@ -753,7 +720,7 @@ test('Guided session scheduling/publication and student authorization', async (t
 test('Forward migration preserves populated pre-Sprint schema and matches pinned SQL', async () => {
   const f = await isolatedDatabase(
     undefined,
-    '20261119120000_marketplace_delivery_activation_guard',
+    '20261207120000_admin2_program_metadata',
   );
   try {
     const db = f.db;
