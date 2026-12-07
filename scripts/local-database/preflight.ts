@@ -8,6 +8,7 @@ import {
   assertClusterSystemIdentifier,
   assertIdentity,
   assertLocalEnvironment,
+  assertDevelopmentAppPrivileges,
   assertPostmasterIdentity,
   assertRolePolicy,
   assertSeparateTargets,
@@ -79,14 +80,40 @@ async function main() {
       rolsuper: boolean;
       rolcreaterole: boolean;
       rolcreatedb: boolean;
+      rolreplication: boolean;
+      rolbypassrls: boolean;
     }>(
-      'SELECT rolsuper, rolcreaterole, rolcreatedb FROM pg_roles WHERE rolname = current_user',
+      'SELECT rolsuper, rolcreaterole, rolcreatedb, rolreplication, rolbypassrls FROM pg_roles WHERE rolname = current_user',
     );
     if (!roleResult.rows[0])
       throw Error(
         'Connected PostgreSQL role cannot be verified from pg_roles.',
       );
     assertRolePolicy(target, identity.user, roleResult.rows[0]);
+    let developmentCapabilities:
+      | {
+          canCreateDatabase: boolean;
+          canCreateSchemaObjects: boolean;
+          ownedObjectCount: number;
+          membershipCount: number;
+        }
+      | undefined;
+    if (target === 'dev') {
+      developmentCapabilities = (
+        await client.query<{
+          canCreateDatabase: boolean;
+          canCreateSchemaObjects: boolean;
+          ownedObjectCount: number;
+          membershipCount: number;
+        }>(`
+          SELECT has_database_privilege(current_user, current_database(), 'CREATE') AS "canCreateDatabase",
+                 has_schema_privilege(current_user, 'public', 'CREATE') AS "canCreateSchemaObjects",
+                 (SELECT count(*)::int FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relowner = (SELECT oid FROM pg_roles WHERE rolname = current_user)) AS "ownedObjectCount",
+                 (SELECT count(*)::int FROM pg_auth_members WHERE member = (SELECT oid FROM pg_roles WHERE rolname = current_user)) AS "membershipCount"
+        `)
+      ).rows[0];
+      assertDevelopmentAppPrivileges(developmentCapabilities);
+    }
 
     const ledgerExists = await client.query<{ ledger: string | null }>(
       "SELECT to_regclass('public._prisma_migrations')::text AS ledger",
@@ -119,6 +146,7 @@ async function main() {
           port: identity.port,
           user: identity.user,
           roleAttributes: roleResult.rows[0],
+          developmentCapabilities,
           serverVersion: identity.serverVersion,
           databaseOid: identity.databaseOid,
           clusterFingerprint,

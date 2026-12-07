@@ -58,32 +58,36 @@ test('migration target must be mentoralm_test on the isolated loopback port', ()
   assert.equal(
     new URL(
       validateLoopbackDatabaseUrl(
-        'postgresql://test_migrator:synthetic@127.0.0.1:5434/mentoralm_test?schema=public',
+        'postgresql://mentoralm_test_migrator:synthetic@127.0.0.1:5434/mentoralm_test?schema=public',
         'mentoralm_test',
         '5434',
+        'mentoralm_test_migrator',
       ),
     ).pathname,
     '/mentoralm_test',
   );
   assert.throws(() =>
     validateLoopbackDatabaseUrl(
-      'postgresql://test_migrator:synthetic@127.0.0.1:5433/mentoralm_dev?schema=public',
+      'postgresql://mentoralm_test_migrator:synthetic@127.0.0.1:5433/mentoralm_dev?schema=public',
       'mentoralm_test',
       '5434',
+      'mentoralm_test_migrator',
     ),
   );
   assert.throws(() =>
     validateLoopbackDatabaseUrl(
-      'postgresql://test_migrator:synthetic@127.0.0.1:5433/mentoralm_test?schema=public',
+      'postgresql://mentoralm_test_migrator:synthetic@127.0.0.1:5433/mentoralm_test?schema=public',
       'mentoralm_test',
       '5434',
+      'mentoralm_test_migrator',
     ),
   );
   assert.throws(() =>
     validateLoopbackDatabaseUrl(
-      'postgresql://test_migrator:synthetic@db.example.test:5433/mentoralm_test?schema=public',
+      'postgresql://mentoralm_test_migrator:synthetic@db.example.test:5433/mentoralm_test?schema=public',
       'mentoralm_test',
       '5434',
+      'mentoralm_test_migrator',
     ),
   );
 });
@@ -92,20 +96,26 @@ test('Development migration target is mentoralm_dev on its verified loopback clu
   assert.equal(
     new URL(
       validateLoopbackDatabaseUrl(
-        'postgresql://dev_migrator:synthetic@127.0.0.1:5432/mentoralm_dev?schema=public',
+        'postgresql://mentoralm_dev_migrator:synthetic@127.0.0.1:5432/mentoralm_dev?schema=public',
         'mentoralm_dev',
         '5432',
+        'mentoralm_dev_migrator',
       ),
     ).pathname,
     '/mentoralm_dev',
   );
   for (const connection of [
-    'postgresql://dev_migrator:synthetic@127.0.0.1:5433/mentoralm_dev?schema=public',
-    'postgresql://dev_migrator:synthetic@127.0.0.1:5434/mentoralm_dev?schema=public',
-    'postgresql://dev_migrator:synthetic@127.0.0.1:5432/mentoralm_test?schema=public',
+    'postgresql://mentoralm_dev_migrator:synthetic@127.0.0.1:5433/mentoralm_dev?schema=public',
+    'postgresql://mentoralm_dev_migrator:synthetic@127.0.0.1:5434/mentoralm_dev?schema=public',
+    'postgresql://mentoralm_dev_migrator:synthetic@127.0.0.1:5432/mentoralm_test?schema=public',
   ])
     assert.throws(() =>
-      validateLoopbackDatabaseUrl(connection, 'mentoralm_dev', '5432'),
+      validateLoopbackDatabaseUrl(
+        connection,
+        'mentoralm_dev',
+        '5432',
+        'mentoralm_dev_migrator',
+      ),
     );
 });
 

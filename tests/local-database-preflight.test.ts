@@ -9,6 +9,7 @@ import {
   assertLocalEnvironment,
   assertPostmasterIdentity,
   assertRolePolicy,
+  assertDevelopmentAppPrivileges,
   assertSeparateTargets,
   inspectMigrationLedger,
   requireCurrentMigrations,
@@ -125,6 +126,47 @@ test('Test target requires the dedicated non-elevated migrator identity', () => 
         rolcreatedb: false,
       }),
     /do not grant additional privileges/,
+  );
+});
+
+test('Development preflight requires an app-only role with no migration capability', () => {
+  const lowPrivilege = {
+    rolsuper: false,
+    rolcreaterole: false,
+    rolcreatedb: false,
+    rolreplication: false,
+    rolbypassrls: false,
+  };
+  assert.doesNotThrow(() =>
+    assertRolePolicy('dev', 'mentoralm_dev_app', lowPrivilege),
+  );
+  assert.throws(
+    () => assertRolePolicy('dev', 'hritikgupta', lowPrivilege),
+    /mentoralm_dev_app/,
+  );
+  assert.throws(() =>
+    assertRolePolicy('dev', 'mentoralm_dev_app', {
+      ...lowPrivilege,
+      rolsuper: true,
+    }),
+  );
+  assert.doesNotThrow(() =>
+    assertDevelopmentAppPrivileges({
+      canCreateDatabase: false,
+      canCreateSchemaObjects: false,
+      ownedObjectCount: 0,
+      membershipCount: 0,
+    }),
+  );
+  assert.throws(
+    () =>
+      assertDevelopmentAppPrivileges({
+        canCreateDatabase: false,
+        canCreateSchemaObjects: true,
+        ownedObjectCount: 0,
+        membershipCount: 0,
+      }),
+    /migration or administrative operations/,
   );
 });
 

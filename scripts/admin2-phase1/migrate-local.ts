@@ -1,7 +1,6 @@
 import { loadEnvConfig } from '@next/env';
 import { Client } from 'pg';
 import { execFileSync } from 'node:child_process';
-import { localSeedUrl } from '../lms-owner/safety';
 import { verifyReleaseManifest } from '../production/manifest';
 import {
   assertAdmin2MigrationBaseline,
@@ -22,8 +21,9 @@ function loopbackDatabaseUrl(
   value: string | undefined,
   name: string,
   port: string,
+  role: string,
 ) {
-  return validateLoopbackDatabaseUrl(value, name, port);
+  return validateLoopbackDatabaseUrl(value, name, port, role);
 }
 
 function connectionFor(name: string) {
@@ -32,13 +32,19 @@ function connectionFor(name: string) {
   assertLocalDevelopmentEnvironment(process.env, callerEnvironment);
   if (name === 'mentoralm_dev')
     return loopbackDatabaseUrl(
-      localSeedUrl({ ...process.env, NODE_ENV: callerEnvironment }),
+      process.env.MENTORALM_DEV_MIGRATION_DATABASE_URL,
       name,
       '5432',
+      'mentoralm_dev_migrator',
     );
   if (process.env.ALLOW_DATABASE_TESTS !== '1')
     throw Error('Explicit isolated Test database permission required.');
-  return loopbackDatabaseUrl(process.env.TEST_DATABASE_URL, name, '5434');
+  return loopbackDatabaseUrl(
+    process.env.TEST_DATABASE_URL,
+    name,
+    '5434',
+    'mentoralm_test_migrator',
+  );
 }
 
 async function main() {

@@ -30,6 +30,7 @@ export function validateLoopbackDatabaseUrl(
   value: string | undefined,
   expectedDatabase: string,
   expectedPort: string,
+  expectedRole?: string,
 ) {
   let url: URL;
   try {
@@ -43,6 +44,8 @@ export function validateLoopbackDatabaseUrl(
     !['postgres:', 'postgresql:'].includes(url.protocol) ||
     url.port !== expectedPort ||
     decodeURIComponent(url.pathname.slice(1)) !== expectedDatabase ||
+    (expectedRole !== undefined &&
+      decodeURIComponent(url.username) !== expectedRole) ||
     url.hash ||
     [...url.searchParams].some(
       ([key, value]) => key !== 'schema' || value !== 'public',

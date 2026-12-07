@@ -44,6 +44,8 @@ export interface DatabaseRoleAttributes {
   rolsuper: boolean;
   rolcreaterole: boolean;
   rolcreatedb: boolean;
+  rolreplication?: boolean;
+  rolbypassrls?: boolean;
 }
 
 export function assertLocalEnvironment(
@@ -238,10 +240,41 @@ export function assertRolePolicy(
     (role !== 'mentoralm_test_migrator' ||
       attributes.rolsuper ||
       attributes.rolcreaterole ||
-      attributes.rolcreatedb)
+      attributes.rolcreatedb ||
+      attributes.rolreplication ||
+      attributes.rolbypassrls)
   )
     throw Error(
       'Test preflight requires the non-elevated mentoralm_test_migrator role. Configure that role; do not grant additional privileges.',
+    );
+  if (
+    target === 'dev' &&
+    (role !== 'mentoralm_dev_app' ||
+      attributes.rolsuper ||
+      attributes.rolcreaterole ||
+      attributes.rolcreatedb ||
+      attributes.rolreplication ||
+      attributes.rolbypassrls)
+  )
+    throw Error(
+      'Development application preflight requires the dedicated non-elevated mentoralm_dev_app role. Configure its connection; do not use the migration role or an owner account.',
+    );
+}
+
+export function assertDevelopmentAppPrivileges(capabilities: {
+  canCreateDatabase: boolean;
+  canCreateSchemaObjects: boolean;
+  ownedObjectCount: number;
+  membershipCount: number;
+}) {
+  if (
+    capabilities.canCreateDatabase ||
+    capabilities.canCreateSchemaObjects ||
+    capabilities.ownedObjectCount !== 0 ||
+    capabilities.membershipCount !== 0
+  )
+    throw Error(
+      'Development application role can perform migration or administrative operations. Remove DDL/ownership/membership privileges before using it as DATABASE_URL.',
     );
 }
 
