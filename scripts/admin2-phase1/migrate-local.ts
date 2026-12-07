@@ -34,7 +34,7 @@ function connectionFor(name: string) {
     return loopbackDatabaseUrl(
       localSeedUrl({ ...process.env, NODE_ENV: callerEnvironment }),
       name,
-      '5433',
+      '5432',
     );
   if (process.env.ALLOW_DATABASE_TESTS !== '1')
     throw Error('Explicit isolated Test database permission required.');
@@ -64,7 +64,7 @@ async function main() {
       identity.rows[0].name !== databaseName ||
       identity.rows[0].schema !== 'public' ||
       !['127.0.0.1/32', '::1/128'].includes(identity.rows[0].host) ||
-      identity.rows[0].port !== (target === 'test' ? 5434 : 5433)
+      identity.rows[0].port !== (target === 'test' ? 5434 : 5432)
     )
       throw Error('Database identity mismatch.');
     const before = (

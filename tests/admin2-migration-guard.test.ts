@@ -88,6 +88,27 @@ test('migration target must be mentoralm_test on the isolated loopback port', ()
   );
 });
 
+test('Development migration target is mentoralm_dev on its verified loopback cluster', () => {
+  assert.equal(
+    new URL(
+      validateLoopbackDatabaseUrl(
+        'postgresql://dev_migrator:synthetic@127.0.0.1:5432/mentoralm_dev?schema=public',
+        'mentoralm_dev',
+        '5432',
+      ),
+    ).pathname,
+    '/mentoralm_dev',
+  );
+  for (const connection of [
+    'postgresql://dev_migrator:synthetic@127.0.0.1:5433/mentoralm_dev?schema=public',
+    'postgresql://dev_migrator:synthetic@127.0.0.1:5434/mentoralm_dev?schema=public',
+    'postgresql://dev_migrator:synthetic@127.0.0.1:5432/mentoralm_test?schema=public',
+  ])
+    assert.throws(() =>
+      validateLoopbackDatabaseUrl(connection, 'mentoralm_dev', '5432'),
+    );
+});
+
 test('Production and deployed environments cannot use the local migration runner', () => {
   const development = {
     MENTORALM_ENV: 'local',
