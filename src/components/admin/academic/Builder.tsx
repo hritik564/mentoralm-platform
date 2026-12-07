@@ -158,7 +158,7 @@ export function CourseBuilder({ courseRef }: { courseRef: string }) {
                 if (section) setStructure({ kind: 'item', section, initialType: 'ASSIGNMENT' });
               }}
             />
-          )
+          )}
           <section
             className="admin-card programs-readiness"
             aria-label="Curriculum guidance"
