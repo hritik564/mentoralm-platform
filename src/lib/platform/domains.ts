@@ -68,7 +68,7 @@ export function deploymentAdminOrigin() {
 }
 export function adminHref(path: string) {
   if (
-    !/^\/admin(?:\/(?:(?:students|batches|programs|courses|marketplace|question-banks|assessments|assignments|attendance|submissions|attempts|certificates|discussions|support|communications|referrals|users|audit|settings|instructors)(?:\/[a-zA-Z0-9_-]{1,500})?|marketplace\/orders(?:\/[A-Za-z0-9_-]{43})?|learning(?:\/(?:classes|recordings))?|people|inbox))?$/.test(
+    !/^\/admin(?:\/(?:(?:courses\/[a-zA-Z0-9_-]{1,500}\/sessions\/[a-zA-Z0-9_-]{1,500})|(?:students|batches|programs|courses|marketplace|question-banks|assessments|assignments|attendance|submissions|attempts|certificates|discussions|support|communications|referrals|users|audit|settings|instructors)(?:\/[a-zA-Z0-9_-]{1,500})?|marketplace\/orders(?:\/[A-Za-z0-9_-]{43})?|learning(?:\/(?:classes|recordings))?|people|inbox))?$/.test(
       path,
     )
   )
@@ -84,7 +84,7 @@ export function adminSignInPath(host: string) {
 }
 export function adminDestination(value: unknown) {
   return typeof value === 'string' &&
-    /^\/admin(?:\/(?:(?:students|batches|programs|courses|marketplace|question-banks|assessments|assignments|attendance|submissions|attempts|certificates|discussions|support|communications|referrals|users|audit|settings|instructors)(?:\/[a-zA-Z0-9_-]{1,500})?|marketplace\/orders(?:\/[A-Za-z0-9_-]{43})?|learning(?:\/(?:classes|recordings))?|people|inbox))?$/.test(
+    /^\/admin(?:\/(?:(?:courses\/[a-zA-Z0-9_-]{1,500}\/sessions\/[a-zA-Z0-9_-]{1,500})|(?:students|batches|programs|courses|marketplace|question-banks|assessments|assignments|attendance|submissions|attempts|certificates|discussions|support|communications|referrals|users|audit|settings|instructors)(?:\/[a-zA-Z0-9_-]{1,500})?|marketplace\/orders(?:\/[A-Za-z0-9_-]{43})?|learning(?:\/(?:classes|recordings))?|people|inbox))?$/.test(
       value,
     )
     ? value

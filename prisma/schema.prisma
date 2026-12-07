@@ -1420,16 +1420,17 @@ model MarketplaceDelivery {
 
 // Private meeting access and request provenance; BatchSession stays the schedule authority.
 model BatchSessionLiveAccess {
-  sessionId   String       @id
-  session     BatchSession @relation(fields: [sessionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  requestId   String       @unique @db.Uuid
-  fingerprint String       @unique
-  revision    String       @db.Uuid
-  timezone    String
-  meetingUrl  String?
-  publishedAt DateTime?    @db.Timestamptz(6)
-  createdAt   DateTime     @default(now()) @db.Timestamptz(6)
-  updatedAt   DateTime     @updatedAt @db.Timestamptz(6)
+  sessionId         String       @id
+  session           BatchSession @relation(fields: [sessionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  requestId         String       @unique @db.Uuid
+  fingerprint       String       @unique
+  providerWebinarId String?      @unique
+  revision          String       @db.Uuid
+  timezone          String
+  meetingUrl        String?
+  publishedAt       DateTime?    @db.Timestamptz(6)
+  createdAt         DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime     @updatedAt @db.Timestamptz(6)
 
   @@index([publishedAt])
 }

@@ -8,7 +8,7 @@ export default defineConfig({
   timeout: 120000,
   reporter: 'list',
   use: {
-    baseURL: 'http://127.0.0.1:3001',
+    baseURL: process.env.ADMIN_VISUAL_BASE_URL || 'http://127.0.0.1:3001',
     channel: 'chromium',
     viewport: { width: 1440, height: 1000 },
     trace: 'off',

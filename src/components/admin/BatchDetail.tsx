@@ -12,6 +12,7 @@ import {
   Pill,
   AccessPill,
   DateText,
+  DateTimeText,
   Pager,
   AdminDialog,
 } from './Primitives';
@@ -34,13 +35,9 @@ export function AdminBatchDetail({ refId }: { refId: string }) {
     { key: 'instructors', label: 'Instructors' },
     { key: 'courses', label: 'Courses' },
     { key: 'sessions', label: 'Live Sessions' },
-    ...(permissions.includes('ATTENDANCE_MANAGE')
-      ? [{ key: 'attendance', label: 'Attendance' }]
-      : []),
     ...(permissions.includes('ACADEMICS_MANAGE')
       ? [{ key: 'assignments', label: 'Assignments' }]
       : []),
-    { key: 'recordings', label: 'Recordings' },
   ];
   return (
     <>
@@ -61,8 +58,9 @@ export function AdminBatchDetail({ refId }: { refId: string }) {
               </p>
               <p>
                 <DateText value={data.starts} /> –{' '}
-                <DateText value={data.ends} /> · {data.counts.students}{' '}
-                memberships · {data.counts.instructors} instructors
+                <DateText value={data.ends} /> · {data.timezone || 'UTC'} ·{' '}
+                {data.counts.students} memberships · {data.counts.instructors}{' '}
+                instructors
               </p>
             </div>
             <Pill>{data.status}</Pill>
@@ -78,22 +76,7 @@ export function AdminBatchDetail({ refId }: { refId: string }) {
           </p>
           <div className="learning-batch-context">
             <Tabs
-              active={
-                sections.find((section) => section.key === search.get('tab'))
-                  ?.label || 'Overview'
-              }
-              onChange={(tab) => {
-                const section = sections.find(
-                  (section) => section.label === tab,
-                );
-                if (!section) return;
-                const next = new URLSearchParams(search.toString());
-                next.set('tab', section.key);
-                next.delete('create');
-                router.push(`${adminHref(`/admin/batches/${refId}`)}?${next}`, {
-                  scroll: false,
-                });
-              }}
+              variant="stacked"
               labels={sections.map((section) => section.label)}
             >
               {(tab) =>
@@ -321,49 +304,6 @@ export function AdminBatchDetail({ refId }: { refId: string }) {
                       </p>
                     )}
                   </section>
-                ) : tab === 'Attendance' ? (
-                  <section className="admin-card learning-context-panel">
-                    <h2>Batch attendance</h2>
-                    <p>Open a session to review its attendance roster.</p>
-                    <Link
-                      className="admin-button secondary"
-                      href={`${adminHref('/admin/attendance')}?${new URLSearchParams({ batch: data.ref })}`}
-                    >
-                      Open Batch Attendance
-                    </Link>
-                    <ul className="learning-context-list">
-                      {data.sessions.map((session) => (
-                        <li className="learning-context-row" key={session.ref}>
-                          <div>
-                            <strong>{session.title}</strong>
-                            <div className="learning-context-meta">
-                              <span>
-                                {new Date(session.starts).toLocaleString(
-                                  'en-GB',
-                                )}
-                              </span>
-                              <Pill>{session.status}</Pill>
-                            </div>
-                          </div>
-                          <Link
-                            className="admin-text-link"
-                            href={adminHref(`/admin/attendance/${session.ref}`)}
-                          >
-                            Review attendance →
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                    <p className="admin-muted">
-                      Most recent 50 sessions. Attendance can be edited for held
-                      sessions.
-                    </p>
-                    {!data.sessions.length && (
-                      <p className="admin-empty">
-                        No Live Sessions in this Batch.
-                      </p>
-                    )}
-                  </section>
                 ) : tab === 'Assignments' ? (
                   <section className="admin-card learning-context-panel">
                     <h2>Batch assignments</h2>
@@ -400,15 +340,31 @@ export function AdminBatchDetail({ refId }: { refId: string }) {
                     )}
                   </section>
                 ) : (
-                  <LiveSessions
-                    key={tab}
-                    batch={data}
-                    reload={reload}
-                    recordsOnly={tab === 'Recordings'}
-                  />
+                  <LiveSessions key={tab} batch={data} reload={reload} />
                 )
               }
             </Tabs>
+            <section className="admin-card batch-dedicated-workspaces">
+              <h2>Dedicated workspaces</h2>
+              <div className="learning-context-actions">
+                {permissions.includes('ATTENDANCE_MANAGE') && (
+                  <Link
+                    className="admin-button secondary"
+                    href={`${adminHref('/admin/attendance')}?${new URLSearchParams({ batch: data.ref })}`}
+                  >
+                    Manage Attendance
+                  </Link>
+                )}
+                {permissions.includes('BATCHES_MANAGE') && (
+                  <Link
+                    className="admin-button secondary"
+                    href={`${adminHref('/admin/learning/recordings')}?${new URLSearchParams({ batch: data.ref })}`}
+                  >
+                    Manage Recordings
+                  </Link>
+                )}
+              </div>
+            </section>
           </div>
           {editing && (
             <BatchEditor
@@ -535,11 +491,9 @@ function BatchAdder({
 function LiveSessions({
   batch,
   reload,
-  recordsOnly = false,
 }: {
   batch: Detail;
   reload: () => void;
-  recordsOnly?: boolean;
 }) {
   const search = useSearchParams(),
     router = useRouter(),
@@ -552,12 +506,12 @@ function LiveSessions({
     session = requestedSession
       ? batch.sessions.find((s) => s.ref === requestedSession)
       : batch.sessions[0],
-    createIntent = !recordsOnly && search.get('create') === 'session',
-    editor = recordsOnly ? null : createIntent ? 'new' : localEditor;
+    createIntent = search.get('create') === 'session',
+    editor = createIntent ? 'new' : localEditor;
   function setChosen(reference: string) {
     setLocalEditor(null);
     const next = new URLSearchParams(search.toString());
-    next.set('tab', recordsOnly ? 'recordings' : 'sessions');
+    next.set('tab', 'sessions');
     next.set('session', reference);
     next.delete('create');
     router.push(`${adminHref(`/admin/batches/${batch.ref}`)}?${next}`, {
@@ -578,12 +532,10 @@ function LiveSessions({
     <div className="admin-session-layout">
       <section className="admin-card">
         <header className="admin-card-heading">
-          <h2>{recordsOnly ? 'Recordings' : 'Live Sessions'}</h2>
-          {!recordsOnly && (
-            <button className="admin-button" onClick={() => setEditor('new')}>
-              ＋ Add session
-            </button>
-          )}
+          <h2>Live Sessions</h2>
+          <button className="admin-button" onClick={() => setEditor('new')}>
+            ＋ Add session
+          </button>
         </header>
         <p className="admin-muted">Most recent 50 sessions.</p>
         <div className="admin-session-list">
@@ -595,14 +547,8 @@ function LiveSessions({
               aria-pressed={s.ref === session?.ref}
             >
               <strong>{s.title}</strong>
-              <span>{new Date(s.starts).toLocaleString('en-GB')}</span>
-              <Pill>
-                {recordsOnly
-                  ? s.recording?.cleanupPending
-                    ? 'Cleanup pending'
-                    : s.recording?.status || 'No recording'
-                  : s.status}
-              </Pill>
+              <DateTimeText value={s.starts} timezone={s.timezone} />
+              <Pill>{s.status}</Pill>
             </button>
           ))}
         </div>
@@ -615,14 +561,12 @@ function LiveSessions({
           <>
             <header className="admin-card-heading">
               <h2>{session.title}</h2>
-              {!recordsOnly && (
-                <button
-                  className="admin-button secondary"
-                  onClick={() => setEditor('edit')}
-                >
-                  Edit session
-                </button>
-              )}
+              <button
+                className="admin-button secondary"
+                onClick={() => setEditor('edit')}
+              >
+                Edit session
+              </button>
             </header>
             <dl className="admin-key-values">
               <div>
@@ -635,11 +579,21 @@ function LiveSessions({
               </div>
               <div>
                 <dt>Starts</dt>
-                <dd>{new Date(session.starts).toLocaleString('en-GB')}</dd>
+                <dd>
+                  <DateTimeText
+                    value={session.starts}
+                    timezone={session.timezone}
+                  />
+                </dd>
               </div>
               <div>
                 <dt>Ends</dt>
-                <dd>{new Date(session.ends).toLocaleString('en-GB')}</dd>
+                <dd>
+                  <DateTimeText
+                    value={session.ends}
+                    timezone={session.timezone}
+                  />
+                </dd>
               </div>
               <div>
                 <dt>Status</dt>
@@ -939,9 +893,7 @@ function LiveSessions({
           <p className="admin-empty">
             {requestedSession
               ? 'The requested session is not in this Batch’s most recent 50 sessions. Choose an available session.'
-              : recordsOnly
-                ? 'No session recordings available.'
-                : 'Select or create a Live Session.'}
+              : 'Select or create a Live Session.'}
           </p>
         )}
       </section>

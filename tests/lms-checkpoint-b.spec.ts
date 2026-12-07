@@ -219,7 +219,7 @@ test('Authenticated Checkpoints B/C Home, Course, Session, and Resources', async
       page.getByRole('heading', { name: section.title }),
     ).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: 'Session details' }),
+      page.getByRole('heading', { name: 'About This Session' }),
     ).toBeVisible();
     await expect(
       page.getByRole('heading', { name: 'Resources' }),
@@ -386,21 +386,30 @@ test('Authenticated Checkpoints B/C Home, Course, Session, and Resources', async
       page.getByRole('heading', { name: 'Continue Learning' }),
     ).toBeVisible();
     await expect(page.getByRole('heading', { name: 'My Tasks' })).toBeVisible();
-    await expect(
-      page
-        .getByRole('navigation', { name: 'Student navigation' })
-        .getByRole('link'),
-    ).toHaveCount(5);
+    await page.getByRole('button', { name: 'Open navigation' }).click();
+    const mobileNavigation = page.getByRole('dialog', {
+      name: 'Student navigation',
+    });
+    await expect(mobileNavigation).toBeVisible();
+    await expect(mobileNavigation.getByRole('link')).toHaveCount(9);
+    await page.keyboard.press('Escape');
+    await expect(mobileNavigation).toHaveCount(0);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
     await page.goto(`/learn/courses/${course.id}`);
-    await expect(page.locator('.lms-b-mobile-legacy')).toBeVisible();
-    await expect(page.locator('.lms-b-desktop-tablet')).toBeHidden();
+    await expect(page.locator('.lms-b-course')).toBeVisible();
     await expect(
-      page.getByRole('button', { name: 'Course Outline' }),
+      page.getByRole('heading', { name: course.title, exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sessions' })).toBeVisible();
+    await expect(page.locator('.lms-b-session').first()).toBeVisible();
+    await expect(
+      page.locator('.lms-b-session').first().getByRole('link', {
+        name: 'Open session',
+      }),
     ).toBeVisible();
     expect(
       await page.evaluate(

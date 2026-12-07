@@ -1,5 +1,7 @@
 'use client';
-import { useState } from 'react';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { adminHref } from '@/lib/platform/domains';
 import type { GuidedSessions } from '@/lib/admin/guided-sessions';
 import type { Builder } from '../academic/types';
 import { localTime } from '@/lib/lms/live-policy';
@@ -26,6 +28,7 @@ export function SessionBuilder({
   initialBatch,
   initialTimezone,
   initialSchedule,
+  fullPage = false,
 }: {
   courseRef: string;
   section: Builder['sections'][number];
@@ -38,6 +41,7 @@ export function SessionBuilder({
   initialTimezone?: string;
   initialSchedule?: string;
   onTabChange?: (tab: string) => void;
+  fullPage?: boolean;
 }) {
   const [specificOccurrence, setSpecificOccurrence] = useState(initialSchedule);
   const scoped = !!initialBatch || !!initialSchedule;
@@ -59,10 +63,19 @@ export function SessionBuilder({
   function setTab(value: string) {
     setTabState(value);
     onTabChange?.(value);
+    if (fullPage) {
+      const id = `section-${value.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-')}`;
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+    }
   }
   const busy = mutation.busy || data.loading;
   const v = data.data,
     row = v?.schedules.find((s) => s.ref === selected);
+  useEffect(() => {
+    if (!fullPage || !v || !initialTab) return;
+    const id = `section-${initialTab.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-')}`;
+    document.getElementById(id)?.scrollIntoView({ behavior: 'instant' });
+  }, [fullPage, initialTab, v]);
   function choose(ref: string) {
     if (!ref) setRequestId(crypto.randomUUID());
     const r = v?.schedules.find((s) => s.ref === ref);
@@ -94,7 +107,12 @@ export function SessionBuilder({
     setTab(tabs[2]);
   }
   return (
-    <AdminDialog title={`Session: ${section.title}`} onClose={onClose}>
+    <SessionBuilderFrame
+      fullPage={fullPage}
+      title={`Session: ${section.title}`}
+      courseRef={courseRef}
+      onClose={onClose}
+    >
       <State {...data} />
       {v && (
         <div className="academic-editor session-builder">
@@ -105,7 +123,12 @@ export function SessionBuilder({
             Build teaching content, schedule each Batch, then explicitly publish
             class access. Curriculum and live-class visibility are separate.
           </p>
-          <Tabs labels={tabs} active={tab} onChange={setTab}>
+          <Tabs
+            labels={tabs}
+            active={tab}
+            onChange={setTab}
+            variant={fullPage ? 'stacked' : 'tabs'}
+          >
             {(active) => (
               <>
                 {active === tabs[0] && (
@@ -629,6 +652,44 @@ export function SessionBuilder({
           </Tabs>
         </div>
       )}
-    </AdminDialog>
+    </SessionBuilderFrame>
+  );
+}
+
+function SessionBuilderFrame({
+  fullPage,
+  title,
+  courseRef,
+  onClose,
+  children,
+}: {
+  fullPage: boolean;
+  title: string;
+  courseRef: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  if (!fullPage)
+    return (
+      <AdminDialog title={title} onClose={onClose}>
+        {children}
+      </AdminDialog>
+    );
+  return (
+    <section className="admin-session-management-page">
+      <Link
+        className="admin-back"
+        href={adminHref(`/admin/courses/${courseRef}`)}
+      >
+        ← Back to Course
+      </Link>
+      <div className="admin-page-heading">
+        <div>
+          <p className="admin-eyebrow">Curriculum Session</p>
+          <h1>{title}</h1>
+        </div>
+      </div>
+      {children}
+    </section>
   );
 }

@@ -20,7 +20,6 @@ import { AdminIcon } from './AdminIcon';
 import Image from 'next/image';
 import {
   adminWorkspaces,
-  workspaceDestinations,
   adminWorkspaceForPath,
   visibleAdminSidebarGroups,
   adminSidebarItemIsActive,
@@ -103,50 +102,6 @@ function AdminNavigation({
             </Link>
           ))}
         </div>
-      ))}
-    </nav>
-  );
-}
-function WorkspaceNavigation({
-  path,
-  permissions,
-}: {
-  path: string;
-  permissions: AdminPermission[];
-}) {
-  const group = adminWorkspaceForPath(path);
-  if (!group || group === 'overview') return null;
-  const workspace = adminWorkspaces.find((w) => w.id === group)!;
-  const internal =
-    path === '/'
-      ? '/admin'
-      : path === '/admin' || path.startsWith('/admin/')
-        ? path
-        : `/admin${path}`;
-  if (
-    ['learning', 'people', 'inbox'].includes(group) &&
-    internal === workspace.href
-  )
-    return null;
-  const destinations = workspaceDestinations(group, permissions);
-  return (
-    <nav
-      className="admin-workspace-navigation"
-      aria-label={`${workspace.label} workspace`}
-    >
-      <span>{workspace.label}</span>
-      {destinations.map((item) => (
-        <Link
-          key={item.href}
-          href={adminHref(item.href)}
-          aria-current={
-            internal === item.href || internal.startsWith(`${item.href}/`)
-              ? 'page'
-              : undefined
-          }
-        >
-          {item.label}
-        </Link>
       ))}
     </nav>
   );
@@ -296,10 +251,6 @@ export function AdminShell({
               </div>
             </header>
             <main id="admin-content" className="admin-content">
-              <WorkspaceNavigation
-                path={path}
-                permissions={access.permissions}
-              />
               {!access.permissions.length ? (
                 <section className="admin-card">
                   <h1>No permissions assigned</h1>

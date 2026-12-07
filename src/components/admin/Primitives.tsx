@@ -30,6 +30,42 @@ export function DateText({ value }: { value: string | null }) {
     </>
   );
 }
+export function DateTimeText({
+  value,
+  timezone,
+}: {
+  value: string | null;
+  timezone?: string | null;
+}) {
+  if (!value) return <>—</>;
+  let zone = timezone || 'UTC';
+  let formatted: string;
+  try {
+    formatted = new Intl.DateTimeFormat('en-GB', {
+      timeZone: zone,
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(value));
+  } catch {
+    zone = 'UTC';
+    formatted = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'UTC',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(value));
+  }
+  return (
+    <time dateTime={value}>
+      {formatted} · {zone}
+    </time>
+  );
+}
 export function State({
   loading,
   error,
@@ -88,15 +124,31 @@ export function Tabs({
   children,
   active: controlled,
   onChange,
+  variant = 'tabs',
 }: {
   labels: string[];
   active?: string;
   onChange?: (label: string) => void;
+  variant?: 'tabs' | 'stacked';
   children: (active: string) => React.ReactNode;
 }) {
   const [localActive, setActive] = useState(labels[0]);
   const active =
     controlled && labels.includes(controlled) ? controlled : localActive;
+  if (variant === 'stacked')
+    return (
+      <div className="admin-stacked-sections">
+        {labels.map((label) => (
+          <section
+            className="admin-stacked-section"
+            id={`section-${label.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-')}`}
+            key={label}
+          >
+            {children(label)}
+          </section>
+        ))}
+      </div>
+    );
   return (
     <>
       <div className="admin-tabs" role="group" aria-label="Detail sections">

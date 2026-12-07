@@ -25,6 +25,20 @@ test('Programs route resolves safely on public and Admin hosts, preserving legac
   assert.equal(adminWorkspaceForPath('/admin/programs'), 'learning');
   assert.equal(adminPathPermission('/admin/programs'), 'ACADEMICS_MANAGE');
   assert.equal(adminPathPermission('/admin/courses'), 'ACADEMICS_MANAGE');
+  const sessionPath = '/admin/courses/opaque_course/sessions/opaque_section';
+  assert.equal(adminHref(sessionPath), sessionPath);
+  assert.equal(adminDestination(sessionPath), sessionPath);
+  assert.equal(
+    adminPathPermission('/admin/courses/opaque_course/sessions/opaque_section'),
+    'ACADEMICS_MANAGE',
+  );
+  assert.throws(() =>
+    adminHref('/admin/courses/course/sessions/section/extra'),
+  );
+  assert.equal(
+    adminDestination('/admin/courses/course/sessions/section/extra'),
+    '/admin',
+  );
   assert.ok(
     workspaceDestinations('learning', ['ACADEMICS_MANAGE']).some(
       (d) => d.href === '/admin/programs',

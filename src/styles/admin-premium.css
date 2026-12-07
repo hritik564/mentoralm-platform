@@ -195,16 +195,6 @@
   color: #24d5f3;
   background: #203b56;
 }
-.admin-workspace-navigation > a[aria-current='page'] {
-  color: #1558ae !important;
-  background: #e8f2ff;
-}
-.admin-shell[data-admin-theme='dark']
-  .admin-workspace-navigation
-  > a[aria-current='page'] {
-  color: #24d5f3 !important;
-  background: #203b56;
-}
 .admin-icon-button {
   display: inline-flex;
   align-items: center;

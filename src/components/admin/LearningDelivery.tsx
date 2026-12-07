@@ -9,8 +9,9 @@ import {
 } from '@/lib/admin/learning';
 import { useAdminAccess } from './AdminShell';
 import { useAdminData } from './client';
-import { Pager, Pill, State, Table } from './Primitives';
+import { DateTimeText, Pager, Pill, State, Table } from './Primitives';
 import type { BatchDetail, BatchList } from './types';
+import type { Builder } from './academic/types';
 
 export function LearningSessions({
   recordings = false,
@@ -162,6 +163,9 @@ function SelectedBatch({
   const { permissions } = useAdminAccess();
   const [now] = useState(() => new Date());
   const batch = request.data;
+  const course = useAdminData<Builder>(
+    batch?.courseRef ? `academic/courses/${batch.courseRef}` : null,
+  );
   const groups = recordings
     ? (['Needs Publishing', 'Published', 'Processing / Unavailable'] as const)
     : (['Today', 'Upcoming', 'Past'] as const);
@@ -173,6 +177,54 @@ function SelectedBatch({
       <State {...request} />
       {batch && (
         <>
+          {!recordings && batch.courseRef && (
+            <section
+              className="admin-card learning-session-group"
+              aria-labelledby="to-schedule-heading"
+            >
+              <header className="admin-card-heading">
+                <h2 id="to-schedule-heading">
+                  Published Sessions available to schedule
+                </h2>
+                <span className="admin-muted">{batch.name}</span>
+              </header>
+              <State {...course} />
+              {course.data &&
+                (course.data.sections.filter((section) => section.published)
+                  .length ? (
+                  <ul className="learning-context-list">
+                    {course.data.sections
+                      .filter((section) => section.published)
+                      .map((section, index) => (
+                        <li className="learning-context-row" key={section.ref}>
+                          <div>
+                            <strong>
+                              Session {index + 1}: {section.title}
+                            </strong>
+                            <p className="learning-session-meta">
+                              Curriculum content is shared with the Course;
+                              scheduling creates a separate Batch occurrence.
+                            </p>
+                          </div>
+                          {permissions.includes('BATCHES_MANAGE') && (
+                            <Link
+                              className="admin-button secondary"
+                              href={`${adminHref(`/admin/courses/${batch.courseRef}`)}?${new URLSearchParams({ session: section.ref, sessionTab: 'Batch Scheduling', batch: batch.ref })}`}
+                            >
+                              Schedule class
+                            </Link>
+                          )}
+                        </li>
+                      ))}
+                  </ul>
+                ) : (
+                  <p className="admin-empty">
+                    No published curriculum Sessions are eligible for
+                    scheduling.
+                  </p>
+                ))}
+            </section>
+          )}
           <section className="admin-card learning-selected-batch">
             <div>
               <h2>{batch.name}</h2>
@@ -241,20 +293,12 @@ function SelectedBatch({
                             {session.instructorName ||
                               'Instructor not assigned'}
                           </p>
-                          <time
-                            className="learning-session-meta"
-                            dateTime={session.starts}
-                          >
-                            {new Date(session.starts).toLocaleString('en-GB', {
-                              timeZone: 'UTC',
-                              day: '2-digit',
-                              month: 'short',
-                              year: 'numeric',
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}{' '}
-                            UTC
-                          </time>
+                          <span className="learning-session-meta">
+                            <DateTimeText
+                              value={session.starts}
+                              timezone={session.timezone}
+                            />
+                          </span>
                           <div className="learning-context-meta">
                             <Pill>
                               {recordings

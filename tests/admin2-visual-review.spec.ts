@@ -18,6 +18,8 @@ test('Existing Development Admin Dashboard light and dark visual review', async 
   context,
 }) => {
   const url = localSeedUrl(process.env);
+  const previewBaseURL =
+    process.env.ADMIN_VISUAL_BASE_URL || 'http://127.0.0.1:3001';
   const owner = process.env.ADMIN_UI_OWNER;
   const clerk = createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY });
   const db = new PrismaClient({
@@ -74,13 +76,19 @@ test('Existing Development Admin Dashboard light and dark visual review', async 
       policy?.authority === 'GOVERNANCE'
         ? [...adminPermissions]
         : (policy?.permissions ?? []);
+    const screenshotMasks = [
+      page.locator('.admin-shell table tbody'),
+      page.locator('.admin-activity-list li'),
+      page.locator('.admin-account'),
+      page.locator('.admin-welcome-name'),
+    ];
 
     await mkdir('docs/screenshots/admin2/premium-ui', { recursive: true });
     await context.addCookies([
       {
         name: 'mentoralm-product-theme',
         value: 'light',
-        url: 'http://127.0.0.1:3001',
+        url: previewBaseURL,
       },
     ]);
     const ticket = await clerk.signInTokens.createSignInToken({
@@ -199,11 +207,50 @@ test('Existing Development Admin Dashboard light and dark visual review', async 
 
     await page.setViewportSize({ width: 768, height: 1024 });
     await page.goto('/admin/courses');
+    await expect(page.locator('.admin-shell')).toHaveAttribute(
+      'data-admin-theme',
+      'dark',
+    );
+    await page.getByRole('button', { name: 'Dark mode', exact: true }).click();
+    await expect(page.locator('.admin-shell')).toHaveAttribute(
+      'data-admin-theme',
+      'light',
+    );
     await expect(page.locator('.admin-content h1').first()).toBeVisible();
     await scan();
+    await page.screenshot({
+      path: 'docs/screenshots/admin2/checkpoint-d/courses-tablet-light.png',
+      fullPage: true,
+      mask: screenshotMasks,
+      maskColor: '#ffffff',
+      style: 'nextjs-portal { display: none !important; }',
+    });
 
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/admin/programs');
     await scan();
+    await page.screenshot({
+      path: 'docs/screenshots/admin2/checkpoint-d/programs-mobile-light.png',
+      fullPage: true,
+      mask: screenshotMasks,
+      maskColor: '#ffffff',
+      style: 'nextjs-portal { display: none !important; }',
+    });
+    await page.setViewportSize({ width: 320, height: 780 });
+    await page.goto('/admin/programs');
+    await scan();
+    await page.screenshot({
+      path: 'docs/screenshots/admin2/checkpoint-d/programs-mobile-320-light.png',
+      fullPage: true,
+      mask: screenshotMasks,
+      maskColor: '#ffffff',
+      style: 'nextjs-portal { display: none !important; }',
+    });
+    await page.getByRole('button', { name: 'Dark mode', exact: true }).click();
+    await expect(page.locator('.admin-shell')).toHaveAttribute(
+      'data-admin-theme',
+      'dark',
+    );
 
     const routes = [
       { href: '/admin/programs', label: 'Programs', capture: true },
@@ -225,24 +272,10 @@ test('Existing Development Admin Dashboard light and dark visual review', async 
       {
         name: 'mentoralm-product-theme',
         value: 'light',
-        url: 'http://127.0.0.1:3001',
+        url: previewBaseURL,
       },
     ]);
-    const screenshotMasks = [
-      page.locator('.admin-shell table tbody'),
-      page.locator('.admin-activity-list li'),
-      page.locator('.admin-account'),
-      page.locator('.admin-welcome-name'),
-    ];
-    const captureRoutes = new Set([
-      '/admin/programs',
-      '/admin/courses',
-      '/admin/batches',
-      '/admin/learning/classes',
-      '/admin/students',
-      '/admin/marketplace',
-      '/admin/settings',
-    ]);
+    const captureRoutes = new Set(routes.map(({ href }) => href));
     for (const route of routes) {
       const permission = adminPathPermission(route.href);
       const hasPermission =
@@ -250,6 +283,7 @@ test('Existing Development Admin Dashboard light and dark visual review', async 
       await page.setViewportSize({ width: 1440, height: 1000 });
       await page.goto(route.href);
       await expect(page.locator('.admin-shell')).toBeVisible();
+      await expect(page.locator('.admin-workspace-navigation')).toHaveCount(0);
       await expect(page.getByText(/^Loading workspace/)).toHaveCount(0, {
         timeout: 30_000,
       });
@@ -281,6 +315,15 @@ test('Existing Development Admin Dashboard light and dark visual review', async 
         nav.getByRole('link', { name: route.label, exact: true }),
       ).toBeVisible();
       await scan();
+
+      if (
+        route.href === '/admin/assignments' ||
+        route.href === '/admin/assessments'
+      ) {
+        await expect(
+          page.getByRole('link', { name: 'Open Course Builder' }),
+        ).toHaveCount(0);
+      }
 
       if (captureRoutes.has(route.href)) {
         await page.screenshot({
@@ -332,11 +375,104 @@ test('Existing Development Admin Dashboard light and dark visual review', async 
       }
     }
 
+    await page.goto('/admin/courses');
+    await expect(page.getByText(/^Loading workspace/)).toHaveCount(0, {
+      timeout: 30_000,
+    });
+    const courseLink = page.locator('table tbody tr td:first-child a').first();
+    if (await courseLink.count()) {
+      await courseLink.click();
+      await expect(page).toHaveURL(/\/admin\/courses\/[^/?#]+/);
+      await expect(page.getByText(/^Loading workspace/)).toHaveCount(0, {
+        timeout: 30_000,
+      });
+      await expect(page.locator('.admin-content h1').first()).toBeVisible();
+      await expect(page.locator('.admin-content h1').first()).not.toHaveText(
+        'All Courses',
+      );
+      await expect(page.locator('.admin-workspace-navigation')).toHaveCount(0);
+      await expect(
+        page.locator('.course-workspace-sections > .admin-tabs'),
+      ).toHaveCount(0);
+      await scan();
+      await page.screenshot({
+        path: 'docs/screenshots/admin2/checkpoint-d/course-detail-light.png',
+        fullPage: true,
+        mask: [
+          ...screenshotMasks,
+          page.locator('.batch-registration-one-time code'),
+        ],
+        maskColor: '#ffffff',
+        style: 'nextjs-portal { display: none !important; }',
+      });
+      const editSession = page
+        .getByRole('link', { name: 'Open Session management' })
+        .first();
+      if (await editSession.count()) {
+        await editSession.click();
+        await expect(page).toHaveURL(
+          /\/admin\/courses\/[^/?#]+\/sessions\/[^/?#]+/,
+        );
+        await expect(
+          page.locator('.admin-session-management-page h1'),
+        ).toBeVisible();
+        await expect(page.getByText(/^Loading workspace/)).toHaveCount(0, {
+          timeout: 30_000,
+        });
+        await scan();
+        await page.screenshot({
+          path: 'docs/screenshots/admin2/checkpoint-d/session-management-light.png',
+          fullPage: true,
+          mask: [
+            ...screenshotMasks,
+            page.locator('.batch-registration-one-time code'),
+          ],
+          maskColor: '#ffffff',
+          style: 'nextjs-portal { display: none !important; }',
+        });
+      }
+    }
+
+    await page.goto('/admin/batches');
+    await expect(page.getByText(/^Loading workspace/)).toHaveCount(0, {
+      timeout: 30_000,
+    });
+    const batchLink = page.locator('table tbody tr td:first-child a').first();
+    if (await batchLink.count()) {
+      await batchLink.click();
+      await expect(page).toHaveURL(/\/admin\/batches\/[^/?#]+/);
+      await expect(page.getByText(/^Loading workspace/)).toHaveCount(0, {
+        timeout: 30_000,
+      });
+      await expect(page.locator('.admin-content h1').first()).toBeVisible();
+      await expect(page.locator('.admin-content h1').first()).not.toHaveText(
+        'Batches',
+      );
+      await expect(page.locator('.admin-stacked-sections')).toBeVisible();
+      await expect(
+        page.locator('.learning-batch-context .admin-tabs'),
+      ).toHaveCount(0);
+      await expect(
+        page.locator('.admin-session-list time').first(),
+      ).toContainText(/· (UTC|[A-Za-z_]+\/[A-Za-z_+-]+)/);
+      await scan();
+      await page.screenshot({
+        path: 'docs/screenshots/admin2/checkpoint-d/batch-detail-light.png',
+        fullPage: true,
+        mask: [
+          ...screenshotMasks,
+          page.locator('.batch-registration-one-time code'),
+        ],
+        maskColor: '#ffffff',
+        style: 'nextjs-portal { display: none !important; }',
+      });
+    }
+
     await context.addCookies([
       {
         name: 'mentoralm-product-theme',
         value: 'dark',
-        url: 'http://127.0.0.1:3001',
+        url: previewBaseURL,
       },
     ]);
     await page.goto('/admin/programs');
@@ -361,6 +497,94 @@ test('Existing Development Admin Dashboard light and dark visual review', async 
         path: `docs/screenshots/admin2/checkpoint-d/${route.href.replace('/admin/', '').replaceAll('/', '-')}-dark.png`,
         fullPage: true,
         mask: screenshotMasks,
+        maskColor: '#1b293f',
+        style: 'nextjs-portal { display: none !important; }',
+      });
+    }
+
+    await page.goto('/admin/courses');
+    await expect(page.getByText(/^Loading workspace/)).toHaveCount(0, {
+      timeout: 30_000,
+    });
+    const darkCourseLink = page
+      .locator('table tbody tr td:first-child a')
+      .first();
+    if (await darkCourseLink.count()) {
+      await darkCourseLink.click();
+      await expect(page).toHaveURL(/\/admin\/courses\/[^/?#]+/);
+      await expect(page.getByText(/^Loading workspace/)).toHaveCount(0, {
+        timeout: 30_000,
+      });
+      await expect(page.locator('.admin-content h1').first()).not.toHaveText(
+        'All Courses',
+      );
+      await scan();
+      await page.screenshot({
+        path: 'docs/screenshots/admin2/checkpoint-d/course-detail-dark.png',
+        fullPage: true,
+        mask: [
+          ...screenshotMasks,
+          page.locator('.batch-registration-one-time code'),
+        ],
+        maskColor: '#1b293f',
+        style: 'nextjs-portal { display: none !important; }',
+      });
+      const darkSessionLink = page
+        .getByRole('link', { name: 'Open Session management' })
+        .first();
+      if (await darkSessionLink.count()) {
+        await darkSessionLink.click();
+        await expect(page).toHaveURL(
+          /\/admin\/courses\/[^/?#]+\/sessions\/[^/?#]+/,
+        );
+        await expect(
+          page.locator('.admin-session-management-page h1'),
+        ).toBeVisible();
+        await expect(page.getByText(/^Loading workspace/)).toHaveCount(0, {
+          timeout: 30_000,
+        });
+        await scan();
+        await page.screenshot({
+          path: 'docs/screenshots/admin2/checkpoint-d/session-management-dark.png',
+          fullPage: true,
+          mask: [
+            ...screenshotMasks,
+            page.locator('.batch-registration-one-time code'),
+          ],
+          maskColor: '#1b293f',
+          style: 'nextjs-portal { display: none !important; }',
+        });
+      }
+    }
+
+    await page.goto('/admin/batches');
+    await expect(page.getByText(/^Loading workspace/)).toHaveCount(0, {
+      timeout: 30_000,
+    });
+    const darkBatchLink = page
+      .locator('table tbody tr td:first-child a')
+      .first();
+    if (await darkBatchLink.count()) {
+      await darkBatchLink.click();
+      await expect(page).toHaveURL(/\/admin\/batches\/[^/?#]+/);
+      await expect(page.getByText(/^Loading workspace/)).toHaveCount(0, {
+        timeout: 30_000,
+      });
+      await expect(page.locator('.admin-content h1').first()).not.toHaveText(
+        'Batches',
+      );
+      await expect(page.locator('.admin-stacked-sections')).toBeVisible();
+      await expect(
+        page.locator('.admin-session-list time').first(),
+      ).toContainText(/· (UTC|[A-Za-z_]+\/[A-Za-z_+-]+)/);
+      await scan();
+      await page.screenshot({
+        path: 'docs/screenshots/admin2/checkpoint-d/batch-detail-dark.png',
+        fullPage: true,
+        mask: [
+          ...screenshotMasks,
+          page.locator('.batch-registration-one-time code'),
+        ],
         maskColor: '#1b293f',
         style: 'nextjs-portal { display: none !important; }',
       });

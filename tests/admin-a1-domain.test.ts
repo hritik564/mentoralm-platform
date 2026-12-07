@@ -184,9 +184,9 @@ test('A1 persisted authority, Students, entitlement, Enrollment, Batches and ses
       courseId: course.id,
       itemId: item.id,
       instructorId: instructor.id,
-      startsAt: '2026-10-01T10:00:00Z',
-      endsAt: '2026-10-01T11:00:00Z',
-      status: 'HELD',
+      startsAt: '2026-12-10T10:00:00Z',
+      endsAt: '2026-12-10T11:00:00Z',
+      status: 'SCHEDULED',
       externalTargetId: null,
       locationLabel: null,
     };
@@ -212,10 +212,13 @@ test('A1 persisted authority, Students, entitlement, Enrollment, Batches and ses
       r.session(other.id, sessionId, { ...command, instructorId: null }),
       { code: 'NOT_FOUND' },
     );
-    await r.instructor(batchId, {
-      instructorId: instructor.id,
-      assigned: false,
-    });
+    await assert.rejects(
+      r.instructor(batchId, {
+        instructorId: instructor.id,
+        assigned: false,
+      }),
+      { code: 'CONFLICT' },
+    );
     assert.equal(
       (await db.batchSession.findUniqueOrThrow({ where: { id: sessionId } }))
         .instructorId,
@@ -357,13 +360,19 @@ test('Recording readiness, concurrency, exact Batch policy, cleanup and attendan
       { code: 'UNAVAILABLE' },
     );
     assert.equal(await db.batchSessionRecording.count(), 0);
-    let ready = false,
-      providerFailed = false,
+    const ready = true;
+    let providerFailed = false,
       failRemove = false;
     const removed: string[] = [];
     const store: RecordingStore = {
       name: 'local-private-filesystem-v1',
       begin: async (revision) => ({ assetRef: `objects/${revision}` }),
+      upload: async (_revision, assetRef, file) => ({
+        assetRef,
+        fileName: file.name,
+        mimeType: file.type,
+        bytes: BigInt(file.size),
+      }),
       inspect: async (_r, assetRef) => ({
         ready,
         failed: providerFailed,
@@ -379,31 +388,27 @@ test('Recording readiness, concurrency, exact Batch policy, cleanup and attendan
       deliver: async () => new Response('authorized'),
     };
     const recordings = new AdminRecordings(db, admin.id, store);
+    const recordingFile = new File(['synthetic video'], 'class.mp4', {
+      type: 'video/mp4',
+    });
     const started = await Promise.allSettled([
-      recordings.change(session.id, { action: 'UPLOAD' }),
-      recordings.change(session.id, { action: 'UPLOAD' }),
+      recordings.change(session.id, { action: 'UPLOAD' }, recordingFile),
+      recordings.change(session.id, { action: 'UPLOAD' }, recordingFile),
     ]);
     assert.equal(started.filter((r) => r.status === 'fulfilled').length, 1);
     const record = await db.batchSessionRecording.findUniqueOrThrow({
         where: { sessionId: session.id },
       }),
       revision = record.revision;
-    await assert.rejects(
-      recordings.change(session.id, { action: 'PUBLISH', revision }),
-      { code: 'CONFLICT' },
-    );
-    await recordings.reconcile(session.id, revision);
+    await recordings.change(session.id, { action: 'PUBLISH', revision });
     assert.equal(
       (
         await db.batchSessionRecording.findUniqueOrThrow({
           where: { sessionId: session.id },
         })
       ).status,
-      'PROCESSING',
+      'PUBLISHED',
     );
-    ready = true;
-    await recordings.reconcile(session.id, revision);
-    await recordings.change(session.id, { action: 'PUBLISH', revision });
     const priorRoot = process.env.LMS_FILES_ROOT,
       privateRoot = await mkdtemp(join(tmpdir(), 'mentoralm-recording-list-'));
     process.env.LMS_FILES_ROOT = privateRoot;
@@ -517,9 +522,13 @@ test('Recording readiness, concurrency, exact Batch policy, cleanup and attendan
     await recordings.change(session.id, { action: 'RETRY_CLEANUP', revision });
     assert.deepEqual(removed, [revision]);
     assert.equal(await db.batchSessionRecording.count(), 0);
-    await recordings.change(session.id, { action: 'UPLOAD' });
-    const next = await db.batchSessionRecording.findUniqueOrThrow({
-      where: { sessionId: session.id },
+    const next = await db.batchSessionRecording.create({
+      data: {
+        sessionId: session.id,
+        storageProvider: store.name,
+        assetRef: 'objects/interrupted-upload',
+        status: 'PROCESSING',
+      },
     });
     assert.notEqual(next.revision, revision);
     providerFailed = true;

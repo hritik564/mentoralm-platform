@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { adminHref } from '@/lib/platform/domains';
 import { useAdminData, useAdminMutation } from '../client';
 import { useAdminAccess } from '../AdminShell';
-import { AdminDialog, Pill, State } from '../Primitives';
+import { AdminDialog, DateTimeText, Pill, State } from '../Primitives';
 import { Field } from './forms';
 import type { Builder } from './types';
 
@@ -24,6 +24,7 @@ type Workspace = {
     status: string;
     startsAt: string | null;
     endsAt: string | null;
+    timezone: string | null;
     seatLimit: number | null;
     students: number;
     instructors: number;
@@ -32,6 +33,7 @@ type Workspace = {
       curriculumSession: string | null;
       startsAt: string;
       endsAt: string;
+      timezone: string;
       status: string;
       completedAt: string | null;
       recording: { state: string; dueAt: string | null };
@@ -88,6 +90,7 @@ export function CourseBatches({ course }: { course: Builder }) {
                     {batch.startsAt
                       ? `${new Date(batch.startsAt).toLocaleDateString()} – ${batch.endsAt ? new Date(batch.endsAt).toLocaleDateString() : 'End date not set'}`
                       : 'Dates to be announced'}
+                    {batch.timezone ? ` · ${batch.timezone}` : ''}
                   </p>
                   <div className="phase1-batch-meta">
                     <Pill>{batch.status}</Pill>
@@ -104,23 +107,49 @@ export function CourseBatches({ course }: { course: Builder }) {
                         {schedule.curriculumSession || schedule.title}
                       </strong>
                       <span>
-                        {new Date(schedule.startsAt).toLocaleString()} ·{' '}
-                        {schedule.status}
+                        <DateTimeText
+                          value={schedule.startsAt}
+                          timezone={schedule.timezone}
+                        />{' '}
+                        · {schedule.status}
                       </span>
                       {schedule.completedAt ? (
                         <span>
                           Completed{' '}
-                          {new Date(schedule.completedAt).toLocaleString()} ·{' '}
-                          Recording: {schedule.recording.state.toLowerCase()}
+                          <DateTimeText
+                            value={schedule.completedAt}
+                            timezone="UTC"
+                          />{' '}
+                          · Recording: {schedule.recording.state.toLowerCase()}
                           {schedule.recording.dueAt &&
                           schedule.recording.state !== 'AVAILABLE'
-                            ? ` (due ${new Date(schedule.recording.dueAt).toLocaleString()})`
+                            ? ' (due '
                             : ''}{' '}
+                          {schedule.recording.dueAt &&
+                            schedule.recording.state !== 'AVAILABLE' && (
+                              <>
+                                <DateTimeText
+                                  value={schedule.recording.dueAt}
+                                  timezone="UTC"
+                                />
+                                )
+                              </>
+                            )}
                           · PDF: {schedule.pdf.state.toLowerCase()}
                           {schedule.pdf.dueAt &&
                           schedule.pdf.state !== 'AVAILABLE'
-                            ? ` (due ${new Date(schedule.pdf.dueAt).toLocaleString()})`
+                            ? ' (due '
                             : ''}
+                          {schedule.pdf.dueAt &&
+                            schedule.pdf.state !== 'AVAILABLE' && (
+                              <>
+                                <DateTimeText
+                                  value={schedule.pdf.dueAt}
+                                  timezone="UTC"
+                                />
+                                )
+                              </>
+                            )}
                         </span>
                       ) : (
                         <span>

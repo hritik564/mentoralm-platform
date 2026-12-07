@@ -964,6 +964,12 @@ test('A4 recording provider result cannot bind after permission revocation; dura
         });
         return { assetRef: `private/${revision}` };
       },
+      upload: async (_revision: string, assetRef: string, file: File) => ({
+        assetRef,
+        fileName: file.name,
+        mimeType: file.type,
+        bytes: BigInt(file.size),
+      }),
       inspect: async () => ({
         ready: false,
         failed: false,
@@ -973,9 +979,11 @@ test('A4 recording provider result cannot bind after permission revocation; dura
       deliver: async () => new Response('private'),
     };
     await assert.rejects(
-      new AdminRecordings(db, u.id, store).change(x.session.id, {
-        action: 'UPLOAD',
-      }),
+      new AdminRecordings(db, u.id, store).change(
+        x.session.id,
+        { action: 'UPLOAD' },
+        new File(['synthetic video'], 'class.mp4', { type: 'video/mp4' }),
+      ),
       { code: 'FORBIDDEN' },
     );
     const row = await db.batchSessionRecording.findUniqueOrThrow({

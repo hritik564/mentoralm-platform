@@ -8,7 +8,6 @@ import { useAdminData, useAdminMutation } from '../client';
 import { useAdminAccess } from '../AdminShell';
 import {
   CourseContext,
-  CourseNavigation,
   courseSections,
   type CourseSection,
 } from './CourseContext';
@@ -32,12 +31,6 @@ export function CourseBuilder({ courseRef }: { courseRef: string }) {
   const c = workspace.data,
     path = `academic/courses/${courseRef}`,
     certificates = permissions.includes('CERTIFICATES_MANAGE'),
-    requestedSection = search.get('tab'),
-    activeSection: CourseSection =
-      courseSections.some((section) => section.key === requestedSection) &&
-      (requestedSection !== 'certificates' || certificates)
-        ? (requestedSection as CourseSection)
-        : 'overview',
     item =
       search.get('item') && search.get('section')
         ? { section: search.get('section')!, ref: search.get('item')! }
@@ -55,14 +48,12 @@ export function CourseBuilder({ courseRef }: { courseRef: string }) {
       scroll: false,
     });
   }
-  function changeSection(section: CourseSection) {
-    const next = new URLSearchParams(search.toString());
-    next.set('tab', section);
-    next.delete('section');
-    next.delete('item');
-    router.push(`${adminHref(`/admin/courses/${courseRef}`)}?${next}`, {
-      scroll: false,
-    });
+  function focusSection(section: CourseSection) {
+    const id =
+      section === 'curriculum' ? 'course-curriculum' : `course-${section}`;
+    document
+      .getElementById(id)
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   const selectedSession = c?.sections.find(
     (section) => section.ref === search.get('session'),
@@ -163,242 +154,271 @@ export function CourseBuilder({ courseRef }: { courseRef: string }) {
               publication; these counts are guidance, not approval.
             </p>
           </section>
-          <CourseNavigation
-            active={activeSection}
-            certificates={certificates}
-            marketplace={permissions.includes('MARKETPLACE_MANAGE')}
-            onChange={changeSection}
-          />
-          {activeSection === 'curriculum' ? (
-            <>
-              <div className="academic-builder-note">
-                Organise your curriculum into sessions, then add lessons,
-                activities and resources. Curriculum sessions use existing
-                Sections; they do not schedule a live class. Live Session
-                content can have separate Batch occurrences in the existing
-                delivery tools. Unpublished parents hide descendants. Learning
-                history is retained.
-              </div>
-              <div
-                className="academic-builder"
-                role="region"
-                aria-label="Course curriculum"
-              >
-                {c.sections.map((s, n) => (
-                  <section className="admin-card academic-section" key={s.ref}>
-                    <header>
-                      <div>
-                        <span className="academic-eyebrow">
-                          Session {n + 1}
-                        </span>
-                        <h2>{s.title}</h2>
-                        {s.description && <p>{s.description}</p>}
-                        <Pill>{s.published ? 'PUBLISHED' : 'DRAFT'}</Pill>
-                      </div>
-                      <div className="academic-actions">
-                        <button
-                          className="admin-button secondary"
-                          onClick={() => sessionWorkspace(s.ref, true)}
-                        >
-                          Open Batch scheduling tools
-                        </button>
-                        <button
-                          className="admin-button secondary"
-                          aria-expanded={expandedSessions.includes(s.ref)}
-                          aria-controls={`curriculum-${s.ref}`}
-                          onClick={() =>
-                            setExpandedSessions((current) =>
-                              current.includes(s.ref)
-                                ? current.filter((ref) => ref !== s.ref)
-                                : [...current, s.ref],
-                            )
-                          }
-                        >
-                          {expandedSessions.includes(s.ref)
-                            ? 'Collapse Session'
-                            : 'Expand Session'}
-                        </button>
-                        <button
-                          className="admin-button secondary"
-                          disabled={mutation.busy || n === 0}
-                          aria-label={`Move section ${s.title} up`}
-                          onClick={() =>
-                            mutation.save(`${path}/sections/${s.ref}/order`, {
-                              direction: 'UP',
-                            })
-                          }
-                        >
-                          ↑
-                        </button>
-                        <button
-                          className="admin-button secondary"
-                          disabled={
-                            mutation.busy || n === c.sections.length - 1
-                          }
-                          aria-label={`Move section ${s.title} down`}
-                          onClick={() =>
-                            mutation.save(`${path}/sections/${s.ref}/order`, {
-                              direction: 'DOWN',
-                            })
-                          }
-                        >
-                          ↓
-                        </button>
-                        <button
-                          className="admin-button secondary"
-                          onClick={() =>
-                            setStructure({ kind: 'section', section: s })
-                          }
-                        >
-                          Edit session
-                        </button>
-                        <button
-                          className="admin-button secondary"
-                          disabled={mutation.busy}
-                          onClick={() =>
-                            mutation.save(`${path}/sections/${s.ref}`, {
-                              title: s.title,
-                              description: s.description,
-                              published: !s.published,
-                            })
-                          }
-                        >
-                          {s.published
-                            ? 'Unpublish session'
-                            : 'Publish session'}
-                        </button>
-                        <button
-                          className="admin-button secondary"
-                          disabled={
-                            mutation.busy || s.published || s.items.length > 0
-                          }
-                          onClick={() => {
-                            if (confirm('Delete this empty draft session?'))
-                              void mutation.save(
-                                `${path}/sections/${s.ref}/delete`,
-                                { confirm: true },
-                              );
-                          }}
-                        >
-                          Delete empty session
-                        </button>
-                      </div>
-                    </header>
-                    {expandedSessions.includes(s.ref) && (
-                      <div id={`curriculum-${s.ref}`}>
-                        <ol className="academic-item-list">
-                          {s.items.map((i, m) => (
-                            <li key={i.ref}>
-                              <span className="academic-item-number">
-                                {m + 1}
-                              </span>
-                              <div className="academic-item-main">
-                                <button
-                                  className="academic-text-button"
-                                  onClick={() =>
-                                    setItem({ section: s.ref, ref: i.ref })
-                                  }
-                                >
-                                  {i.title}
-                                </button>
-                                <div className="academic-item-tags">
-                                  <Pill>{i.type}</Pill>
-                                  <span>
-                                    {i.required ? 'Required' : 'Optional'}
-                                  </span>
-                                  <span>
-                                    {i.published ? 'PUBLISHED' : 'DRAFT'}
-                                  </span>
-                                  {i.format && <span>{i.format}</span>}
-                                  {i.type === 'LIVE_SESSION' && (
-                                    <span>
-                                      {i.occurrences} Batch occurrences
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                              <div className="academic-actions">
-                                <button
-                                  className="admin-button secondary"
-                                  disabled={mutation.busy || m === 0}
-                                  aria-label={`Move item ${i.title} up`}
-                                  onClick={() =>
-                                    mutation.save(
-                                      `${path}/sections/${s.ref}/items/${i.ref}/order`,
-                                      { direction: 'UP' },
-                                    )
-                                  }
-                                >
-                                  ↑
-                                </button>
-                                <button
-                                  className="admin-button secondary"
-                                  disabled={
-                                    mutation.busy || m === s.items.length - 1
-                                  }
-                                  aria-label={`Move item ${i.title} down`}
-                                  onClick={() =>
-                                    mutation.save(
-                                      `${path}/sections/${s.ref}/items/${i.ref}/order`,
-                                      { direction: 'DOWN' },
-                                    )
-                                  }
-                                >
-                                  ↓
-                                </button>
-                                <button
-                                  className="admin-button secondary"
-                                  onClick={() =>
-                                    setItem({ section: s.ref, ref: i.ref })
-                                  }
-                                >
-                                  Edit item
-                                </button>
-                              </div>
-                            </li>
-                          ))}
-                        </ol>
-                        {!s.items.length && (
-                          <p className="admin-empty">
-                            No content yet. Add and configure the first lesson
-                            or activity.
-                          </p>
-                        )}
-                        <button
-                          className="admin-button secondary"
-                          onClick={() =>
-                            setStructure({ kind: 'item', section: s })
-                          }
-                        >
-                          Add lesson, PDF or activity
-                        </button>
-                      </div>
-                    )}
-                  </section>
-                ))}
-              </div>
-              {!c.sections.length && (
-                <section className="admin-card">
-                  <p>
-                    No curriculum sessions yet. Start your first session below.
-                  </p>
-                </section>
-              )}
-              <button
-                className="admin-button academic-add-section"
-                onClick={() => setStructure({ kind: 'section' })}
-              >
-                Add session
-              </button>
-            </>
-          ) : (
+          <div className="course-workspace-sections">
             <CourseContext
               course={c}
-              section={activeSection}
+              section="overview"
               onOpenItem={setItem}
-              onSectionChange={changeSection}
+              onSectionChange={focusSection}
             />
-          )}
+            <section id="course-curriculum" className="course-curriculum-stack">
+              <>
+                <div className="academic-builder-note">
+                  Organise your curriculum into sessions, then add lessons,
+                  activities and resources. Curriculum sessions use existing
+                  Sections; they do not schedule a live class. Live Session
+                  content can have separate Batch occurrences in the existing
+                  delivery tools. Unpublished parents hide descendants. Learning
+                  history is retained.
+                </div>
+                <div
+                  className="academic-builder"
+                  role="region"
+                  aria-label="Course curriculum"
+                >
+                  {c.sections.map((s, n) => (
+                    <section
+                      className="admin-card academic-section"
+                      key={s.ref}
+                    >
+                      <header>
+                        <div>
+                          <span className="academic-eyebrow">
+                            Session {n + 1}
+                          </span>
+                          <h2>{s.title}</h2>
+                          {s.description && <p>{s.description}</p>}
+                          <Pill>{s.published ? 'PUBLISHED' : 'DRAFT'}</Pill>
+                        </div>
+                        <div className="academic-actions">
+                          <Link
+                            className="admin-button secondary"
+                            href={adminHref(
+                              `/admin/courses/${courseRef}/sessions/${s.ref}`,
+                            )}
+                          >
+                            Open Session management
+                          </Link>
+                          <button
+                            className="admin-button secondary"
+                            onClick={() => sessionWorkspace(s.ref, true)}
+                          >
+                            Open Batch scheduling tools
+                          </button>
+                          <button
+                            className="admin-button secondary"
+                            aria-expanded={expandedSessions.includes(s.ref)}
+                            aria-controls={`curriculum-${s.ref}`}
+                            onClick={() =>
+                              setExpandedSessions((current) =>
+                                current.includes(s.ref)
+                                  ? current.filter((ref) => ref !== s.ref)
+                                  : [...current, s.ref],
+                              )
+                            }
+                          >
+                            {expandedSessions.includes(s.ref)
+                              ? 'Collapse Session'
+                              : 'Expand Session'}
+                          </button>
+                          <button
+                            className="admin-button secondary"
+                            disabled={mutation.busy || n === 0}
+                            aria-label={`Move section ${s.title} up`}
+                            onClick={() =>
+                              mutation.save(`${path}/sections/${s.ref}/order`, {
+                                direction: 'UP',
+                              })
+                            }
+                          >
+                            ↑
+                          </button>
+                          <button
+                            className="admin-button secondary"
+                            disabled={
+                              mutation.busy || n === c.sections.length - 1
+                            }
+                            aria-label={`Move section ${s.title} down`}
+                            onClick={() =>
+                              mutation.save(`${path}/sections/${s.ref}/order`, {
+                                direction: 'DOWN',
+                              })
+                            }
+                          >
+                            ↓
+                          </button>
+                          <button
+                            className="admin-button secondary"
+                            onClick={() =>
+                              setStructure({ kind: 'section', section: s })
+                            }
+                          >
+                            Edit session
+                          </button>
+                          <button
+                            className="admin-button secondary"
+                            disabled={mutation.busy}
+                            onClick={() =>
+                              mutation.save(`${path}/sections/${s.ref}`, {
+                                title: s.title,
+                                description: s.description,
+                                published: !s.published,
+                              })
+                            }
+                          >
+                            {s.published
+                              ? 'Unpublish session'
+                              : 'Publish session'}
+                          </button>
+                          <button
+                            className="admin-button secondary"
+                            disabled={
+                              mutation.busy || s.published || s.items.length > 0
+                            }
+                            onClick={() => {
+                              if (confirm('Delete this empty draft session?'))
+                                void mutation.save(
+                                  `${path}/sections/${s.ref}/delete`,
+                                  { confirm: true },
+                                );
+                            }}
+                          >
+                            Delete empty session
+                          </button>
+                        </div>
+                      </header>
+                      {expandedSessions.includes(s.ref) && (
+                        <div id={`curriculum-${s.ref}`}>
+                          <ol className="academic-item-list">
+                            {s.items.map((i, m) => (
+                              <li key={i.ref}>
+                                <span className="academic-item-number">
+                                  {m + 1}
+                                </span>
+                                <div className="academic-item-main">
+                                  <button
+                                    className="academic-text-button"
+                                    onClick={() =>
+                                      setItem({ section: s.ref, ref: i.ref })
+                                    }
+                                  >
+                                    {i.title}
+                                  </button>
+                                  <div className="academic-item-tags">
+                                    <Pill>{i.type}</Pill>
+                                    <span>
+                                      {i.required ? 'Required' : 'Optional'}
+                                    </span>
+                                    <span>
+                                      {i.published ? 'PUBLISHED' : 'DRAFT'}
+                                    </span>
+                                    {i.format && <span>{i.format}</span>}
+                                    {i.type === 'LIVE_SESSION' && (
+                                      <span>
+                                        {i.occurrences} Batch occurrences
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                                <div className="academic-actions">
+                                  <button
+                                    className="admin-button secondary"
+                                    disabled={mutation.busy || m === 0}
+                                    aria-label={`Move item ${i.title} up`}
+                                    onClick={() =>
+                                      mutation.save(
+                                        `${path}/sections/${s.ref}/items/${i.ref}/order`,
+                                        { direction: 'UP' },
+                                      )
+                                    }
+                                  >
+                                    ↑
+                                  </button>
+                                  <button
+                                    className="admin-button secondary"
+                                    disabled={
+                                      mutation.busy || m === s.items.length - 1
+                                    }
+                                    aria-label={`Move item ${i.title} down`}
+                                    onClick={() =>
+                                      mutation.save(
+                                        `${path}/sections/${s.ref}/items/${i.ref}/order`,
+                                        { direction: 'DOWN' },
+                                      )
+                                    }
+                                  >
+                                    ↓
+                                  </button>
+                                  <button
+                                    className="admin-button secondary"
+                                    onClick={() =>
+                                      setItem({ section: s.ref, ref: i.ref })
+                                    }
+                                  >
+                                    Edit item
+                                  </button>
+                                </div>
+                              </li>
+                            ))}
+                          </ol>
+                          {!s.items.length && (
+                            <p className="admin-empty">
+                              No content yet. Add and configure the first lesson
+                              or activity.
+                            </p>
+                          )}
+                          <button
+                            className="admin-button secondary"
+                            onClick={() =>
+                              setStructure({ kind: 'item', section: s })
+                            }
+                          >
+                            Add lesson, PDF or activity
+                          </button>
+                        </div>
+                      )}
+                    </section>
+                  ))}
+                </div>
+                {!c.sections.length && (
+                  <section className="admin-card">
+                    <p>
+                      No curriculum sessions yet. Start your first session
+                      below.
+                    </p>
+                  </section>
+                )}
+                <button
+                  className="admin-button academic-add-section"
+                  onClick={() => setStructure({ kind: 'section' })}
+                >
+                  Add session
+                </button>
+              </>
+            </section>
+            {courseSections
+              .filter(
+                ({ key }) =>
+                  !['overview', 'curriculum'].includes(key) &&
+                  (key !== 'certificates' || certificates) &&
+                  (key !== 'marketplace' ||
+                    permissions.includes('MARKETPLACE_MANAGE')),
+              )
+              .map(({ key }) => (
+                <div
+                  id={`course-${key}`}
+                  key={key}
+                  className="course-context-stack"
+                >
+                  <CourseContext
+                    course={c}
+                    section={key}
+                    onOpenItem={setItem}
+                    onSectionChange={focusSection}
+                  />
+                </div>
+              ))}
+          </div>
           {courseEditor && (
             <CourseEditor
               initial={c}

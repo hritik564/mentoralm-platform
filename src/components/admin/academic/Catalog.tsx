@@ -1,13 +1,14 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { adminHref } from '@/lib/platform/domains';
-import { useAdminData } from '../client';
+import { adminRequest, useAdminData } from '../client';
 import { State, Table, Pager, Pill, Tabs } from '../Primitives';
 import { useAdminCreateDialog } from '../useCreateDialog';
 import { TitleEditor, CourseEditor, Field } from './forms';
 import type { Courses, Activities, Banks, Choices } from './types';
+import type { Builder } from './types';
 export function AcademicWorkspace({
   initialProgram = '',
 }: {
@@ -160,9 +161,9 @@ export function AcademicActivities({
         </div>
       </div>
       {assignments ? (
-        <ActivityList assignments />
+        <SessionAssignmentWorkspace />
       ) : (
-        <Tabs labels={['Activities', 'Question Banks']}>
+        <Tabs variant="stacked" labels={['Activities', 'Question Banks']}>
           {(tab) =>
             tab === 'Activities' ? <ActivityList /> : <QuestionBankList />
           }
@@ -171,6 +172,161 @@ export function AcademicActivities({
     </>
   );
 }
+
+function SessionAssignmentWorkspace() {
+  const [page, setPage] = useState(1);
+  const [refresh, setRefresh] = useState(0);
+  const [state, setState] = useState<{
+    loading: boolean;
+    page: number;
+    error?: string;
+    courses: Builder[];
+    total: number;
+  }>({ loading: true, page: 0, courses: [], total: 0 });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const catalog = await adminRequest<Courses>(
+          `academic/courses?page=${page}`,
+          undefined,
+          controller.signal,
+        );
+        const courses = await Promise.all(
+          catalog.rows.map((row) =>
+            adminRequest<Builder>(
+              `academic/courses/${encodeURIComponent(row.ref)}`,
+              undefined,
+              controller.signal,
+            ),
+          ),
+        );
+        if (!controller.signal.aborted)
+          setState({ loading: false, page, courses, total: catalog.total });
+      } catch (error) {
+        if (!controller.signal.aborted)
+          setState({
+            loading: false,
+            page,
+            courses: [],
+            total: 0,
+            error:
+              error instanceof Error
+                ? error.message
+                : 'Unable to load curriculum Sessions.',
+          });
+      }
+    })();
+    return () => controller.abort();
+  }, [page, refresh]);
+
+  const reload = () => setRefresh((current) => current + 1);
+  const sessions = state.courses.flatMap((course) =>
+    course.sections.map((section) => ({ course, section })),
+  );
+  return (
+    <>
+      <div className="admin-page-heading">
+        <div>
+          <h2>Session assignments</h2>
+          <p>Manage curriculum quizzes from the Session they belong to.</p>
+        </div>
+        <Link
+          className="admin-button secondary"
+          href={adminHref('/admin/submissions')}
+        >
+          Assignment reviews
+        </Link>
+      </div>
+      <State
+        loading={state.loading || state.page !== page}
+        error={state.page === page ? state.error : undefined}
+        reload={reload}
+      />
+      {!state.loading && state.page === page && !state.error && (
+        <>
+          {sessions.length ? (
+            <div className="learning-context-list">
+              {state.courses.map((course) =>
+                course.sections.map((section, index) => {
+                  const quizzes = section.items.filter(
+                    (item) => item.type === 'QUIZ',
+                  );
+                  const quiz = quizzes[0];
+                  const sessionUrl = `${adminHref(`/admin/courses/${course.ref}`)}?${new URLSearchParams({ session: section.ref, sessionTab: 'Teaching Content', ...(quiz ? { section: section.ref, item: quiz.ref } : {}) })}`;
+                  return (
+                    <section
+                      className="admin-card learning-context-panel"
+                      key={`${course.ref}:${section.ref}`}
+                    >
+                      <div className="learning-context-heading">
+                        <div>
+                          <p className="academic-eyebrow">
+                            {course.programTitle || 'Independent Course'} ·{' '}
+                            {course.title}
+                          </p>
+                          <h3>
+                            Session {index + 1}: {section.title}
+                          </h3>
+                          <div className="learning-context-meta">
+                            <Pill>
+                              {section.published
+                                ? 'SESSION PUBLISHED'
+                                : 'SESSION DRAFT'}
+                            </Pill>
+                            <Pill tone={quiz?.published ? 'good' : 'neutral'}>
+                              {quiz
+                                ? quiz.published
+                                  ? 'QUIZ PUBLISHED'
+                                  : 'QUIZ DRAFT'
+                                : 'NEEDS ASSIGNMENT'}
+                            </Pill>
+                          </div>
+                        </div>
+                        <Link
+                          className="admin-button secondary"
+                          href={sessionUrl}
+                        >
+                          {quiz ? 'Edit Assignment' : 'Create Assignment'}
+                        </Link>
+                      </div>
+                      {quiz && <p>{quiz.title} · student quiz activity</p>}
+                      {section.items.some(
+                        (item) => item.type === 'ASSIGNMENT',
+                      ) && (
+                        <p className="admin-muted">
+                          This Session also has a separate written/file
+                          submission activity. It is not treated as a quiz.
+                        </p>
+                      )}
+                    </section>
+                  );
+                }),
+              )}
+            </div>
+          ) : (
+            <section className="admin-card admin-empty">
+              <h3>No curriculum Sessions yet</h3>
+              <p>
+                Create curriculum Sessions in Courses before adding Session
+                quizzes.
+              </p>
+              <Link
+                className="admin-button secondary"
+                href={adminHref('/admin/courses')}
+              >
+                Browse Courses
+              </Link>
+            </section>
+          )}
+          <Pager page={page} total={state.total} onPage={setPage} />
+        </>
+      )}
+    </>
+  );
+}
+
 function ActivityList({ assignments = false }: { assignments?: boolean }) {
   const [q, setQ] = useState(''),
     [page, setPage] = useState(1),
@@ -207,9 +363,6 @@ function ActivityList({ assignments = false }: { assignments?: boolean }) {
           )}
           <button className="admin-button secondary">Search</button>
         </form>
-        <Link className="admin-button" href={adminHref('/admin/courses')}>
-          Open Course Builder
-        </Link>
       </div>
       <State {...list} />
       {list.data && (

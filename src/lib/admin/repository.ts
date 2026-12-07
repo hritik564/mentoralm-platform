@@ -327,6 +327,7 @@ export class AdminRepository extends AdminOperations {
         },
         sessions: {
           include: {
+            liveAccess: { select: { timezone: true } },
             instructor: { select: { clerkUserId: true } },
             item: { select: { title: true } },
             curriculumSession: {
@@ -380,6 +381,7 @@ export class AdminRepository extends AdminOperations {
       courseRef: b.courseId ? handle('course', b.courseId) : null,
       programRef: b.programId ? handle('program', b.programId) : null,
       scope: b.course?.title || b.program?.title || 'Unscoped',
+      timezone: b.timezone,
       starts: b.startsAt?.toISOString() || null,
       ends: b.endsAt?.toISOString() || null,
       access: b.lmsAccessEnabled,
@@ -415,6 +417,7 @@ export class AdminRepository extends AdminOperations {
         status: s.status,
         starts: s.startsAt.toISOString(),
         ends: s.endsAt.toISOString(),
+        timezone: s.liveAccess?.timezone || b.timezone || 'UTC',
         curriculumSession: s.curriculumSession?.title || null,
         completedAt: s.completedAt?.toISOString() || null,
         resourcesDueAt: s.completedAt
