@@ -1,8 +1,18 @@
 import Image from 'next/image';
 // Both crops display the original official JPEG, without replacement lettering or recoloring.
-export function Brand({ href = '#top' }: { href?: string }) {
+export function Brand({
+  href = '#top',
+  className = '',
+}: {
+  href?: string;
+  className?: string;
+}) {
   return (
-    <a href={href} className="brand" aria-label="MentoraLM home">
+    <a
+      href={href}
+      className={`brand ${className}`.trim()}
+      aria-label="MentoraLM home"
+    >
       <span className="brand__mark" aria-hidden="true">
         <Image
           src="/brand/mentoralm-logo.jpeg"

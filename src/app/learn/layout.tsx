@@ -13,6 +13,7 @@ import '@/styles/lms-account.css';
 import '@/styles/lms-auth.css';
 import '@/styles/product-system.css';
 import '@/styles/lms-mobile.css';
+import '@/styles/lms-consolidated.css';
 import { LmsAuthFrame } from '@/components/lms/LmsAuthFrame';
 import { LmsAccessUnavailable } from '@/components/lms/LmsAccessUnavailable';
 import { lmsAuthReturn } from '@/lib/auth/lms-entry';

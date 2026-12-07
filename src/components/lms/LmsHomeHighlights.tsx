@@ -102,7 +102,7 @@ function RecordingsPreview() {
           <strong>{recording.recordingTitle || recording.title}</strong>
           <span>{recording.batch}</span>
           <ProductButton
-            href={`${lmsHref('/learn/lectures')}#recording-library`}
+            href={`${lmsHref('/learn/schedule')}#recording-library`}
             size="medium"
             endIcon={<span>→</span>}
           >
@@ -205,7 +205,7 @@ export function LmsHomeHighlights({
           <div className="lms-b-empty">
             <p>No upcoming class scheduled.</p>
             <ProductButton
-              href={`${lmsHref('/learn/lectures')}#live-classes`}
+              href={lmsHref('/learn/schedule')}
               endIcon={<span>→</span>}
             >
               View class schedule

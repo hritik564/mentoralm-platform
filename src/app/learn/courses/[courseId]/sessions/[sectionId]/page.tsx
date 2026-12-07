@@ -56,7 +56,7 @@ export default async function SessionPage({
         });
 
         return (
-          <main className="lms-session-page">
+          <div className="lms-session-page">
             <header className="lms-session-heading">
               <div>
                 <Link
@@ -99,8 +99,7 @@ export default async function SessionPage({
               className="lms-session-description"
               aria-labelledby="lms-session-description-title"
             >
-              <p className="lms-eyebrow">About this session</p>
-              <h2 id="lms-session-description-title">Session details</h2>
+              <h2 id="lms-session-description-title">About This Session</h2>
               {section.description ? (
                 <p className="lms-session-description__copy">
                   {section.description}
@@ -126,7 +125,7 @@ export default async function SessionPage({
                 </ul>
               ) : null}
               <ProductButton
-                href={lmsHref('/learn/lectures') + '#live-classes'}
+                href={lmsHref('/learn/schedule')}
                 variant="secondary"
                 size="medium"
                 className="lms-session-schedule-action"
@@ -150,6 +149,27 @@ export default async function SessionPage({
                 emptyMessage="Not available"
                 showFileNames
               />
+            </section>
+
+            <section
+              className="lms-session-support"
+              aria-labelledby="lms-session-support-title"
+            >
+              <div>
+                <p className="lms-eyebrow">Need help?</p>
+                <h2 id="lms-session-support-title">Contact Support</h2>
+                <p>
+                  Session-linked ticket context is not available yet. The Help
+                  Center can handle general support requests.
+                </p>
+              </div>
+              <ProductButton
+                href={lmsHref('/learn/support')}
+                variant="secondary"
+                size="medium"
+              >
+                Open Help Center
+              </ProductButton>
             </section>
 
             <nav
@@ -183,7 +203,7 @@ export default async function SessionPage({
                 <span />
               )}
             </nav>
-          </main>
+          </div>
         );
       }}
     />

@@ -179,7 +179,7 @@ function Outline({
                       </small>
                     </span>
                     {item.type === 'LIVE_SESSION' && (
-                      <Link href={`${lmsHref('/learn/lectures')}#live-classes`}>
+                      <Link href={lmsHref('/learn/schedule')}>
                         View class schedule
                       </Link>
                     )}

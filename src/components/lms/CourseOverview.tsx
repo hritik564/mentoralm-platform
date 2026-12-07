@@ -72,9 +72,7 @@ function SessionItems({
                   <a href="#lms-b-course-resources">{item.title}</a>
                 )
               ) : liveSession ? (
-                <Link href={`${lmsHref('/learn/lectures')}#live-classes`}>
-                  {item.title}
-                </Link>
+                <Link href={lmsHref('/learn/schedule')}>{item.title}</Link>
               ) : (
                 <strong>{item.title}</strong>
               )}
@@ -114,12 +112,12 @@ export function CourseOverview({
     <div className="lms-checkpoint-b lms-b-course">
       <ProductButton
         className="lms-b-back"
-        href={lmsHref('/learn/lectures')}
+        href={lmsHref('/learn')}
         variant="outline"
         size="small"
         startIcon={<span>←</span>}
       >
-        All courses
+        Dashboard
       </ProductButton>
       <header className="lms-b-course-hero">
         <span className="lms-b-eyebrow">{course.program || 'My learning'}</span>

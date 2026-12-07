@@ -5,7 +5,6 @@ import { requireStudentIdentity } from '@/lib/auth/session';
 import {
   getLmsIdentity,
   getLearningRepository,
-  getDiscussions,
   getAcademics,
 } from '@/lib/lms/services';
 import { LmsBoundary } from '@/components/lms/LmsBoundary';
@@ -28,20 +27,18 @@ export default async function LmsHome() {
         const user = await requireStudentIdentity();
         const student = await getCurrentStudent();
         const identity = await getLmsIdentity();
-        const [courses, classes, discussion, registrationPending] =
-          await Promise.all([
-            (await getLearningRepository()).courses(),
-            new LiveClasses(
-              getDatabase(),
-              student.id,
-              undefined,
-              clerkDirectory,
-            ).list(),
-            (await getDiscussions()).workspace(),
-            new SchoolRegistration(getDatabase()).hasPendingStudentApplication(
-              student.id,
-            ),
-          ]);
+        const [courses, classes, registrationPending] = await Promise.all([
+          (await getLearningRepository()).courses(),
+          new LiveClasses(
+            getDatabase(),
+            student.id,
+            undefined,
+            clerkDirectory,
+          ).list(),
+          new SchoolRegistration(getDatabase()).hasPendingStudentApplication(
+            student.id,
+          ),
+        ]);
         const nextClass = nextLiveClass(classes);
         const tasks = await (await getAcademics()).assignments.list();
         return (
@@ -86,31 +83,6 @@ export default async function LmsHome() {
                 batches={
                   <LmsSectionCard title="Your batches" icon="learn">
                     <BatchList batches={identity.batches} />
-                  </LmsSectionCard>
-                }
-                discussions={
-                  <LmsSectionCard
-                    title="Recent discussions"
-                    icon="chat"
-                    action={
-                      <Link href={lmsHref('/learn/discussions')}>
-                        View all →
-                      </Link>
-                    }
-                  >
-                    {discussion.threads.length ? (
-                      discussion.threads.slice(0, 3).map((t) => (
-                        <p className="lms-home-thread" key={t.id}>
-                          <Link href={lmsHref(`/learn/discussions/${t.id}`)}>
-                            {t.title}
-                          </Link>
-                          {t.course.title}
-                          {t.batch ? ` · ${t.batch.name}` : ''}
-                        </p>
-                      ))
-                    ) : (
-                      <p>No discussions in your courses yet.</p>
-                    )}
                   </LmsSectionCard>
                 }
                 support={

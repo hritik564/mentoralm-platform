@@ -42,7 +42,8 @@
 .lms-session-recording,
 .lms-session-player-empty,
 .lms-session-description,
-.lms-session-resources {
+.lms-session-resources,
+.lms-session-support {
   min-width: 0;
   padding: clamp(18px, 3vw, 30px);
   border: 1px solid var(--lms-border);
@@ -106,7 +107,7 @@
 .lms-session-resources .lms-resource-filename {
   margin-top: 4px;
   color: var(--lms-muted);
-  font-size: 13px;
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
 .lms-session-description > p:not(.lms-eyebrow) {
@@ -168,7 +169,8 @@
   .lms-session-recording,
   .lms-session-player-empty,
   .lms-session-description,
-  .lms-session-resources {
+  .lms-session-resources,
+  .lms-session-support {
     padding: 18px;
     border-radius: 16px;
   }
