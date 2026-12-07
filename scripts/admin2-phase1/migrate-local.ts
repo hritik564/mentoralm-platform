@@ -4,59 +4,28 @@ import { execFileSync } from 'node:child_process';
 import { localSeedUrl } from '../lms-owner/safety';
 import { verifyReleaseManifest } from '../production/manifest';
 import {
+  assertAdmin2MigrationBaseline,
+  assertApprovedAdmin2PendingMigrations,
+  assertLocalDevelopmentEnvironment,
+  validateLoopbackDatabaseUrl,
+} from './guard';
+import {
   migrationsReady,
   type MigrationRow,
 } from '../../src/lib/production/readiness';
 
 const target = process.argv[2];
-const allowedAdmin2Migrations = new Set([
-  '20261207150000_admin2_phase1_batch_sessions',
-  '20261207170000_admin2_phase1_batch_enrollment',
-]);
 const callerEnvironment = process.env.NODE_ENV;
 loadEnvConfig(process.cwd(), true);
 
 function loopbackDatabaseUrl(value: string | undefined, name: string) {
-  let url: URL;
-  try {
-    url = new URL(value || '');
-  } catch {
-    throw Error(`${name} is not a local PostgreSQL URL.`);
-  }
-  const host = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
-  if (
-    !host ||
-    !['postgres:', 'postgresql:'].includes(url.protocol) ||
-    url.port !== '5433' ||
-    decodeURIComponent(url.pathname.slice(1)) !== name ||
-    url.hash ||
-    [...url.searchParams].some(
-      ([key, value]) => key !== 'schema' || value !== 'public',
-    )
-  )
-    throw Error(`${name} must use the isolated loopback PostgreSQL target.`);
-  return url.toString();
+  return validateLoopbackDatabaseUrl(value, name);
 }
 
 function connectionFor(name: string) {
   if (target !== 'dev' && target !== 'test')
     throw Error('Specify exactly one supported local target: dev or test.');
-  if (
-    process.env.MENTORALM_ENV !== 'local' ||
-    callerEnvironment !== 'development' ||
-    process.env.REPLIT_DEPLOYMENT === '1' ||
-    process.env.CI ||
-    process.env.VERCEL ||
-    process.env.NETLIFY ||
-    process.env.RENDER ||
-    process.env.FLY_APP_NAME
-  )
-    throw Error('Local Development environment required.');
-  if (
-    !process.env.CLERK_SECRET_KEY?.startsWith('sk_test_') ||
-    !process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.startsWith('pk_test_')
-  )
-    throw Error('Clerk Development configuration required.');
+  assertLocalDevelopmentEnvironment(process.env, callerEnvironment);
   if (name === 'mentoralm_dev')
     return loopbackDatabaseUrl(
       localSeedUrl({ ...process.env, NODE_ENV: callerEnvironment }),
@@ -93,6 +62,10 @@ async function main() {
     ).rows;
     if (!migrationsReady(before, false))
       throw Error('Migration history is not an approved prefix.');
+    const appliedCount = before.filter(
+      (row) => !row.rolled_back_at && row.finished_at,
+    ).length;
+    assertAdmin2MigrationBaseline(appliedCount, manifestCount);
     const pending = (
       await import('../../src/lib/production/migrations')
     ).migrationManifest.filter(
@@ -101,11 +74,9 @@ async function main() {
           (row) => !row.rolled_back_at && row.migration_name === migration.name,
         ),
     );
-    if (
-      pending.length > 2 ||
-      pending.some((migration) => !allowedAdmin2Migrations.has(migration.name))
-    )
-      throw Error('Only approved Admin 2.0 Phase 1 migrations may be pending.');
+    assertApprovedAdmin2PendingMigrations(
+      pending.map((migration) => migration.name),
+    );
     if (pending.length) {
       execFileSync(
         process.execPath,
