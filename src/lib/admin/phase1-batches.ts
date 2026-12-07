@@ -32,6 +32,7 @@ const batchWizardInput = z
     timezone: z.string().min(1).max(80),
     startsAt: z.string().length(16).nullable(),
     endsAt: z.string().length(16).nullable(),
+    seatLimit: z.number().int().min(1).max(10000).nullable().default(null),
     instructorIds: z.array(id).max(20),
     schedules: z
       .array(
@@ -195,6 +196,7 @@ export class AdminPhase1Batches {
         status: batch.status,
         startsAt: batch.startsAt?.toISOString() || null,
         endsAt: batch.endsAt?.toISOString() || null,
+        seatLimit: batch.seatLimit,
         students: batch._count.memberships,
         instructors: batch.instructors.length,
         schedules: batch.sessions.map((session) => {
@@ -255,7 +257,11 @@ export class AdminPhase1Batches {
       });
       await tx.batch.update({
         where: { id },
-        data: { timezone: data.timezone, schoolName: null },
+        data: {
+          timezone: data.timezone,
+          schoolName: null,
+          seatLimit: data.seatLimit,
+        },
       });
       for (const instructorId of data.instructorIds)
         await persistBatchInstructor(tx, this.actorId, id, {

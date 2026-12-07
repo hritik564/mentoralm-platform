@@ -41,7 +41,7 @@
     "test:admin-owner": "playwright test --config=playwright.admin-owner.config.ts",
     "test:roles:domain": "NODE_OPTIONS=--conditions=react-server tsx --test tests/admin-roles-domain.test.ts tests/admin-roles-migration.test.ts",
     "test:a2:domain": "NODE_OPTIONS=--conditions=react-server tsx --test tests/admin-a2-domain.test.ts",
-    "test:admin2-phase1:domain": "NODE_OPTIONS=--conditions=react-server tsx --test tests/admin-a2-domain.test.ts tests/admin2-phase1-batches.test.ts",
+    "test:admin2-phase1:domain": "NODE_OPTIONS=--conditions=react-server tsx --test tests/admin-a2-domain.test.ts tests/admin2-phase1-batches.test.ts tests/admin2-phase1-enrollment.test.ts",
     "test:a2": "playwright test --config=playwright.admin-a2.config.ts",
     "dev:academic-media-reconcile": "NODE_OPTIONS=--conditions=react-server tsx scripts/admin-owner/reconcile-media.ts",
     "test:a3:domain": "NODE_OPTIONS=--conditions=react-server tsx --test tests/admin-a3-domain.test.ts tests/admin-a3-migration.test.ts",

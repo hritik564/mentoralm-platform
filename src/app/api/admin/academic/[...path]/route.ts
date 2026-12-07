@@ -16,6 +16,7 @@ import { AdminOperations } from '@/lib/admin/operations';
 import { multipartBody } from '@/lib/storage/submissions';
 import { privateUploadsEnabled } from '@/lib/platform/private-uploads';
 import { privateFileResponse } from '@/lib/storage/private-files';
+import { AdminBatchEnrollment } from '@/lib/admin/batch-enrollment';
 export const dynamic = 'force-dynamic';
 async function handler(
   request: Request,
@@ -30,6 +31,11 @@ async function handler(
       await repo.authorize();
       const [area, ref, sub, subref, nested, itemref, action] = path,
         q = Object.fromEntries(new URL(request.url).searchParams);
+      const batchEnrollment = new AdminBatchEnrollment(
+        db,
+        actor.id,
+        clerkDirectory,
+      );
       const courseId =
         area === 'courses' && ref && ref !== 'wizard'
           ? adminId('course', ref)
@@ -74,6 +80,8 @@ async function handler(
               clerkDirectory,
             ).workspace(adminId('course', ref)),
           );
+        if (path.length === 3 && area === 'batches' && sub === 'enrollment')
+          return privateJson(await batchEnrollment.summary(ref));
         if (path.length === 2 && area === 'banks')
           return privateJson(await repo.bank(adminId('bank', ref), q));
         if (path.length === 6 && itemId)
@@ -199,10 +207,57 @@ async function handler(
           ),
         );
       }
-      const raw = await requestBody(request);
+      const raw = await requestBody(
+        request,
+        area === 'batches' &&
+          sub === 'enrollment' &&
+          (subref === 'csv-preview' || subref === 'csv-confirm')
+          ? 65536
+          : 16384,
+      );
       if (!raw || typeof raw !== 'object' || Array.isArray(raw))
         throw new StudentError('INVALID_INPUT');
       const draft = raw as Record<string, unknown>;
+      if (area === 'batches' && path.length === 4 && sub === 'enrollment') {
+        const batchRef = ref;
+        if (subref === 'existing')
+          return privateJson(
+            await batchEnrollment.addExisting(
+              batchRef,
+              (draft as { studentRefs?: unknown }).studentRefs,
+            ),
+          );
+        if (subref === 'csv-preview') {
+          const preview = await batchEnrollment.previewCsv(
+            batchRef,
+            (draft as { csv?: unknown }).csv,
+          );
+          return privateJson(
+            preview.map((row) => ({
+              ...row,
+              userId: row.userId ? adminHandle('student', row.userId) : null,
+            })),
+          );
+        }
+        if (subref === 'csv-confirm')
+          return privateJson(
+            await batchEnrollment.confirmCsv(
+              batchRef,
+              (draft as { csv?: unknown }).csv,
+            ),
+          );
+        if (subref === 'link')
+          return privateJson(
+            await batchEnrollment.createLink(
+              batchRef,
+              draft.mode,
+              draft.expiresAt,
+            ),
+          );
+        if (subref === 'revoke-link')
+          return privateJson(await batchEnrollment.revokeLink(batchRef));
+        throw new StudentError('NOT_FOUND');
+      }
       let id: string,
         kind: 'program' | 'course' | 'section' | 'item' | 'bank' | 'question';
       if (area === 'programs' && path.length <= 2) {

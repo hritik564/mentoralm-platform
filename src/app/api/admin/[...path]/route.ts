@@ -14,6 +14,7 @@ import { sameOrigin } from '@/lib/production/origin';
 import { maxPrivateVideoBytes } from '@/lib/storage/object-storage';
 import { Readable } from 'node:stream';
 import { privateUploadsEnabled } from '@/lib/platform/private-uploads';
+import { AdminBatchEnrollment } from '@/lib/admin/batch-enrollment';
 export const dynamic = 'force-dynamic';
 async function handler(
   request: Request,
@@ -178,12 +179,16 @@ async function handler(
           return privateJson({ ref: adminHandle('batch', id) });
         }
         const id = adminId('batch', ref);
-        if (path.length === 3 && action === 'memberships')
-          await repo.membership(id, {
-            ...draft,
-            userId: map(draft.userId, 'student'),
-          });
-        else if (path.length === 3 && action === 'instructors')
+        if (path.length === 3 && action === 'memberships') {
+          const userId = map(draft.userId, 'student');
+          if (draft.status === 'ACTIVE' && typeof userId === 'string')
+            await new AdminBatchEnrollment(
+              db,
+              actor.id,
+              clerkDirectory,
+            ).addExisting(ref, [adminHandle('student', userId)]);
+          else await repo.membership(id, { ...draft, userId });
+        } else if (path.length === 3 && action === 'instructors')
           await repo.instructor(id, {
             ...draft,
             instructorId: map(draft.instructorId, 'instructor'),

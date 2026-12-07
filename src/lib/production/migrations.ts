@@ -150,4 +150,9 @@ export const migrationManifest = [
     checksum:
       '4270d4d72bb16a7d6292cc1572fdb61d5554fd851260943400e0e67f5b22f469',
   },
+  {
+    name: '20261207170000_admin2_phase1_batch_enrollment',
+    checksum:
+      'd30642e641cf11da2da8f8d93d79b57001e58b476d6b70106735f9b1b5361fb8',
+  },
 ] as const;

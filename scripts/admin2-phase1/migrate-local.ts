@@ -9,7 +9,10 @@ import {
 } from '../../src/lib/production/readiness';
 
 const target = process.argv[2];
-const migrationName = '20261207150000_admin2_phase1_batch_sessions';
+const allowedAdmin2Migrations = new Set([
+  '20261207150000_admin2_phase1_batch_sessions',
+  '20261207170000_admin2_phase1_batch_enrollment',
+]);
 const callerEnvironment = process.env.NODE_ENV;
 loadEnvConfig(process.cwd(), true);
 
@@ -99,10 +102,10 @@ async function main() {
         ),
     );
     if (
-      pending.length > 1 ||
-      (pending.length === 1 && pending[0].name !== migrationName)
+      pending.length > 2 ||
+      pending.some((migration) => !allowedAdmin2Migrations.has(migration.name))
     )
-      throw Error('Only the Admin 2.0 Phase 1 migration may be pending.');
+      throw Error('Only approved Admin 2.0 Phase 1 migrations may be pending.');
     if (pending.length) {
       execFileSync(
         process.execPath,
