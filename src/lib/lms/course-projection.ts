@@ -16,7 +16,9 @@ export function outlineSelect(userId: string) {
       where: { published: true },
       orderBy: { position: 'asc' as const },
       select: {
+        id: true,
         title: true,
+        description: true,
         position: true,
         batchSessions: {
           where: {
@@ -51,6 +53,7 @@ export function outlineSelect(userId: string) {
             },
           },
         },
+        _count: { select: { batchSessions: true } },
         items: {
           where: { published: true },
           orderBy: { position: 'asc' as const },
@@ -186,7 +189,9 @@ export function projectCourse(record: OutlineRecord) {
       };
     });
     return {
+      id: section.id,
       title: section.title,
+      description: section.description,
       position: section.position,
       schedules: section.batchSessions
         .filter(
@@ -210,6 +215,9 @@ export function projectCourse(record: OutlineRecord) {
             !!schedule.recording.publishedAt,
         })),
       items,
+      hasLiveSession:
+        items.some((item) => item.type === 'LIVE_SESSION') ||
+        section._count.batchSessions > 0,
       progress: itemProgress(items),
     };
   });

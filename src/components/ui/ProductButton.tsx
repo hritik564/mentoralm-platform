@@ -11,6 +11,9 @@ type CommonProps = {
   loading?: boolean;
   startIcon?: ReactNode;
   endIcon?: ReactNode;
+  'aria-haspopup'?: ButtonHTMLAttributes<HTMLButtonElement>['aria-haspopup'];
+  'aria-expanded'?: ButtonHTMLAttributes<HTMLButtonElement>['aria-expanded'];
+  'aria-controls'?: ButtonHTMLAttributes<HTMLButtonElement>['aria-controls'];
 };
 type IconLabel =
   | { iconOnly?: false; 'aria-label'?: string }
@@ -42,6 +45,9 @@ export function ProductButton(props: ProductButtonProps) {
     endIcon,
     iconOnly = false,
     disabled = false,
+    'aria-haspopup': ariaHasPopup,
+    'aria-expanded': ariaExpanded,
+    'aria-controls': ariaControls,
   } = props;
   const classes = [
     'product-button',
@@ -82,6 +88,9 @@ export function ProductButton(props: ProductButtonProps) {
         aria-label={props['aria-label']}
         aria-busy={loading || undefined}
         aria-disabled={unavailable || undefined}
+        aria-haspopup={ariaHasPopup}
+        aria-expanded={ariaExpanded}
+        aria-controls={ariaControls}
         tabIndex={unavailable ? -1 : undefined}
         onClick={unavailable ? (event) => event.preventDefault() : undefined}
       >
@@ -97,6 +106,9 @@ export function ProductButton(props: ProductButtonProps) {
       className={classes}
       aria-label={button['aria-label']}
       aria-busy={loading || undefined}
+      aria-haspopup={ariaHasPopup}
+      aria-expanded={ariaExpanded}
+      aria-controls={ariaControls}
       disabled={disabled || loading}
       onClick={button.onClick}
       form={button.form}

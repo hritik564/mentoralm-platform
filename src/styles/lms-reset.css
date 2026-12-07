@@ -620,14 +620,14 @@
 .l2-lesson-actions > div {
   gap: 8px;
 }
-.l2-lesson-actions button,
+.l2-lesson-actions button:not(.product-button),
 .l3-form button,
 .l3-attempt button {
   background: var(--lms-action-bg, #662bd0);
   color: var(--lms-action-ink, #f5f1ff);
   border-color: var(--lms-border-tone, #8854ce);
 }
-.l2-lesson-actions a {
+.l2-lesson-actions a:not(.product-button) {
   background: var(--lms-raised, #182139);
 }
 .l2-feedback:empty {

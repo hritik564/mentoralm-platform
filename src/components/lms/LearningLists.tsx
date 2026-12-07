@@ -96,8 +96,10 @@ export function LearningCourses({ courses }: { courses: LearningCourse[] }) {
 }
 export function LearningResources({
   resources,
+  emptyMessage,
 }: {
   resources: Awaited<ReturnType<LearningRepository['resources']>>;
+  emptyMessage?: string;
 }) {
   const [search, setSearch] = useState(''),
     [section, setSection] = useState(''),
@@ -154,7 +156,11 @@ export function LearningResources({
       {visible.length ? (
         <ul className="lms-dense-list">
           {visible.map((resource) => (
-            <li className="lms-learning-row" key={resource.id}>
+            <li
+              className="lms-learning-row"
+              key={resource.id}
+              id={`resource-${resource.id}`}
+            >
               <span className="lms-row-icon">
                 <LmsIcon name="resource" />
               </span>
@@ -195,8 +201,8 @@ export function LearningResources({
         </ul>
       ) : (
         <p className="lms-empty">
-          No learning resources available yet. Course materials shared with you
-          will appear here.
+          {emptyMessage ||
+            'No learning resources available yet. Course materials shared with you will appear here.'}
         </p>
       )}
     </>

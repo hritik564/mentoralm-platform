@@ -53,8 +53,6 @@
   white-space: normal;
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    color 140ms ease,
     border-color 140ms ease,
     box-shadow 140ms ease,
     transform 140ms ease;
@@ -77,9 +75,10 @@
 }
 .product-button--primary {
   color: #fff !important;
-  background: linear-gradient(110deg, #2477f0 0%, #1498df 55%, #10b9dc 100%);
+  /* Keep the blue-to-cyan brand gradient while meeting AA contrast for white text. */
+  background: linear-gradient(110deg, #1760c6 0%, #087f9e 100%);
   box-shadow:
-    0 5px 14px rgb(36 119 240 / 22%),
+    0 5px 14px rgb(23 96 198 / 22%),
     inset 0 1px rgb(255 255 255 / 30%);
 }
 .product-button--secondary {

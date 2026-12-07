@@ -79,8 +79,11 @@ test('progress excludes optional, absent lesson metadata and future types; next 
   );
   const sections = [
     {
+      id: 'sectionOne',
       title: 'One',
+      description: null,
       position: 1,
+      hasLiveSession: false,
       items: [item, { ...item, id: 'b', lastAccessedAt: '2026-01-01' }],
     },
   ];
@@ -99,6 +102,10 @@ test('progress excludes optional, absent lesson metadata and future types; next 
   assert.equal(
     lmsInternalPath('/courses/courseA/lessons/lessonB'),
     '/learn/courses/courseA/lessons/lessonB',
+  );
+  assert.equal(
+    lmsInternalPath('/courses/courseA/sessions/sectionB'),
+    '/learn/courses/courseA/sessions/sectionB',
   );
 });
 test('private delivery validates MIME, ranges, download permission and traversal without exposing paths', async () => {
@@ -325,7 +332,67 @@ test(
       await t.test(
         'LMS resources are scoped separately and media metadata never enters student projections',
         async () => {
-          assert.equal((await repo.resources()).length, 1);
+          await db.learningItem.create({
+            data: {
+              sectionId: f.section.id,
+              title: 'Live session context',
+              type: 'LIVE_SESSION',
+              position: 99,
+              published: true,
+            },
+          });
+          const separateSection = await db.section.create({
+            data: {
+              courseId: f.course.id,
+              title: 'Course reference materials',
+              position: 99,
+              published: true,
+            },
+          });
+          const separateResource = await db.learningItem.create({
+            data: {
+              sectionId: separateSection.id,
+              title: 'Course reference PDF',
+              type: 'RESOURCE',
+              position: 1,
+              published: true,
+            },
+          });
+          await db.learningResource.create({
+            data: {
+              itemId: separateResource.id,
+              mimeType: 'application/pdf',
+              fileName: 'course-reference.pdf',
+            },
+          });
+          assert.equal((await repo.resources()).length, 2);
+          assert.equal(
+            (await repo.resources(f.course.id, f.section.id)).length,
+            1,
+          );
+          assert.equal(
+            (await repo.resources(f.course.id, separateSection.id)).length,
+            1,
+          );
+          assert.equal(
+            (await repo.resources(f.course.id, 'missing-section')).length,
+            0,
+          );
+          assert.equal(
+            (await repo.course(f.course.id)).sections[0].hasLiveSession,
+            true,
+          );
+          const authorizedResource = await repo.resourceMedia(
+            f.course.id,
+            f.resource.id,
+          );
+          const resourceResponse = await privateFileResponse(
+            new Request('http://local.test/resource'),
+            authorizedResource,
+            root,
+          );
+          assert.equal(resourceResponse.status, 200);
+          assert.match(await resourceResponse.text(), /fixture/);
           assert.equal((await other.resources()).length, 0);
           await assert.rejects(other.resourceMedia(f.course.id, f.resource.id));
           assert.ok(await repo.media(f.course.id, f.video.id));

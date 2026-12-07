@@ -187,9 +187,10 @@ export class LearningRepository {
       downloadAllowed: record.downloadAllowed,
     };
   }
-  async resources(courseId?: string) {
+  async resources(courseId?: string, sectionId?: string) {
     await this.entitled();
     if (courseId) validId(courseId);
+    if (sectionId) validId(sectionId);
     const records = await this.db.learningResource.findMany({
       where: {
         item: {
@@ -198,6 +199,7 @@ export class LearningRepository {
           section: {
             published: true,
             ...(courseId ? { courseId } : {}),
+            ...(sectionId ? { id: sectionId } : {}),
             course: courseAccessWhere(this.actor.id),
           },
         },
@@ -213,6 +215,7 @@ export class LearningRepository {
             title: true,
             section: {
               select: {
+                id: true,
                 title: true,
                 course: { select: { id: true, title: true } },
               },
@@ -229,6 +232,7 @@ export class LearningRepository {
     });
     return records.map((r) => ({
       id: r.itemId,
+      sectionId: r.item.section.id,
       title: r.item.title,
       description: r.description,
       courseId: r.item.section.course.id,

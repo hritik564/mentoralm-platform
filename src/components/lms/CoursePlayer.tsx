@@ -5,6 +5,7 @@ import { LmsIcon } from './LmsPrimitives';
 import { useRouter } from 'next/navigation';
 import type { LearningCourse, LearningRepository } from '@/lib/lms/learning';
 import { lmsHref, learningItemHref } from '@/lib/platform/domains';
+import { ProductButton } from '@/components/ui/ProductButton';
 type Lesson = Awaited<ReturnType<LearningRepository['lesson']>>;
 export function ProgressLabel({
   progress,
@@ -56,6 +57,14 @@ function Outline({
       {course.sections.map((section) => (
         <section className="l2-outline-section" key={section.position}>
           <h3>{section.title}</h3>
+          <ProductButton
+            href={lmsHref(`/learn/courses/${course.id}/sessions/${section.id}`)}
+            variant="outline"
+            size="small"
+            className="l2-session-link"
+          >
+            Open session
+          </ProductButton>
           {section.schedules?.length ? (
             <ul className="l2-session-schedule" aria-label="Batch schedules">
               {section.schedules.map((schedule) => (
@@ -129,6 +138,30 @@ function Outline({
                         {item.required ? 'Required' : 'Optional'} ·{' '}
                         {item.lesson?.format.toLowerCase() ||
                           item.type.toLowerCase()}
+                      </small>
+                    </span>
+                  </Link>
+                ) : item.type === 'RESOURCE' ? (
+                  <Link
+                    prefetch={false}
+                    onClick={onSelect}
+                    href={
+                      section.hasLiveSession
+                        ? lmsHref(
+                            `/learn/courses/${course.id}/sessions/${section.id}`,
+                          )
+                        : lmsHref(`/learn/courses/${course.id}`)
+                    }
+                  >
+                    <span aria-hidden="true">
+                      <LmsIcon name="resource" />
+                    </span>
+                    <span>
+                      {item.title}
+                      <small>
+                        {section.hasLiveSession
+                          ? 'Published session material'
+                          : 'Course-wide resource'}
                       </small>
                     </span>
                   </Link>
@@ -215,13 +248,15 @@ function OutlineDrawer({
     >
       <header>
         <h2 id={id}>Course Outline</h2>
-        <button
-          type="button"
+        <ProductButton
+          variant="outline"
+          size="medium"
+          iconOnly
           onClick={onClose}
           aria-label="Close course outline"
         >
           ✕
-        </button>
+        </ProductButton>
       </header>
       <Outline course={course} current={current} onSelect={onClose} />
     </dialog>
@@ -322,16 +357,17 @@ export function CoursePlayer({
           }
         />
       </header>
-      <button
+      <ProductButton
         className="l2-outline-toggle"
-        type="button"
+        variant="outline"
+        size="medium"
         onClick={() => setDrawer(true)}
         aria-haspopup="dialog"
         aria-expanded={drawer}
         aria-controls={outlineId}
       >
         Course Outline
-      </button>
+      </ProductButton>
       <div className="l2-workspace">
         <article className="l2-content">
           {lesson ? (
@@ -344,54 +380,53 @@ export function CoursePlayer({
               <footer className="l2-lesson-actions">
                 <div>
                   {previous && (
-                    <Link
-                      prefetch={false}
+                    <ProductButton
                       href={lmsHref(
                         `/learn/courses/${course.id}/lessons/${previous.id}`,
                       )}
+                      variant="outline"
+                      size="medium"
                     >
-                      ← Previous
-                    </Link>
+                      ← Previous Session Item
+                    </ProductButton>
                   )}
                   {lesson.completed &&
                     course.progress.nextItem &&
                     course.progress.nextItem.id !== lesson.id &&
                     course.progress.nextItem.type !== 'LESSON' && (
-                      <Link
-                        prefetch={false}
+                      <ProductButton
                         href={learningItemHref(
                           course.id,
                           course.progress.nextItem,
                         )}
+                        variant="secondary"
+                        size="medium"
                       >
                         Next learning item: {course.progress.nextItem.title} →
-                      </Link>
+                      </ProductButton>
                     )}
                   {next && (
-                    <Link
-                      prefetch={false}
+                    <ProductButton
                       href={lmsHref(
                         `/learn/courses/${course.id}/lessons/${next.id}`,
                       )}
+                      variant="primary"
+                      size="medium"
                     >
                       Next →
-                    </Link>
+                    </ProductButton>
                   )}
                 </div>
-                <button
-                  type="button"
+                <ProductButton
                   onClick={complete}
-                  className={
-                    lesson.completed ? 'lms-complete-state' : undefined
-                  }
+                  variant={lesson.completed ? 'secondary' : 'primary'}
+                  size="medium"
+                  className="l2-complete-button"
                   disabled={saving || lesson.completed || !lesson.available}
+                  loading={saving}
                 >
-                  {lesson.completed
-                    ? '✓ Lesson completed'
-                    : saving
-                      ? 'Saving…'
-                      : 'Mark Complete'}
-                </button>
+                  {lesson.completed ? '✓ Lesson completed' : 'Mark Complete'}
+                </ProductButton>
               </footer>
               <p className="l2-feedback" role="status">
                 {feedback}

@@ -8,6 +8,7 @@ import '@/styles/lms.css';
 import '@/styles/lms-reset.css';
 import '@/styles/lms-theme.css';
 import '@/styles/lms-checkpoint-b.css';
+import '@/styles/lms-checkpoint-c.css';
 import '@/styles/lms-account.css';
 import '@/styles/lms-auth.css';
 import '@/styles/product-system.css';

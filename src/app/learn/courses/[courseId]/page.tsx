@@ -17,13 +17,24 @@ export default async function Course({
           repo.course(courseId),
           repo.resources(courseId),
         ]);
+        const sessionSections = new Set(
+          course.sections
+            .filter((section) => section.hasLiveSession)
+            .map((section) => section.id),
+        );
+        const courseResources = resources.filter(
+          (resource) => !sessionSections.has(resource.sectionId),
+        );
         return (
           <>
             <div className="lms-b-mobile-legacy">
               <CoursePlayer course={course} lesson={null}>
                 <section className="l2-course-resources">
                   <h3>Course resources</h3>
-                  <LearningResources resources={resources} />
+                  <LearningResources
+                    resources={courseResources}
+                    emptyMessage="No course-wide resources are available yet. Session materials are listed on their session pages."
+                  />
                 </section>
               </CoursePlayer>
             </div>
@@ -39,7 +50,10 @@ export default async function Course({
                       <h2 id="lms-b-resource-title">Resources</h2>
                     </div>
                   </header>
-                  <LearningResources resources={resources} />
+                  <LearningResources
+                    resources={courseResources}
+                    emptyMessage="No course-wide resources are available yet. Session materials are listed on their session pages."
+                  />
                 </section>
               </CourseOverview>
             </div>

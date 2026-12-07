@@ -521,6 +521,71 @@ export async function authorizedRecording(
   return r;
 }
 
+/** Resolve private recordings for one session through playback's same access gates. */
+export async function accessibleSessionRecordings(
+  db: PrismaClient,
+  userId: string,
+  courseId: string,
+  sectionId: string,
+  liveSessionItemIds: string[],
+) {
+  const store = configuredRecordingStore();
+  if (!store) return { rows: [], playbackAvailable: false };
+  const candidates = await db.batchSession.findMany({
+    where: {
+      OR: [
+        { sectionId },
+        ...(liveSessionItemIds.length
+          ? [{ itemId: { in: liveSessionItemIds } }]
+          : []),
+      ],
+      recording: {
+        is: {
+          status: 'PUBLISHED',
+          readyAt: { not: null },
+          cleanupRequestedAt: null,
+          assetRef: { not: null },
+          storageProvider: store.name,
+        },
+      },
+    },
+    orderBy: { startsAt: 'desc' },
+    select: {
+      id: true,
+      title: true,
+      startsAt: true,
+      sectionId: true,
+      itemId: true,
+      recording: { select: { title: true } },
+    },
+  });
+  const accessible: {
+    id: string;
+    itemId: string;
+    title: string;
+    recordingTitle: string | null;
+    startsAt: string;
+  }[] = [];
+  for (const candidate of candidates) {
+    const itemId = candidate.itemId || candidate.sectionId;
+    if (!itemId || !candidate.recording) continue;
+    try {
+      await authorizedRecording(db, userId, courseId, itemId, candidate.id);
+      accessible.push({
+        id: candidate.id,
+        itemId,
+        title: candidate.title,
+        recordingTitle: candidate.recording.title,
+        startsAt: candidate.startsAt.toISOString(),
+      });
+    } catch (error) {
+      if (error instanceof StudentError && error.code === 'NOT_FOUND') continue;
+      throw error;
+    }
+  }
+  return { rows: accessible, playbackAvailable: true };
+}
+
 export async function accessiblePublishedRecordings(
   db: PrismaClient,
   userId: string,

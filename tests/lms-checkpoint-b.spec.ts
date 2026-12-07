@@ -9,7 +9,9 @@ import { mkdir } from 'node:fs/promises';
 
 loadEnvConfig(process.cwd(), true);
 
-test('Checkpoint B authenticated Home and Course views', async ({ page }) => {
+test('Authenticated Checkpoints B/C Home, Course, Session, and Resources', async ({
+  page,
+}) => {
   const url = localSeedUrl(process.env);
   const owner = process.env.LMS_UI_OWNER;
   if (!owner)
@@ -40,9 +42,26 @@ test('Checkpoint B authenticated Home and Course views', async ({ page }) => {
         id: { startsWith: 'local_owner_' },
         enrollments: { some: { userId: actor.id } },
       },
-      select: { id: true, title: true },
+      select: {
+        id: true,
+        title: true,
+        sections: {
+          where: { published: true },
+          orderBy: { position: 'asc' },
+          select: {
+            id: true,
+            title: true,
+            items: {
+              where: { published: true, type: 'LESSON' },
+              orderBy: { position: 'asc' },
+              select: { id: true, title: true },
+            },
+          },
+        },
+      },
     });
     await mkdir('docs/screenshots/admin2/premium-ui', { recursive: true });
+    await mkdir('docs/screenshots/admin2/checkpoint-c', { recursive: true });
 
     const ticket = await clerk.signInTokens.createSignInToken({
       userId: users[0].id,
@@ -187,6 +206,160 @@ test('Checkpoint B authenticated Home and Course views', async ({ page }) => {
       maskColor: '#1b293f',
       style: 'nextjs-portal { display: none !important; }',
     });
+
+    const section = course.sections[0];
+    if (!section)
+      throw Error(
+        'The existing authorized Development Course has no published session.',
+      );
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto(`/learn/courses/${course.id}/sessions/${section.id}`);
+    await expect(
+      page.getByRole('heading', { name: section.title }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Session details' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Resources' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('navigation', { name: 'Session navigation' }),
+    ).toBeVisible();
+    await expect(
+      page
+        .locator('.lms-session-player-empty, .lms-session-recordings video')
+        .first(),
+    ).toBeVisible();
+    const sessionResourceLinks = page.locator(
+      '.lms-session-resources .lms-learning-row a[href*="/resources/"][href$="/media"]',
+    );
+    if ((await sessionResourceLinks.count()) > 0) {
+      const href = await sessionResourceLinks.first().getAttribute('href');
+      if (!href) throw Error('A published session resource link had no URL.');
+      const resourceResponse = await page.evaluate(async (path) => {
+        const response = await fetch(path, { credentials: 'same-origin' });
+        const result = {
+          status: response.status,
+          cacheControl: response.headers.get('cache-control'),
+        };
+        await response.body?.cancel();
+        return result;
+      }, href);
+      expect(resourceResponse.status).toBe(200);
+      expect(resourceResponse.cacheControl).toContain('private');
+    }
+    const recording = page.locator('.lms-session-recordings video');
+    if ((await recording.count()) > 0) {
+      const recordingResponse = await page.evaluate(async () => {
+        const video = document.querySelector<HTMLVideoElement>(
+          '.lms-session-recordings video',
+        );
+        const response = await fetch(video!.querySelector('source')!.src, {
+          headers: { Range: 'bytes=0-15' },
+          credentials: 'same-origin',
+        });
+        const result = {
+          status: response.status,
+          contentRange: response.headers.get('content-range'),
+          cacheControl: response.headers.get('cache-control'),
+        };
+        await response.body?.cancel();
+        return result;
+      });
+      expect(recordingResponse.status).toBe(206);
+      expect(recordingResponse.contentRange).toContain('bytes');
+      expect(recordingResponse.cacheControl).toContain('private');
+    }
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await axe();
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({
+      path: 'docs/screenshots/admin2/checkpoint-c/session-player-dark.png',
+      fullPage: true,
+      mask: screenshotMasks,
+      maskColor: '#1b293f',
+      style: 'nextjs-portal { display: none !important; }',
+    });
+    await toggle.click();
+    await expect(page.locator('.lms-shell')).toHaveAttribute(
+      'data-lms-theme',
+      'light',
+    );
+    await axe();
+    await page.screenshot({
+      path: 'docs/screenshots/admin2/checkpoint-c/session-player-light.png',
+      fullPage: true,
+      mask: screenshotMasks,
+      maskColor: '#f2f7fc',
+      style: 'nextjs-portal { display: none !important; }',
+    });
+    if (course.sections.length > 1) {
+      await page.getByRole('link', { name: 'Next Session' }).click();
+      await expect(
+        page.getByText(`Session 2 of ${course.sections.length}`),
+      ).toBeVisible();
+      await page.getByRole('link', { name: 'Previous Session' }).click();
+      await expect(
+        page.getByText(`Session 1 of ${course.sections.length}`),
+      ).toBeVisible();
+    }
+
+    await page.setViewportSize({ width: 820, height: 1000 });
+    await page.goto(`/learn/courses/${course.id}/sessions/${section.id}`);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await axe();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/learn/courses/${course.id}/sessions/${section.id}`);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await expect(
+      page.getByRole('heading', { name: section.title }),
+    ).toBeVisible();
+    await axe();
+    await page.screenshot({
+      path: 'docs/screenshots/admin2/checkpoint-c/session-player-mobile.png',
+      fullPage: true,
+      mask: screenshotMasks,
+      maskColor: '#f2f7fc',
+      style: 'nextjs-portal { display: none !important; }',
+    });
+    const deniedResponse = await page.goto(
+      `/learn/courses/not-enrolled-${course.id}/sessions/${section.id}`,
+    );
+    expect(deniedResponse?.status()).toBe(200);
+    await expect(
+      page.getByRole('heading', { name: 'Course not available' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: section.title }),
+    ).toHaveCount(0);
+
+    const firstLesson = course.sections.flatMap((item) => item.items)[0];
+    if (firstLesson) {
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      await page.goto(`/learn/courses/${course.id}/lessons/${firstLesson.id}`);
+      await expect(
+        page.getByRole('button', { name: 'Course Outline' }),
+      ).toBeHidden();
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`/learn/courses/${course.id}/lessons/${firstLesson.id}`);
+      await expect(
+        page.getByRole('button', { name: 'Course Outline' }),
+      ).toBeVisible();
+      await axe();
+    }
 
     await page.setViewportSize({ width: 820, height: 1000 });
     for (const path of ['/learn', `/learn/courses/${course.id}`]) {

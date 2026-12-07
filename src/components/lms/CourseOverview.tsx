@@ -61,7 +61,16 @@ function SessionItems({
                   {item.title}
                 </Link>
               ) : resourceItem ? (
-                <a href="#lms-b-course-resources">{item.title}</a>
+                section.hasLiveSession ? (
+                  <Link
+                    href={`${lmsHref(`/learn/courses/${course.id}/sessions/${section.id}`)}#resource-${item.id}`}
+                    prefetch={false}
+                  >
+                    {item.title}
+                  </Link>
+                ) : (
+                  <a href="#lms-b-course-resources">{item.title}</a>
+                )
               ) : liveSession ? (
                 <Link href={`${lmsHref('/learn/lectures')}#live-classes`}>
                   {item.title}
@@ -182,6 +191,16 @@ export function CourseOverview({
                     </span>
                   </summary>
                   <div className="lms-b-session-content">
+                    <ProductButton
+                      href={lmsHref(
+                        `/learn/courses/${course.id}/sessions/${section.id}`,
+                      )}
+                      variant="secondary"
+                      size="small"
+                      className="lms-b-open-session"
+                    >
+                      Open session
+                    </ProductButton>
                     {section.schedules?.length ? (
                       <ul
                         className="lms-b-schedules"
