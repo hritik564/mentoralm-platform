@@ -31,6 +31,47 @@ async function root() {
   return base;
 }
 export class AcademicMedia extends AcademicCore {
+  async preview(courseId: string, sectionId: string, itemId: string) {
+    await this.authorize();
+    const item = await itemContext(this.db, courseId, sectionId, itemId);
+    if (item.type !== 'RESOURCE') throw new StudentError('NOT_FOUND');
+    const record = await this.db.learningResource.findUnique({
+      where: { itemId },
+      select: {
+        storageKey: true,
+        mimeType: true,
+        fileName: true,
+        downloadAllowed: true,
+      },
+    });
+    if (!record?.storageKey || record.mimeType !== 'application/pdf')
+      throw new StudentError('NOT_FOUND');
+    return record;
+  }
+
+  async detach(courseId: string, sectionId: string, itemId: string) {
+    const key = await this.write('AcademicAssetDetached', async (tx) => {
+      const item = await itemContext(tx, courseId, sectionId, itemId);
+      if (item.type !== 'RESOURCE' || item.published)
+        throw new StudentError('CONFLICT');
+      const resource = await tx.learningResource.findUnique({
+        where: { itemId },
+      });
+      if (!resource?.storageKey) throw new StudentError('NOT_FOUND');
+      await tx.learningResource.update({
+        where: { itemId },
+        data: { storageKey: null },
+      });
+      return {
+        value: resource.storageKey,
+        targetId: itemId,
+        details: { courseId, detached: true, cleanupRequested: true },
+      };
+    });
+    await this.cleanup(key, itemId);
+    return { detached: true };
+  }
+
   async attach(
     courseId: string,
     sectionId: string,

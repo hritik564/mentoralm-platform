@@ -9,6 +9,7 @@ import {
 import { useAdminData, useAdminMutation } from '../client';
 import { AdminDialog } from '../Primitives';
 import type { Builder, Choices } from './types';
+import { CourseWizard } from './CourseWizard';
 export function Field({
   label,
   children,
@@ -114,17 +115,38 @@ export function CourseEditor({
   onClose: () => void;
   onSaved: (ref: string) => void;
 }) {
+  return initial ? (
+    <CourseMetadataEditor
+      initial={initial}
+      onClose={onClose}
+      onSaved={onSaved}
+    />
+  ) : (
+    <CourseWizard
+      programId={programId}
+      programTitle={programTitle}
+      onClose={onClose}
+      onSaved={onSaved}
+    />
+  );
+}
+function CourseMetadataEditor({
+  initial,
+  onClose,
+  onSaved,
+}: {
+  initial: Builder;
+  onClose: () => void;
+  onSaved: (ref: string) => void;
+}) {
   const [programQuery, setProgramQuery] = useState(''),
     programs = useAdminData<Choices>(
       `choices/programs?q=${encodeURIComponent(programQuery)}`,
     ),
     mutation = useAdminMutation(() => {}),
-    [program, setProgram] = useState(initial?.programRef || programId || '');
+    [program, setProgram] = useState(initial.programRef || '');
   return (
-    <AdminDialog
-      title={initial ? 'Course metadata' : 'Create Course'}
-      onClose={onClose}
-    >
+    <AdminDialog title="Course metadata" onClose={onClose}>
       <form
         className="admin-form"
         onSubmit={async (e) => {
@@ -135,11 +157,11 @@ export function CourseEditor({
             {
               title: f.get('title'),
               description: f.get('description'),
-              programId: (!initial && programId) || program || null,
+              programId: program || null,
               thumbnailPath: f.get('thumbnail'),
               thumbnailAlt: f.get('alt'),
               publicPath: '/#programs',
-              published: initial?.published || false,
+              published: initial.published,
               academicCompletionEnabled: f.has('completion'),
               certificateEnabled: f.has('certificate'),
               requiredAttendancePercent:
@@ -157,7 +179,7 @@ export function CourseEditor({
             name="title"
             required
             maxLength={160}
-            defaultValue={initial?.title || ''}
+            defaultValue={initial.title}
           />
         </Field>
         <Field label="Description">
@@ -165,47 +187,39 @@ export function CourseEditor({
             name="description"
             required
             maxLength={4000}
-            defaultValue={initial?.description || ''}
+            defaultValue={initial.description}
           />
         </Field>
-        {programId && !initial ? (
-          <p className="admin-muted">
-            Adding to Program:{' '}
-            <strong>{programTitle || 'Selected Program'}</strong>. This Course
-            will have its own curriculum and publication status.
-          </p>
-        ) : (
-          <>
-            <Field label="Find Program">
-              <input
-                value={programQuery}
-                maxLength={100}
-                placeholder="Search Program title"
-                onChange={(e) => setProgramQuery(e.target.value)}
-              />
-            </Field>
-            <Field label="Program">
-              <select
-                value={program}
-                onChange={(e) => setProgram(e.target.value)}
-              >
-                <option value="">Independent Course</option>
-                {program && !programs.data?.some((p) => p.ref === program) && (
-                  <option value={program}>Current selected Program</option>
-                )}
-                {programs.data?.map((p) => (
-                  <option key={p.ref} value={p.ref}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          </>
-        )}
+        <>
+          <Field label="Find Program">
+            <input
+              value={programQuery}
+              maxLength={100}
+              placeholder="Search Program title"
+              onChange={(e) => setProgramQuery(e.target.value)}
+            />
+          </Field>
+          <Field label="Program">
+            <select
+              value={program}
+              onChange={(e) => setProgram(e.target.value)}
+            >
+              <option value="">Independent Course</option>
+              {program && !programs.data?.some((p) => p.ref === program) && (
+                <option value={program}>Current selected Program</option>
+              )}
+              {programs.data?.map((p) => (
+                <option key={p.ref} value={p.ref}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </>
         <Field label="Thumbnail">
           <select
             name="thumbnail"
-            defaultValue={initial?.thumbnailPath || '/images/campus.webp'}
+            defaultValue={initial.thumbnailPath || '/images/campus.webp'}
           >
             {[
               'campus',
@@ -225,14 +239,14 @@ export function CourseEditor({
             name="alt"
             required
             maxLength={160}
-            defaultValue={initial?.thumbnailAlt || 'Learning at MentoraLM'}
+            defaultValue={initial.thumbnailAlt || 'Learning at MentoraLM'}
           />
         </Field>
         <label className="academic-check">
           <input
             name="completion"
             type="checkbox"
-            defaultChecked={initial?.academicCompletionEnabled || false}
+            defaultChecked={initial.academicCompletionEnabled || false}
           />{' '}
           Enable academic completion
         </label>
@@ -240,7 +254,7 @@ export function CourseEditor({
           <input
             name="certificate"
             type="checkbox"
-            defaultChecked={initial?.certificateEnabled || false}
+            defaultChecked={initial.certificateEnabled || false}
           />{' '}
           Enable certificate eligibility
         </label>
@@ -250,7 +264,7 @@ export function CourseEditor({
             type="number"
             min={0}
             max={100}
-            defaultValue={initial?.requiredAttendancePercent ?? ''}
+            defaultValue={initial.requiredAttendancePercent ?? ''}
           />
         </Field>
         <p className="admin-muted">

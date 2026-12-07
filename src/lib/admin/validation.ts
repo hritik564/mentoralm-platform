@@ -16,6 +16,7 @@ export const batchInput = z
       .max(40)
       .regex(/^[A-Z0-9][A-Z0-9_-]{2,39}$/),
     name: text,
+    description: z.string().trim().max(2000).nullable().optional(),
     status: z.enum(['PLANNED', 'ACTIVE', 'COMPLETED', 'ARCHIVED']),
     programId: nullableId,
     courseId: nullableId,
@@ -34,6 +35,7 @@ export const sessionInput = z
     title: text,
     courseId: nullableId,
     itemId: nullableId,
+    sectionId: nullableId.optional().default(null),
     instructorId: nullableId,
     startsAt: date,
     endsAt: date,

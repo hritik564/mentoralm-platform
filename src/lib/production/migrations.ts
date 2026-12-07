@@ -140,4 +140,14 @@ export const migrationManifest = [
     checksum:
       'aba4000d3ec8ca70b3da709853cacfca4eb15d8e7f1f4bdc1c4c577ea3d061ae',
   },
+  {
+    name: '20261207120000_admin2_program_metadata',
+    checksum:
+      '1df067b2226ca96d61aaf4e444e8ef23d4fbc6490a1059277707be68978db35b',
+  },
+  {
+    name: '20261207150000_admin2_phase1_batch_sessions',
+    checksum:
+      '4270d4d72bb16a7d6292cc1572fdb61d5554fd851260943400e0e67f5b22f469',
+  },
 ] as const;

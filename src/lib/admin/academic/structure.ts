@@ -14,6 +14,7 @@ import {
   sectionInput,
   itemInput,
   orderInput,
+  courseWorkspaceInput,
 } from './validation';
 import {
   validatePublishedCourse,
@@ -42,6 +43,75 @@ async function nextPosition(
   return next;
 }
 export class AcademicStructure extends AcademicCatalog {
+  async createCourseWorkspace(input: unknown) {
+    const data = parseInput(courseWorkspaceInput, input);
+    if (data.course.published) throw new StudentError('INVALID_INPUT');
+    return this.write('CourseSaved', async (tx) => {
+      if (
+        data.course.programId &&
+        !(await tx.program.findUnique({ where: { id: data.course.programId } }))
+      )
+        throw new StudentError('NOT_FOUND');
+      const course = await tx.course.create({ data: data.course });
+      const sessions: {
+        id: string;
+        pdfs: { id: string; fileName: string }[];
+      }[] = [];
+      for (const [sectionIndex, session] of data.sessions.entries()) {
+        const section = await tx.section.create({
+          data: {
+            courseId: course.id,
+            title: session.title,
+            description: session.description,
+            position: sectionIndex + 1,
+            published: false,
+          },
+        });
+        const pdfs: { id: string; fileName: string }[] = [];
+        for (const [pdfIndex, fileName] of session.pdfs.entries()) {
+          const item = await tx.learningItem.create({
+            data: {
+              sectionId: section.id,
+              title:
+                fileName.replace(/\.pdf$/i, '').slice(0, 160) || 'PDF resource',
+              type: 'RESOURCE',
+              position: pdfIndex + 1,
+              required: false,
+              published: false,
+            },
+          });
+          await tx.learningResource.create({
+            data: {
+              itemId: item.id,
+              description: null,
+              mimeType: 'application/pdf',
+              fileName,
+              downloadAllowed: true,
+            },
+          });
+          pdfs.push({ id: item.id, fileName });
+        }
+        sessions.push({ id: section.id, pdfs });
+      }
+      return {
+        value: { courseId: course.id, sessions },
+        targetId: course.id,
+        details: {
+          created: true,
+          titleChanged: false,
+          metadataChanged: true,
+          publishedBefore: false,
+          publishedAfter: false,
+          curriculumSessions: sessions.length,
+          pdfResources: sessions.reduce(
+            (count, session) => count + session.pdfs.length,
+            0,
+          ),
+          wizard: true,
+        },
+      };
+    });
+  }
   async saveProgram(id: string | null, input: unknown) {
     const c = parseInput(programInput, input);
     return this.write('ProgramSaved', async (tx) => {

@@ -13,6 +13,16 @@ export interface OutlineItem {
 export interface OutlineSection {
   title: string;
   position: number;
+  schedules?: {
+    id: string;
+    batch: string;
+    startsAt: string;
+    endsAt: string;
+    timezone: string;
+    status: string;
+    accessPublished: boolean;
+    recordingPublished: boolean;
+  }[];
   items: OutlineItem[];
 }
 export function itemProgress(items: readonly OutlineItem[]) {

@@ -329,6 +329,18 @@ export class AdminRepository extends AdminOperations {
           include: {
             instructor: { select: { clerkUserId: true } },
             item: { select: { title: true } },
+            curriculumSession: {
+              select: {
+                title: true,
+                items: {
+                  where: { type: 'RESOURCE', published: true },
+                  select: {
+                    published: true,
+                    resource: { select: { storageKey: true } },
+                  },
+                },
+              },
+            },
             recording: true,
           },
           orderBy: { startsAt: 'desc' },
@@ -403,6 +415,21 @@ export class AdminRepository extends AdminOperations {
         status: s.status,
         starts: s.startsAt.toISOString(),
         ends: s.endsAt.toISOString(),
+        curriculumSession: s.curriculumSession?.title || null,
+        completedAt: s.completedAt?.toISOString() || null,
+        resourcesDueAt: s.completedAt
+          ? new Date(
+              s.completedAt.getTime() + 24 * 60 * 60 * 1000,
+            ).toISOString()
+          : null,
+        pdfAvailable: !!s.curriculumSession?.items.some(
+          (item) => item.published && !!item.resource?.storageKey,
+        ),
+        recordingAvailable:
+          s.recording?.status === 'PUBLISHED' &&
+          !!s.recording.readyAt &&
+          !!s.recording.publishedAt &&
+          !s.recording.cleanupRequestedAt,
         courseRef: s.courseId ? handle('course', s.courseId) : null,
         itemRef: s.itemId ? handle('item', s.itemId) : null,
         itemTitle: s.item?.title || null,

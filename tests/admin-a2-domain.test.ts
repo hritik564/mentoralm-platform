@@ -19,6 +19,7 @@ import {
 } from '../src/lib/admin/academic/validation';
 import { parseInput } from '../src/lib/admin/validation';
 import { adminDestination } from '../src/lib/platform/domains';
+import { privateFileResponse } from '../src/lib/storage/private-files';
 const courseData = {
   title: 'A2 course',
   description: 'Academic skills',
@@ -91,6 +92,152 @@ test('A2 strict inputs and opaque route/context boundaries', () => {
     '/admin/courses/opaque_course',
   );
   assert.equal(adminDestination('/admin/courses/x/../../students'), '/admin');
+});
+test('Course creation wizard persists a standalone draft curriculum and multiple private PDF resource slots', async () => {
+  const f = await isolatedDatabase();
+  const root = await mkdtemp(join(tmpdir(), 'mentoralm-course-wizard-'));
+  const savedRoot = process.env.LMS_FILES_ROOT;
+  const savedEnvironment = process.env.MENTORALM_ENV;
+  process.env.LMS_FILES_ROOT = root;
+  process.env.MENTORALM_ENV = 'local';
+  try {
+    const admin = await f.db.user.create({
+      data: { clerkUserId: 'a2_wizard_admin' },
+    });
+    await f.db.userRoleAssignment.create({
+      data: { userId: admin.id, role: 'ADMIN' },
+    });
+    await f.db.adminAuthorization.create({
+      data: { userId: admin.id, permissions: legacyAdminPermissions },
+    });
+    const learner = await f.db.user.create({
+      data: { clerkUserId: 'a2_wizard_learner' },
+    });
+    const authoring = new AcademicAuthoring(f.db, admin.id);
+    const created = await authoring.createCourseWorkspace({
+      course: courseData,
+      sessions: [
+        {
+          title: 'Session A',
+          description: 'Foundations',
+          pdfs: ['guide-a.pdf', 'worksheet-a.pdf'],
+        },
+        { title: 'Session B', description: null, pdfs: [] },
+      ],
+    });
+    const course = await f.db.course.findUniqueOrThrow({
+      where: { id: created.courseId },
+      include: {
+        sections: {
+          orderBy: { position: 'asc' },
+          include: { items: { include: { resource: true } } },
+        },
+      },
+    });
+    assert.equal(course.published, false);
+    assert.equal(course.programId, null);
+    assert.equal(course.sections.length, 2);
+    assert.deepEqual(
+      course.sections.map((section) => section.title),
+      ['Session A', 'Session B'],
+    );
+    assert.deepEqual(
+      course.sections[0].items.map((item) => item.resource?.fileName),
+      ['guide-a.pdf', 'worksheet-a.pdf'],
+    );
+    assert.ok(
+      course.sections[0].items.every(
+        (item) => !item.published && !item.resource?.storageKey,
+      ),
+    );
+    assert.equal(
+      await f.db.enrollment.count({ where: { courseId: course.id } }),
+      0,
+    );
+    assert.equal(
+      (
+        await f.db.academicAudit.findFirstOrThrow({
+          where: { targetId: course.id },
+        })
+      ).action,
+      'CourseSaved',
+    );
+    const pdfItem = course.sections[0].items[0];
+    const media = new AcademicMedia(f.db, admin.id);
+    await media.attach(
+      created.courseId,
+      course.sections[0].id,
+      pdfItem.id,
+      new File(['%PDF-1.7 private test'], 'guide-a.pdf', {
+        type: 'application/pdf',
+      }),
+    );
+    const preview = await media.preview(
+      created.courseId,
+      course.sections[0].id,
+      pdfItem.id,
+    );
+    const response = await privateFileResponse(
+      new Request('http://localhost/private-preview'),
+      preview,
+      root,
+    );
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'private, no-store');
+    assert.match(await response.text(), /^%PDF-1\.7/);
+    await assert.rejects(
+      new AcademicMedia(f.db, learner.id).preview(
+        created.courseId,
+        course.sections[0].id,
+        pdfItem.id,
+      ),
+      { code: 'FORBIDDEN' },
+    );
+    const stored = await f.db.learningResource.findUniqueOrThrow({
+      where: { itemId: pdfItem.id },
+    });
+    assert.ok(stored.storageKey);
+    await media.detach(created.courseId, course.sections[0].id, pdfItem.id);
+    assert.equal(
+      (
+        await f.db.learningResource.findUniqueOrThrow({
+          where: { itemId: pdfItem.id },
+        })
+      ).storageKey,
+      null,
+    );
+    await assert.rejects(readFile(join(root, stored.storageKey!)));
+    await assert.rejects(
+      new AcademicAuthoring(f.db, learner.id).createCourseWorkspace({
+        course: courseData,
+        sessions: [],
+      }),
+      { code: 'FORBIDDEN' },
+    );
+    await assert.rejects(
+      authoring.createCourseWorkspace({
+        course: { ...courseData, published: true },
+        sessions: [],
+      }),
+      { code: 'INVALID_INPUT' },
+    );
+    await assert.rejects(
+      authoring.createCourseWorkspace({
+        course: courseData,
+        sessions: [
+          { title: 'Invalid', description: null, pdfs: ['../private.pdf'] },
+        ],
+      }),
+      { code: 'INVALID_INPUT' },
+    );
+  } finally {
+    await f.cleanup();
+    await rm(root, { recursive: true, force: true });
+    if (savedRoot === undefined) delete process.env.LMS_FILES_ROOT;
+    else process.env.LMS_FILES_ROOT = savedRoot;
+    if (savedEnvironment === undefined) delete process.env.MENTORALM_ENV;
+    else process.env.MENTORALM_ENV = savedEnvironment;
+  }
 });
 test('A2 persisted academic authoring, publication, immutable history and private media', async (t) => {
   const f = await isolatedDatabase(),

@@ -52,6 +52,7 @@ const scheduleInput = z
     batchId: id,
     instructorId: id.nullable(),
     itemId: id.nullable(),
+    curriculumOnly: z.boolean().default(false),
     localStart: z.string().max(16),
     timezone: z.string().min(1).max(100),
     durationMinutes: z.number().int().min(5).max(480),
@@ -122,11 +123,16 @@ export class GuidedSessions {
     const rows = await this.db.batchSession.findMany({
       where: {
         courseId,
-        item: { sectionId },
+        OR: [{ sectionId }, { item: { sectionId } }],
         ...(batchId ? { batchId } : {}),
         ...(sessionId ? { id: sessionId } : {}),
       },
-      include: { batch: { select: { name: true } }, liveAccess: true },
+      include: {
+        batch: { select: { name: true } },
+        liveAccess: true,
+        item: { select: { sectionId: true } },
+        curriculumSession: { select: { id: true } },
+      },
       orderBy: { startsAt: 'asc' },
       take: 100,
     });
@@ -190,10 +196,17 @@ export class GuidedSessions {
         batchRef: h('batch', r.batchId),
         batch: r.batch.name,
         itemRef: r.itemId ? h('item', r.itemId) : null,
+        curriculumSessionRef: r.sectionId
+          ? h('section', r.sectionId)
+          : r.item?.sectionId
+            ? h('section', r.item.sectionId)
+            : null,
         instructorRef: r.instructorId ? h('instructor', r.instructorId) : null,
         startsAt: r.startsAt.toISOString(),
         endsAt: r.endsAt.toISOString(),
         status: r.status,
+        completedAt: r.completedAt?.toISOString() || null,
+        canMarkComplete: r.status === 'SCHEDULED' && r.startsAt <= this.now(),
         guided: !!r.liveAccess,
         revision: r.liveAccess?.revision || null,
         requestId: manage ? r.liveAccess?.requestId || null : null,
@@ -238,6 +251,22 @@ export class GuidedSessions {
         )
       )
         throw new StudentError('INVALID_INPUT');
+      if (
+        c.instructorId &&
+        (!(await tx.user.findFirst({
+          where: { id: c.instructorId, role: 'INSTRUCTOR' },
+          select: { id: true },
+        })) ||
+          !(await tx.batchInstructor.findUnique({
+            where: {
+              batchId_instructorId: {
+                batchId: c.batchId,
+                instructorId: c.instructorId,
+              },
+            },
+          })))
+      )
+        throw new StudentError('FORBIDDEN');
       const existing = await tx.batchSessionLiveAccess.findUnique({
         where: { requestId: c.requestId },
         include: { session: { include: { item: true } } },
@@ -247,7 +276,7 @@ export class GuidedSessions {
         if (
           old.batchId !== c.batchId ||
           old.courseId !== courseId ||
-          old.item?.sectionId !== sectionId ||
+          (old.sectionId || old.item?.sectionId) !== sectionId ||
           old.startsAt.getTime() !== startsAt.getTime() ||
           old.endsAt.getTime() !== endsAt.getTime() ||
           old.instructorId !== c.instructorId ||
@@ -273,7 +302,8 @@ export class GuidedSessions {
           existing.revision !== c.revision ||
           (existing.publishedAt && !statusOnly) ||
           existing.session.batchId !== c.batchId ||
-          existing.session.item?.sectionId !== sectionId)
+          (existing.session.sectionId || existing.session.item?.sectionId) !==
+            sectionId)
       )
         throw new StudentError('CONFLICT');
       if (!sessionId && startsAt <= this.now())
@@ -282,12 +312,14 @@ export class GuidedSessions {
         ? await tx.learningItem.findFirst({
             where: { id: c.itemId, sectionId, type: 'LIVE_SESSION' },
           })
-        : await tx.learningItem.findFirst({
-            where: { sectionId, type: 'LIVE_SESSION' },
-            orderBy: { position: 'asc' },
-          });
+        : c.curriculumOnly
+          ? null
+          : await tx.learningItem.findFirst({
+              where: { sectionId, type: 'LIVE_SESSION' },
+              orderBy: { position: 'asc' },
+            });
       if (c.itemId && !item) throw new StudentError('INVALID_INPUT');
-      if (!item) {
+      if (!item && !c.curriculumOnly) {
         const position =
           (
             await tx.learningItem.aggregate({
@@ -322,13 +354,14 @@ export class GuidedSessions {
         });
       }
       const fingerprint = createHash('sha256')
-        .update([c.batchId, item.id, startsAt.toISOString()].join(':'))
+        .update(
+          [c.batchId, item?.id || sectionId, startsAt.toISOString()].join(':'),
+        )
         .digest('hex');
       const duplicate = await tx.batchSession.findFirst({
         where: {
           batchId: c.batchId,
-          itemId: item.id,
-          startsAt,
+          sectionId,
           ...(sessionId ? { id: { not: sessionId } } : {}),
         },
       });
@@ -341,7 +374,8 @@ export class GuidedSessions {
         {
           title: section.title,
           courseId,
-          itemId: item.id,
+          sectionId,
+          itemId: item?.id || null,
           instructorId: c.instructorId,
           startsAt: startsAt.toISOString(),
           endsAt: endsAt.toISOString(),
@@ -350,6 +384,7 @@ export class GuidedSessions {
           locationLabel: null,
         },
         true,
+        this.now(),
       );
       const data = {
         fingerprint,
@@ -386,11 +421,15 @@ export class GuidedSessions {
       await requireAdminPermission(tx, this.actorId, 'BATCHES_MANAGE');
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`guided-session:${sectionId}`},0))::text`;
       const row = await tx.batchSessionLiveAccess.findFirst({
-        where: { sessionId, session: { courseId, item: { sectionId } } },
+        where: {
+          sessionId,
+          session: { courseId, OR: [{ sectionId }, { item: { sectionId } }] },
+        },
         include: {
           session: {
             include: {
               item: { include: { section: { include: { course: true } } } },
+              curriculumSession: { include: { course: true } },
               batch: true,
             },
           },
@@ -402,21 +441,21 @@ export class GuidedSessions {
         throw new StudentError('CONFLICT');
       if (c.action === 'PUBLISH') {
         const s = row.session;
+        const curriculumSession =
+          s.curriculumSession || s.item?.section || null;
         if (
           !row.meetingUrl ||
-          !s.item?.published ||
-          s.item.type !== 'LIVE_SESSION' ||
-          s.courseId !== s.item.section.courseId ||
+          !curriculumSession?.published ||
+          s.courseId !== curriculumSession.courseId ||
           !['PLANNED', 'ACTIVE'].includes(s.batch.status) ||
           !(
             s.batch.courseId === s.courseId ||
             (s.batch.programId !== null &&
-              s.batch.programId === s.item.section.course.programId)
+              s.batch.programId === curriculumSession.course.programId)
           ) ||
           (s.batch.startsAt !== null && s.startsAt < s.batch.startsAt) ||
           (s.batch.endsAt !== null && s.endsAt > s.batch.endsAt) ||
-          !s.item.section.published ||
-          !s.item.section.course.published ||
+          !curriculumSession.course.published ||
           s.status !== 'SCHEDULED' ||
           s.endsAt <= this.now()
         )

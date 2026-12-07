@@ -56,6 +56,36 @@ function Outline({
       {course.sections.map((section) => (
         <section className="l2-outline-section" key={section.position}>
           <h3>{section.title}</h3>
+          {section.schedules?.length ? (
+            <ul className="l2-session-schedule" aria-label="Batch schedules">
+              {section.schedules.map((schedule) => (
+                <li key={schedule.id}>
+                  <strong>{schedule.batch}</strong>
+                  <span>
+                    <time dateTime={schedule.startsAt}>
+                      {new Date(schedule.startsAt).toLocaleString('en-GB', {
+                        timeZone: schedule.timezone,
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      })}
+                    </time>{' '}
+                    · {schedule.timezone}
+                  </span>
+                  <small>
+                    {schedule.status === 'HELD'
+                      ? schedule.recordingPublished
+                        ? 'Class completed · recording available'
+                        : 'Class completed · resources pending'
+                      : schedule.accessPublished
+                        ? 'Join link available during the class window'
+                        : 'Scheduled · class access will appear after publication'}
+                  </small>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="l2-session-tba">Date to be announced</p>
+          )}
           <span>
             {section.progress.completedItems}/{section.progress.requiredItems}{' '}
             complete

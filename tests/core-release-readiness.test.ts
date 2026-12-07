@@ -192,7 +192,7 @@ test('rehearsal requires a verified non-primary Neon branch and matching endpoin
 });
 
 test('rehearsal validates exactly one historic rollback followed by a successful retry', () => {
-  assert.equal(verifyReleaseManifest(), 28);
+  assert.equal(verifyReleaseManifest(), migrationManifest.length);
   const applied = migrationManifest.slice(0, 25).map((migration, i) => ({
     migration_name: migration.name,
     checksum: migration.checksum,

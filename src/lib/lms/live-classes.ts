@@ -7,12 +7,15 @@ import type { Directory } from '../admin/directory';
 function validContext(row: {
   course: { id: string; programId: string | null } | null;
   item: { section: { courseId: string } } | null;
+  curriculumSession: { courseId: string } | null;
   batch: { courseId: string | null; programId: string | null };
 }) {
+  const courseId =
+    row.curriculumSession?.courseId || row.item?.section.courseId;
   return (
     !!row.course &&
-    !!row.item &&
-    row.item.section.courseId === row.course.id &&
+    !!courseId &&
+    courseId === row.course.id &&
     (row.batch.courseId === row.course.id ||
       (row.batch.programId !== null &&
         row.batch.programId === row.course.programId))
@@ -32,13 +35,28 @@ export class LiveClasses {
       status: { in: ['SCHEDULED', 'HELD'] as ('SCHEDULED' | 'HELD')[] },
       liveAccess: { is: { publishedAt: { not: null } } },
       course: { is: courseAccessWhere(this.userId) },
-      item: {
-        is: {
-          type: 'LIVE_SESSION' as const,
-          published: true,
-          section: { published: true, course: courseAccessWhere(this.userId) },
+      OR: [
+        {
+          curriculumSession: {
+            is: {
+              published: true,
+              course: courseAccessWhere(this.userId),
+            },
+          },
         },
-      },
+        {
+          item: {
+            is: {
+              type: 'LIVE_SESSION' as const,
+              published: true,
+              section: {
+                published: true,
+                course: courseAccessWhere(this.userId),
+              },
+            },
+          },
+        },
+      ],
       batch: {
         is: {
           status: 'ACTIVE' as const,
@@ -86,6 +104,7 @@ export class LiveClasses {
           section: { select: { courseId: true } },
         },
       },
+      curriculumSession: { select: { title: true, courseId: true } },
       liveAccess: { select: { timezone: true } },
     } as const;
     // Upcoming classes must not be displaced by a long history of completed classes.
@@ -121,7 +140,7 @@ export class LiveClasses {
     return rows.map((s) => ({
       id: s.id,
       title: s.title,
-      curriculumSession: s.item?.title || null,
+      curriculumSession: s.curriculumSession?.title || s.item?.title || null,
       course: s.course!.title,
       courseId: s.course!.id,
       batch: s.batch.name,
@@ -169,6 +188,7 @@ export class LiveClasses {
         batch: { select: { courseId: true, programId: true } },
         course: { select: { id: true, programId: true } },
         item: { select: { section: { select: { courseId: true } } } },
+        curriculumSession: { select: { courseId: true } },
         liveAccess: { select: { meetingUrl: true } },
       },
     });

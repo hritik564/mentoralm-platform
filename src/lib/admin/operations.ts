@@ -135,6 +135,7 @@ export async function persistBatchSession(
   id: string | null,
   input: unknown,
   guided = false,
+  now = new Date(),
 ) {
   const c = parseInput(sessionInput, input);
   if (c.externalTargetId && !approvedExternalLink(c.externalTargetId))
@@ -161,19 +162,25 @@ export async function persistBatchSession(
       })))
   )
     throw new StudentError('FORBIDDEN');
+  const section = c.sectionId
+    ? await tx.section.findUnique({ where: { id: c.sectionId } })
+    : null;
+  if (c.sectionId && !section) throw new StudentError('NOT_FOUND');
   const item = c.itemId
     ? await tx.learningItem.findUnique({
         where: { id: c.itemId },
         include: { section: { include: { course: true } } },
       })
     : null;
-  const courseId = item?.section.courseId || c.courseId;
+  const courseId = item?.section.courseId || section?.courseId || c.courseId;
   if (
     c.itemId &&
     (!item ||
       item.type !== 'LIVE_SESSION' ||
       (c.courseId && c.courseId !== courseId))
   )
+    throw new StudentError('INVALID_INPUT');
+  if (section && (section.courseId !== courseId || !courseId))
     throw new StudentError('INVALID_INPUT');
   if (
     item &&
@@ -200,6 +207,23 @@ export async function persistBatchSession(
   )
     throw new StudentError('INVALID_INPUT');
   if (
+    section &&
+    (batch.courseId !== section.courseId || batch.programId !== null)
+  )
+    throw new StudentError('INVALID_INPUT');
+  if (
+    section &&
+    (await tx.batchSession.findFirst({
+      where: {
+        batchId,
+        sectionId: section.id,
+        ...(id ? { id: { not: id } } : {}),
+      },
+      select: { id: true },
+    }))
+  )
+    throw new StudentError('CONFLICT');
+  if (
     id &&
     !guided &&
     (await tx.batchSessionLiveAccess.findUnique({ where: { sessionId: id } }))
@@ -212,6 +236,10 @@ export async function persistBatchSession(
       })
     : null;
   if (id && !before) throw new StudentError('NOT_FOUND');
+  if (c.status === 'HELD' && (!before || now < before.startsAt))
+    throw new StudentError('INVALID_INPUT');
+  if (before?.completedAt && c.status !== 'HELD')
+    throw new StudentError('CONFLICT');
   if (
     before &&
     (before.recording?.status === 'PUBLISHED' ||
@@ -219,13 +247,17 @@ export async function persistBatchSession(
         where: { sessionId: before.id },
       })) > 0) &&
     (before.itemId !== c.itemId ||
+      before.sectionId !== c.sectionId ||
       before.courseId !== courseId ||
+      !!before.completedAt ||
       before.startsAt.getTime() !== new Date(c.startsAt).getTime())
   )
     throw new StudentError('CONFLICT');
   const data = {
     ...c,
     courseId,
+    sectionId: section?.id || null,
+    completedAt: c.status === 'HELD' ? (before?.completedAt ?? now) : null,
     startsAt: new Date(c.startsAt),
     endsAt: new Date(c.endsAt),
   };
@@ -244,6 +276,8 @@ export async function persistBatchSession(
               instructorId: before.instructorId,
               courseId: before.courseId,
               itemId: before.itemId,
+              sectionId: before.sectionId,
+              completedAt: before.completedAt?.toISOString() || null,
               externalTargetId: before.externalTargetId,
               locationLabel: before.locationLabel,
               endsAt: before.endsAt.toISOString(),
@@ -256,6 +290,8 @@ export async function persistBatchSession(
           instructorId: c.instructorId,
           courseId,
           itemId: c.itemId,
+          sectionId: c.sectionId,
+          completedAt: c.status === 'HELD' ? new Date().toISOString() : null,
           externalTargetId: c.externalTargetId,
           locationLabel: c.locationLabel,
           endsAt: c.endsAt,
@@ -348,6 +384,7 @@ export async function persistBatch(
     throw new StudentError('CONFLICT');
   const data = {
     ...c,
+    description: c.description ?? old?.description ?? null,
     managementRevision: randomUUID(),
     lmsAccessEnabled: old?.lmsAccessEnabled || false,
     startsAt: c.startsAt ? new Date(c.startsAt) : null,

@@ -2,6 +2,7 @@ import type { Prisma } from '../../generated/prisma/client';
 import { academicCompletion, assignmentCompletion } from './academic-rules';
 import { learningProjection, itemProgress, type OutlineItem } from './progress';
 export function outlineSelect(userId: string) {
+  const now = new Date();
   return {
     id: true,
     title: true,
@@ -17,6 +18,39 @@ export function outlineSelect(userId: string) {
       select: {
         title: true,
         position: true,
+        batchSessions: {
+          where: {
+            status: { in: ['SCHEDULED', 'HELD'] as const },
+            batch: {
+              is: {
+                status: 'ACTIVE' as const,
+                memberships: {
+                  some: {
+                    userId,
+                    status: 'ACTIVE' as const,
+                    joinedAt: { lte: now },
+                    OR: [{ leftAt: null }, { leftAt: { gt: now } }],
+                  },
+                },
+              },
+            },
+          },
+          orderBy: { startsAt: 'asc' as const },
+          select: {
+            id: true,
+            courseId: true,
+            startsAt: true,
+            endsAt: true,
+            status: true,
+            batch: {
+              select: { name: true, courseId: true, programId: true },
+            },
+            liveAccess: { select: { publishedAt: true, timezone: true } },
+            recording: {
+              select: { status: true, readyAt: true, publishedAt: true },
+            },
+          },
+        },
         items: {
           where: { published: true },
           orderBy: { position: 'asc' as const },
@@ -151,7 +185,33 @@ export function projectCourse(record: OutlineRecord) {
           null,
       };
     });
-    return { ...section, items, progress: itemProgress(items) };
+    return {
+      title: section.title,
+      position: section.position,
+      schedules: section.batchSessions
+        .filter(
+          (schedule) =>
+            schedule.courseId === record.id &&
+            (schedule.batch.courseId === record.id ||
+              (record.programId !== null &&
+                schedule.batch.programId === record.programId)),
+        )
+        .map((schedule) => ({
+          id: schedule.id,
+          batch: schedule.batch.name,
+          startsAt: schedule.startsAt.toISOString(),
+          endsAt: schedule.endsAt.toISOString(),
+          timezone: schedule.liveAccess?.timezone || 'UTC',
+          status: schedule.status,
+          accessPublished: !!schedule.liveAccess?.publishedAt,
+          recordingPublished:
+            schedule.recording?.status === 'PUBLISHED' &&
+            !!schedule.recording.readyAt &&
+            !!schedule.recording.publishedAt,
+        })),
+      items,
+      progress: itemProgress(items),
+    };
   });
   return {
     id: record.id,
