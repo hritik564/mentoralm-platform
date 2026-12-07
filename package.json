@@ -7,6 +7,7 @@
   },
   "scripts": {
     "dev": "next dev --hostname 127.0.0.1",
+    "dev:local": "npm run db:preflight -- dev --require-current && next dev --hostname 127.0.0.1",
     "build": "next build",
     "start": "node scripts/production/start.mjs",
     "typecheck": "tsc --noEmit",
@@ -19,6 +20,8 @@
     "test:d3": "playwright test --config=playwright.d3.config.ts",
     "db:generate": "prisma generate",
     "db:validate": "prisma validate",
+    "db:preflight": "tsx scripts/local-database/preflight.ts",
+    "test:db:preflight": "tsx --test tests/local-database-preflight.test.ts",
     "db:migrate": "tsx scripts/production/refuse.ts",
     "db:migrate:dev": "tsx scripts/production/refuse.ts",
     "prebuild": "prisma generate",

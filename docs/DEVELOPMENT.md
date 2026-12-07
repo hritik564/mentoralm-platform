@@ -35,7 +35,7 @@ When database work begins, use migrations, explicit relationships, appropriate c
 
 ## Local setup and checks
 
-Use Node 24 LTS (or another version satisfying `package.json` engines) and npm. `npm ci` installs reproducibly from the lockfile. `npm run dev` starts local development on 127.0.0.1:3000. Production preview uses `npm run build` then `npm run start`. No environment configuration is required locally.
+Use Node 24 LTS (or another version satisfying `package.json` engines) and npm. `npm ci` installs reproducibly from the lockfile. The public-only `npm run dev` command starts Next.js on 127.0.0.1:3000. For authenticated MentoraLM Development work, use the read-only database preflight and fail-closed `npm run dev:local` workflow in [LOCAL-ENVIRONMENT.md](LOCAL-ENVIRONMENT.md); each worktree uses its own ignored `.env.local`. Production preview uses `npm run build` then `npm run start`.
 
 Run `npm run typecheck`, `npm run lint`, `npm run format:check`, and `npm run build`. Install the browser with `npx playwright install chromium`, then run `npm test`. Playwright starts its own production server on 3100; keep that port available. For a restricted environment, an explicit `PLAYWRIGHT_BROWSERS_PATH` can point to an approved writable browser cache. `npm run format` formats repository source and documentation.
 
