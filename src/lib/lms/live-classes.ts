@@ -101,10 +101,10 @@ export class LiveClasses {
       item: {
         select: {
           title: true,
-          section: { select: { courseId: true } },
+          section: { select: { id: true, courseId: true } },
         },
       },
-      curriculumSession: { select: { title: true, courseId: true } },
+      curriculumSession: { select: { id: true, title: true, courseId: true } },
       liveAccess: { select: { timezone: true } },
     } as const;
     // Upcoming classes must not be displaced by a long history of completed classes.
@@ -141,6 +141,7 @@ export class LiveClasses {
       id: s.id,
       title: s.title,
       curriculumSession: s.curriculumSession?.title || s.item?.title || null,
+      sectionId: s.curriculumSession?.id || s.item?.section.id || null,
       course: s.course!.title,
       courseId: s.course!.id,
       batch: s.batch.name,

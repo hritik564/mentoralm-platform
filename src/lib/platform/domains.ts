@@ -101,6 +101,10 @@ const pages = [
   'certificates',
   'support',
   'profile',
+  'schedule',
+  'more',
+  'assessments',
+  'progress',
 ];
 export function lmsInternalPath(path: string): string | null {
   if (path === '/' || path === '/learn' || path === '/learn/') return '/learn';

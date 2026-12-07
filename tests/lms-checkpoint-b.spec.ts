@@ -62,6 +62,7 @@ test('Authenticated Checkpoints B/C Home, Course, Session, and Resources', async
     });
     await mkdir('docs/screenshots/admin2/premium-ui', { recursive: true });
     await mkdir('docs/screenshots/admin2/checkpoint-c', { recursive: true });
+    await mkdir('docs/screenshots/admin2/mobile-lms', { recursive: true });
 
     const ticket = await clerk.signInTokens.createSignInToken({
       userId: users[0].id,
@@ -382,8 +383,14 @@ test('Authenticated Checkpoints B/C Home, Course, Session, and Resources', async
     await expect(page.locator('.lms-b-mobile-legacy')).toBeVisible();
     await expect(page.locator('.lms-b-desktop-tablet')).toBeHidden();
     await expect(
-      page.getByRole('heading', { name: 'Learning overview' }),
+      page.getByRole('heading', { name: 'Continue Learning' }),
     ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'My Tasks' })).toBeVisible();
+    await expect(
+      page
+        .getByRole('navigation', { name: 'Student navigation' })
+        .getByRole('link'),
+    ).toHaveCount(5);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

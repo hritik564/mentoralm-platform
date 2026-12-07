@@ -18,6 +18,13 @@ export function LmsIcon({ name = 'learn' }: { name?: string }) {
       'M12 2l3 3 4 1v5l-3 4-4 2-4-2-3-4V6l4-1ZM8 16l-1 6 5-3 5 3-1-6',
     quiz: 'M9 8a3 3 0 1 1 5 2l-2 2v2M12 18h.01M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z',
     search: 'M21 21l-6-6M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
+    calendar:
+      'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2ZM8 14h3M8 17h3M15 14h1',
+    help: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01M3.5 8H7M17 8h3.5M3.5 16H7M17 16h3.5',
+    more: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+    settings:
+      'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 2.9-.2-.1a1.7 1.7 0 0 0-1.8.3l-.1.1h-3.4l-.1-.2a1.7 1.7 0 0 0-1.5-1.1 1.7 1.7 0 0 0-1.5 1.1l-.1.2H6l-.1-.2a1.7 1.7 0 0 0-1.7-.9l-.2.1-1.7-2.9.1-.2a1.7 1.7 0 0 0 .1-1.9l-.1-.2v-3.4l.2-.1a1.7 1.7 0 0 0 .9-1.7l-.1-.2 1.7-2.9.2.1a1.7 1.7 0 0 0 1.9-.1l.2-.1h3.4l.1.2a1.7 1.7 0 0 0 1.7.9l.2-.1 2.9 1.7-.1.2a1.7 1.7 0 0 0 .1 1.9l.1.2v3.4Z',
+    security: 'M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11ZM9 12l2 2 4-5',
   };
   return (
     <svg
@@ -88,15 +95,17 @@ export function LmsSectionCard({
   action,
   children,
   className = '',
+  id,
 }: {
   title: string;
   icon?: string;
   action?: ReactNode;
   children: ReactNode;
   className?: string;
+  id?: string;
 }) {
   return (
-    <section className={`lms-panel ${className}`}>
+    <section id={id} className={`lms-panel ${className}`}>
       <ProductCardHeading
         className="lms-card-header"
         title={title}

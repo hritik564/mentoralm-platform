@@ -48,6 +48,7 @@
     "test:admin2-migration-guard": "tsx --test tests/admin2-migration-guard.test.ts",
     "test:admin2-premium-lms:domain": "NODE_OPTIONS=--conditions=react-server tsx --test tests/lms-checkpoint-b-domain.test.ts",
     "test:admin2-premium-lms": "playwright test --config=playwright.admin2-lms.config.ts",
+    "test:lms:mobile": "playwright test --config=playwright.lms-mobile.config.ts",
     "test:admin2-visual": "playwright test --config=playwright.admin2-visual.config.ts",
     "test:a2": "playwright test --config=playwright.admin-a2.config.ts",
     "dev:academic-media-reconcile": "NODE_OPTIONS=--conditions=react-server tsx scripts/admin-owner/reconcile-media.ts",

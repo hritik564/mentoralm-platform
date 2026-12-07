@@ -25,6 +25,13 @@ const secondary = [
   ['Certificates', '/learn/certificates'],
   ['Discussions', '/learn/discussions'],
 ] as const;
+const mobilePrimary = [
+  ['Home', '/learn', 'home'],
+  ['Learn', '/learn/lectures', 'learn'],
+  ['Schedule', '/learn/schedule', 'calendar'],
+  ['Help', '/learn/support', 'help'],
+  ['More', '/learn/more', 'more'],
+] as const;
 export function LmsShell({
   user,
   children,
@@ -36,11 +43,26 @@ export function LmsShell({
   const { theme } = useDashboardTheme();
   const rawPath = usePathname();
   const path = lmsInternalPath(rawPath) || rawPath;
+  const focusedPlayer =
+    path.includes('/sessions/') ||
+    path.includes('/lessons/') ||
+    path.includes('/activities/') ||
+    path.includes('/assignments/');
+  const morePaths = [
+    '/learn/more',
+    '/learn/profile',
+    '/learn/assignments',
+    '/learn/assessments',
+    '/learn/progress',
+  ];
   const learning =
-    !['/learn', '/learn/chat', '/learn/profile'].includes(path) &&
+    !['/learn', '/learn/chat', ...morePaths].includes(path) &&
     !path.startsWith('/learn/support');
   return (
-    <div className="lms-shell" data-lms-theme={theme}>
+    <div
+      className={`lms-shell${focusedPlayer ? ' lms-shell--focused' : ''}`}
+      data-lms-theme={theme}
+    >
       <a className="lms-skip" href="#lms-content">
         Skip to learning content
       </a>
@@ -80,6 +102,7 @@ export function LmsShell({
               links={[
                 { label: 'Profile', href: lmsHref('/learn/profile') },
                 { label: 'Support', href: lmsHref('/learn/support') },
+                { label: 'More', href: lmsHref('/learn/more') },
               ]}
               onSignOut={async () => {
                 await signOut({ redirectUrl: lmsHref('/learn') });
@@ -135,6 +158,31 @@ export function LmsShell({
       <main id="lms-content" className="lms-content">
         {children}
       </main>
+      {!focusedPlayer && (
+        <nav className="lms-mobile-tabs" aria-label="Student navigation">
+          {mobilePrimary.map(([label, href, icon]) => {
+            const active =
+              href === '/learn'
+                ? path === '/learn'
+                : href === '/learn/lectures'
+                  ? path === href || path.startsWith('/learn/courses/')
+                  : href === '/learn/more'
+                    ? morePaths.includes(path)
+                    : path === href || path.startsWith(`${href}/`);
+            return (
+              <Link
+                key={href}
+                href={lmsHref(href)}
+                prefetch={false}
+                aria-current={active ? 'page' : undefined}
+              >
+                <LmsIcon name={icon} />
+                <span>{label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      )}
       <footer className="lms-footer">
         <span>MentoraLM Learning</span>
         <Link href={websiteHref('/dashboard')}>Student Dashboard ↗</Link>
