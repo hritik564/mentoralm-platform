@@ -2,6 +2,8 @@
 
 These six screenshots were captured from the running local Development application using the existing Clerk Development Admin identity and the isolated local `mentoralm_dev` database. They are authenticated application captures, not static fixtures. No roles, permissions, records, migrations, or remote environments were changed for the captures.
 
+This update includes the approved Checkpoint A visual refinements: distinct Programs and Courses sidebar icons, shorter Dashboard copy, and tighter metric cards with larger values.
+
 | Capture                               | View                                                                      |
 | ------------------------------------- | ------------------------------------------------------------------------- |
 | `desktop-light-expanded.png`          | 1440px desktop, light theme, expanded sidebar                             |

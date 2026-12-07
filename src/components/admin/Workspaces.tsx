@@ -86,7 +86,7 @@ export function AdminQuickActions({
             </span>
             <span>
               <strong>{a.label}</strong>
-              <small>{a.description}</small>
+              {!dashboard && <small>{a.description}</small>}
             </span>
             <span className="admin-action-arrow">
               <AdminIcon name={a.icon === 'video' ? 'arrow' : 'plus'} />

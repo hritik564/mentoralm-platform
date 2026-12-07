@@ -251,7 +251,6 @@ export function AdminDashboard() {
                     <AdminIcon name="calendar" />
                   </span>
                   <h3>No live classes scheduled today.</h3>
-                  <p>Your next learning moment starts with a plan.</p>
                   <Link
                     className="admin-text-link"
                     href={adminHref('/admin/learning/classes')}
@@ -364,8 +363,7 @@ export function AdminDashboard() {
                   <span className="admin-empty-icon">
                     <AdminIcon name="courses" />
                   </span>
-                  <h3>Your learning catalog starts here.</h3>
-                  <p>Create a course to shape your next learning experience.</p>
+                  <h3>No courses yet.</h3>
                   <Link
                     className="admin-text-link"
                     href={`${adminHref('/admin/courses')}?create=course`}

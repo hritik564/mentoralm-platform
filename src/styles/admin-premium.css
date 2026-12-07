@@ -324,8 +324,8 @@
   grid-template-rows: auto auto;
   align-items: center;
   column-gap: 15px;
-  min-height: 148px;
-  padding: 21px;
+  min-height: 136px;
+  padding: 18px;
   border-radius: 20px;
   transition:
     transform 160ms ease,
@@ -375,7 +375,7 @@
   align-self: start;
   display: block;
   margin-top: 2px;
-  font-size: 31px;
+  font-size: 34px;
   line-height: 1.15;
   letter-spacing: -1px;
 }
@@ -646,8 +646,8 @@
   .admin-summary-metric {
     grid-template-columns: 48px 1fr;
     column-gap: 10px;
-    min-height: 116px;
-    padding: 13px;
+    min-height: 110px;
+    padding: 12px;
     border-radius: 16px;
   }
   .admin-summary-metric .admin-metric-icon {
@@ -660,7 +660,7 @@
     height: 23px;
   }
   .admin-summary-metric > strong {
-    font-size: 25px;
+    font-size: 27px;
   }
   .admin-metric-label {
     font-size: 11px;

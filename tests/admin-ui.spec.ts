@@ -300,6 +300,15 @@ test('grouped Admin navigation and existing creation/navigation workflows', asyn
   await expect(primaryNav(page).locator('[aria-current="page"]')).toHaveText(
     'Dashboard',
   );
+  const programsIcon = await primaryNav(page)
+      .getByRole('link', { name: 'Programs', exact: true })
+      .locator('svg path')
+      .getAttribute('d'),
+    coursesIcon = await primaryNav(page)
+      .getByRole('link', { name: 'Courses', exact: true })
+      .locator('svg path')
+      .getAttribute('d');
+  expect(programsIcon).not.toBe(coursesIcon);
   await expect(
     page.getByRole('button', { name: 'Open Admin navigation' }),
   ).toBeHidden();
@@ -315,6 +324,9 @@ test('grouped Admin navigation and existing creation/navigation workflows', asyn
         .getByRole('link', { name: new RegExp(label, 'i') })
         .first(),
     ).toHaveAttribute('href', href);
+  await expect(
+    page.getByRole('region', { name: 'Quick actions' }).getByRole('link'),
+  ).toHaveText(['Create Program', 'Create Course', 'Create Batch']);
   await page.getByRole('button', { name: 'Collapse sidebar' }).click();
   await expect(page.locator('.admin-shell')).toHaveAttribute(
     'data-sidebar-collapsed',
@@ -328,6 +340,16 @@ test('grouped Admin navigation and existing creation/navigation workflows', asyn
   await expect(
     primaryNav(page).getByRole('link', { name: 'Dashboard' }),
   ).toHaveAttribute('title', 'Dashboard');
+  await expect(
+    primaryNav(page)
+      .getByRole('link', { name: 'Programs', exact: true })
+      .locator('svg path'),
+  ).toHaveAttribute('d', programsIcon!);
+  await expect(
+    primaryNav(page)
+      .getByRole('link', { name: 'Courses', exact: true })
+      .locator('svg path'),
+  ).toHaveAttribute('d', coursesIcon!);
   await page.getByRole('button', { name: 'Expand sidebar' }).click();
   await expect(page.locator('.admin-shell')).toHaveAttribute(
     'data-sidebar-collapsed',
@@ -1284,9 +1306,26 @@ test('unconfigured recordings and empty Overview remain honest and actionable', 
   await setup(page, { scenario: 'empty' });
   await page.goto('/admin');
   await ready(page);
+  await expect(page.locator('.admin-today')).toContainText(
+    'No live classes scheduled today.',
+  );
+  await expect(page.locator('.admin-today')).not.toContainText(
+    'Your next learning moment starts with a plan.',
+  );
   await expect(page.locator('#admin-content')).toContainText(
     /No live classes scheduled today/i,
   );
+  await expect(page.locator('.admin-learning-glance')).toContainText(
+    'No courses yet.',
+  );
+  await expect(page.locator('.admin-learning-glance')).not.toContainText(
+    'Create a course to shape your next learning experience.',
+  );
+  await expect(
+    page.locator('.admin-learning-glance').getByRole('link', {
+      name: /Create Course/,
+    }),
+  ).toBeVisible();
   await expect(page.getByText('AI Foundations', { exact: true })).toHaveCount(
     0,
   );
