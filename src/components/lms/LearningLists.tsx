@@ -97,9 +97,11 @@ export function LearningCourses({ courses }: { courses: LearningCourse[] }) {
 export function LearningResources({
   resources,
   emptyMessage,
+  showFileNames = false,
 }: {
   resources: Awaited<ReturnType<LearningRepository['resources']>>;
   emptyMessage?: string;
+  showFileNames?: boolean;
 }) {
   const [search, setSearch] = useState(''),
     [section, setSection] = useState(''),
@@ -170,6 +172,9 @@ export function LearningResources({
                 </span>
                 <h3>{resource.title}</h3>
                 {resource.description && <p>{resource.description}</p>}
+                {showFileNames && (
+                  <p className="lms-resource-filename">{resource.fileName}</p>
+                )}
                 <span className="lms-status">
                   {resource.mimeType.replace('application/', '')}
                 </span>

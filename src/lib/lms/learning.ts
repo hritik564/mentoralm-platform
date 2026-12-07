@@ -207,6 +207,7 @@ export class LearningRepository {
       select: {
         itemId: true,
         description: true,
+        fileName: true,
         mimeType: true,
         downloadAllowed: true,
         storageKey: true,
@@ -238,6 +239,7 @@ export class LearningRepository {
       courseId: r.item.section.course.id,
       course: r.item.section.course.title,
       section: r.item.section.title,
+      fileName: r.fileName,
       mimeType: r.mimeType,
       downloadAllowed: r.downloadAllowed,
       available: Boolean(

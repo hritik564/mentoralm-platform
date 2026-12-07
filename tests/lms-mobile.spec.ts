@@ -48,7 +48,7 @@ test('authenticated Mobile Web LMS navigation and screens', async ({
         sections: {
           where: { published: true },
           orderBy: { position: 'asc' },
-          select: { id: true, title: true },
+          select: { id: true, title: true, description: true },
         },
       },
     });
@@ -169,30 +169,84 @@ test('authenticated Mobile Web LMS navigation and screens', async ({
 
     await page.setViewportSize({ width: 390, height: 844 });
     await goto('/learn/lectures');
-    await expect(page.getByRole('heading', { name: 'Learn' })).toBeVisible();
-    await expect(page.locator('.lms-mobile-course-workspace')).toBeVisible();
-    await capture('learn', 'light');
-    await capture('learn', 'dark');
-    const firstSession = page
-      .locator('.lms-mobile-session-list details')
-      .first();
-    await expect(firstSession).toBeVisible();
-    await firstSession.locator('summary').click();
-    await expect(firstSession).toHaveAttribute('open', '');
     await expect(
-      firstSession.getByRole('link', { name: 'Open session' }),
-    ).toHaveAttribute(
+      page.getByRole('heading', { name: 'My Sessions' }),
+    ).toBeVisible();
+    await expect(page.locator('.lms-mobile-course-heading')).toHaveCount(0);
+    const sessionCards = page.locator('.lms-mobile-session-card');
+    expect(await sessionCards.count()).toBeGreaterThanOrEqual(
+      await db.section.count({
+        where: { courseId: course.id, published: true },
+      }),
+    );
+    const targetSession = sessionCards
+      .filter({ hasText: course.title })
+      .filter({ hasText: section.title });
+    await expect(targetSession).toHaveCount(1);
+    const viewSession = targetSession.getByRole('link', {
+      name: 'View Session',
+    });
+    await expect(viewSession).toHaveAttribute(
       'href',
       `/learn/courses/${course.id}/sessions/${section.id}`,
     );
-
-    await goto(`/learn/courses/${course.id}/sessions/${section.id}`);
+    await capture('learn', 'light');
+    await capture('learn', 'dark');
+    await viewSession.click();
+    await expect(page).toHaveURL(
+      new RegExp(`/learn/courses/${course.id}/sessions/${section.id}$`),
+    );
     await expect(
       page.getByRole('heading', { name: section.title }),
     ).toBeVisible();
     await expect(
       page.getByRole('navigation', { name: 'Student navigation' }),
     ).toHaveCount(0);
+    const player = page.locator('.lms-session-player-empty');
+    if (await player.count()) {
+      await expect(
+        player.getByRole('heading', { name: 'Not available' }),
+      ).toBeVisible();
+    } else {
+      await expect(page.locator('.lms-session-recording video')).toBeVisible();
+    }
+    if (section.description) {
+      await expect(page.locator('.lms-session-description__copy')).toHaveText(
+        section.description,
+      );
+    } else {
+      await expect(page.locator('.lms-session-description__copy')).toHaveText(
+        'Not available',
+      );
+    }
+    const sectionIndex = course.sections.findIndex(
+      (item) => item.id === section.id,
+    );
+    const nextSection = course.sections[sectionIndex + 1];
+    if (nextSection) {
+      const sessionNavigation = page.getByRole('navigation', {
+        name: 'Session navigation',
+      });
+      await expect(
+        sessionNavigation.getByRole('link', { name: 'Next Session' }),
+      ).toHaveAttribute(
+        'href',
+        `/learn/courses/${course.id}/sessions/${nextSection.id}`,
+      );
+      await sessionNavigation
+        .getByRole('link', { name: 'Next Session' })
+        .click();
+      await expect(
+        page.getByRole('heading', { name: nextSection.title }),
+      ).toBeVisible();
+      await page
+        .getByRole('navigation', { name: 'Session navigation' })
+        .getByRole('link', { name: 'Previous Session' })
+        .click();
+      await expect(
+        page.getByRole('heading', { name: section.title }),
+      ).toBeVisible();
+    }
     await capture('session-player', 'light');
     await capture('session-player', 'dark');
 

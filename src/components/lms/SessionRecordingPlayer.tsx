@@ -27,10 +27,8 @@ export function SessionRecordingPlayer({
         <span className="lms-session-player-empty__icon" aria-hidden="true">
           ▶
         </span>
-        <h2>Recording playback is unavailable</h2>
-        <p>
-          Private recording delivery is not configured for this environment.
-        </p>
+        <h2>Not available</h2>
+        <p>Recording playback is not available for this session.</p>
       </section>
     );
   if (!recordings.length)
@@ -42,11 +40,8 @@ export function SessionRecordingPlayer({
         <span className="lms-session-player-empty__icon" aria-hidden="true">
           ▶
         </span>
-        <h2>No recording available yet</h2>
-        <p>
-          This session may be followed live. If a recording is published for
-          this session, it will appear here when it is available to your Batch.
-        </p>
+        <h2>Not available</h2>
+        <p>No recording is available for this session yet.</p>
       </section>
     );
   return (

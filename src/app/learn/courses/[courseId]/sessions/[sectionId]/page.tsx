@@ -8,10 +8,8 @@ import { getCurrentStudent } from '@/lib/student/session';
 import { getDatabase } from '@/lib/db/client';
 import { accessibleSessionRecordings } from '@/lib/admin/recordings';
 import { getLearningRepository } from '@/lib/lms/services';
-import {
-  sessionCompletionLabel,
-  sessionScheduleLabels,
-} from '@/lib/lms/session-presentation';
+import { sessionScheduleLabels } from '@/lib/lms/session-presentation';
+import { sessionState } from '@/lib/lms/presentation/session-state';
 import { lmsHref } from '@/lib/platform/domains';
 
 export default async function SessionPage({
@@ -46,6 +44,13 @@ export default async function SessionPage({
         ]);
         const previous = course.sections[index - 1] || null;
         const next = course.sections[index + 1] || null;
+        const sessionStatus = sessionState(section);
+        const sessionStatusTone =
+          sessionStatus === 'COMPLETED'
+            ? 'success'
+            : sessionStatus === 'UPCOMING'
+              ? 'warning'
+              : 'neutral';
         const scheduleLabels = sessionScheduleLabels(section.schedules || [], {
           liveFirst: section.hasLiveSession,
         });
@@ -66,8 +71,12 @@ export default async function SessionPage({
                 <h1>{section.title}</h1>
               </div>
               <div className="lms-session-statuses" aria-label="Session status">
-                <span className="lms-status lms-status--neutral">
-                  {sessionCompletionLabel(section.progress)}
+                <span className={`lms-status lms-status--${sessionStatusTone}`}>
+                  {sessionStatus === 'COMPLETED'
+                    ? 'Completed'
+                    : sessionStatus === 'UPCOMING'
+                      ? 'Upcoming'
+                      : 'Unscheduled'}
                 </span>
                 {scheduleLabels.map((label, scheduleIndex) => (
                   <span
@@ -93,9 +102,11 @@ export default async function SessionPage({
               <p className="lms-eyebrow">About this session</p>
               <h2 id="lms-session-description-title">Session details</h2>
               {section.description ? (
-                <p>{section.description}</p>
+                <p className="lms-session-description__copy">
+                  {section.description}
+                </p>
               ) : (
-                <p>Session details have not been added yet.</p>
+                <p className="lms-session-description__copy">Not available</p>
               )}
               {section.schedules?.length ? (
                 <ul className="lms-session-schedules">
@@ -136,7 +147,8 @@ export default async function SessionPage({
               </header>
               <LearningResources
                 resources={resources}
-                emptyMessage="No published materials are available for this session yet."
+                emptyMessage="Not available"
+                showFileNames
               />
             </section>
 

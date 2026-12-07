@@ -8,7 +8,8 @@ import { getLearningRepository } from '@/lib/lms/services';
 import { LectureList } from '@/components/lms/LectureList';
 import { LmsPageHeader } from '@/components/lms/LmsPrimitives';
 import { RecordingLibrary } from '@/components/lms/RecordingLibrary';
-import { MobileLearnCourses } from '@/components/lms/MobileLearnCourses';
+import { MobileLearnSessions } from '@/components/lms/MobileLearnSessions';
+import { configuredRecordingStore } from '@/lib/admin/recordings';
 export const dynamic = 'force-dynamic';
 export default function Lectures() {
   return (
@@ -35,11 +36,13 @@ export default function Lectures() {
                   <LectureList courses={courses} />
                 </div>
                 <div className="lms-mobile-learn">
-                  <LmsPageHeader
-                    title="Learn"
-                    description="Your courses and sessions."
+                  <LmsPageHeader title="My Sessions" />
+                  <MobileLearnSessions
+                    courses={courses}
+                    recordingPlaybackAvailable={
+                      configuredRecordingStore() !== null
+                    }
                   />
-                  <MobileLearnCourses courses={courses} />
                 </div>
               </>
             );

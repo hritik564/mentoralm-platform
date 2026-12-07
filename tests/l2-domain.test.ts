@@ -367,6 +367,10 @@ test(
           });
           assert.equal((await repo.resources()).length, 2);
           assert.equal(
+            (await repo.resources(f.course.id, f.section.id))[0].fileName,
+            'worksheet.pdf',
+          );
+          assert.equal(
             (await repo.resources(f.course.id, f.section.id)).length,
             1,
           );

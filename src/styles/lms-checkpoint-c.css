@@ -103,6 +103,12 @@
   margin: 0;
   font-size: 22px;
 }
+.lms-session-resources .lms-resource-filename {
+  margin-top: 4px;
+  color: var(--lms-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
 .lms-session-description > p:not(.lms-eyebrow) {
   max-width: 78ch;
   margin: 12px 0 0;
