@@ -6,6 +6,8 @@ import {
   workspaceDestinations,
   workspacePermissions,
   adminWorkspaceForPath,
+  visibleAdminSidebarGroups,
+  adminSidebarItemIsActive,
 } from '../src/lib/admin/navigation';
 import {
   adminPermissions,
@@ -202,4 +204,72 @@ test('New workspace links preserve the closed Admin redirect/host boundary', () 
       else process.env[key] = value;
     }
   }
+});
+test('Admin 2.0 sidebar uses the approved always-visible hierarchy and exact academic order', () => {
+  const groups = visibleAdminSidebarGroups(adminPermissions);
+  assert.deepEqual(
+    groups.map((group) => group.id),
+    ['dashboard', 'academics', 'people', 'operations', 'system'],
+  );
+  assert.deepEqual(
+    groups[1].items.map((item) => [item.label, item.href]),
+    [
+      ['Programs', '/admin/programs'],
+      ['Courses', '/admin/courses'],
+      ['Batches', '/admin/batches'],
+      ['Live Classes', '/admin/learning/classes'],
+      ['Assignments', '/admin/assignments'],
+      ['Assessments', '/admin/assessments'],
+    ],
+  );
+  assert.deepEqual(
+    groups[2].items.map((item) => item.label),
+    ['Students', 'Instructors'],
+  );
+  assert.deepEqual(
+    groups[3].items.map((item) => item.label),
+    ['Marketplace', 'Communications', 'Support'],
+  );
+  assert.deepEqual(
+    groups[4].items.map((item) => item.label),
+    ['Users & Permissions', 'Settings'],
+  );
+  assert.equal(groups[0].items[0].label, 'Dashboard');
+  assert.equal(
+    adminSidebarItemIsActive('/admin/courses/course_ref', '/admin/courses'),
+    true,
+  );
+  assert.equal(
+    adminSidebarItemIsActive('/admin/courses-old', '/admin/courses'),
+    false,
+  );
+});
+test('Admin 2.0 sidebar preserves narrow-role routes and hides unauthorized entries', () => {
+  assert.deepEqual(
+    visibleAdminSidebarGroups(['REFERRALS_VIEW']).map((group) => [
+      group.id,
+      group.items.map((item) => item.href),
+    ]),
+    [
+      ['dashboard', ['/admin']],
+      ['people', ['/admin/referrals']],
+    ],
+  );
+  assert.deepEqual(
+    visibleAdminSidebarGroups(['COMMERCE_VIEW', 'AUDIT_VIEW']).map((group) => [
+      group.id,
+      group.items.map((item) => item.href),
+    ]),
+    [
+      ['dashboard', ['/admin']],
+      ['operations', ['/admin/marketplace/orders']],
+      ['system', ['/admin/audit']],
+    ],
+  );
+  assert.deepEqual(
+    visibleAdminSidebarGroups([]).map((group) =>
+      group.items.flatMap((item) => item.href),
+    ),
+    [['/admin']],
+  );
 });

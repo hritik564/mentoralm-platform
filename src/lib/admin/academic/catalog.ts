@@ -38,18 +38,44 @@ export class AcademicCatalog extends AcademicCore {
       rows: rows.map((r) => ({
         ref: h('program', r.id),
         title: r.title,
+        description: r.description,
+        thumbnailPath: r.thumbnailPath,
         courses: r._count.courses,
       })),
+    };
+  }
+  async program(id: string) {
+    await this.authorize();
+    const row = await this.db.program.findUnique({
+      where: { id },
+      include: { _count: { select: { courses: true } } },
+    });
+    if (!row) throw new StudentError('NOT_FOUND');
+    return {
+      ref: h('program', row.id),
+      title: row.title,
+      description: row.description,
+      thumbnailPath: row.thumbnailPath,
+      courses: row._count.courses,
     };
   }
   async courses(q: Record<string, string | undefined> = {}) {
     await this.authorize();
     const p = pageParams(q);
+    if (
+      (q.unassigned && q.unassigned !== 'true') ||
+      (q.unassigned === 'true' && q.program)
+    )
+      throw new StudentError('INVALID_INPUT');
     if (q.status && !['DRAFT', 'PUBLISHED'].includes(q.status))
       throw new StudentError('INVALID_INPUT');
     const where = {
       title: { contains: p.search, mode: 'insensitive' as const },
-      ...(q.program ? { programId: q.program } : {}),
+      ...(q.unassigned === 'true'
+        ? { programId: null }
+        : q.program
+          ? { programId: q.program }
+          : {}),
       ...(q.status ? { published: q.status === 'PUBLISHED' } : {}),
     };
     const [rows, total] = await Promise.all([

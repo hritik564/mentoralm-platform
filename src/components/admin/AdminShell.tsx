@@ -12,9 +12,10 @@ import { DashboardDialog } from '../dashboard/DashboardDialog';
 import { AdminIcon } from './AdminIcon';
 import {
   adminWorkspaces,
-  visibleAdminNavigation,
   workspaceDestinations,
   adminWorkspaceForPath,
+  visibleAdminSidebarGroups,
+  adminSidebarItemIsActive,
 } from '@/lib/admin/navigation';
 import type { AccountIdentity } from '../auth/UserAvatar';
 import { adminHref } from '@/lib/platform/domains';
@@ -46,18 +47,28 @@ function AdminNavigation({
 }) {
   return (
     <nav className="admin-primary-navigation" aria-label="Admin navigation">
-      {visibleAdminNavigation(permissions).map((item) => (
-        <Link
-          key={item.id}
-          href={adminHref(item.href)}
-          aria-current={
-            adminWorkspaceForPath(path) === item.id ? 'page' : undefined
-          }
-          onClick={onNavigate}
+      {visibleAdminSidebarGroups(permissions).map((group) => (
+        <div
+          className={`admin-nav-group admin-nav-group--${group.id}`}
+          key={group.id}
         >
-          <AdminIcon name={item.id} />
-          <span>{item.label}</span>
-        </Link>
+          {group.label && (
+            <p className="admin-nav-group-label">{group.label}</p>
+          )}
+          {group.items.map((item) => (
+            <Link
+              key={item.id}
+              href={adminHref(item.href)}
+              aria-current={
+                adminSidebarItemIsActive(path, item.href) ? 'page' : undefined
+              }
+              onClick={onNavigate}
+            >
+              <AdminIcon name={item.icon} />
+              <span>{item.label}</span>
+            </Link>
+          ))}
+        </div>
       ))}
     </nav>
   );
@@ -83,9 +94,7 @@ function WorkspaceNavigation({
     internal === workspace.href
   )
     return null;
-  const destinations = workspaceDestinations(group, permissions).filter(
-    (item) => group !== 'learning' || item.primary,
-  );
+  const destinations = workspaceDestinations(group, permissions);
   return (
     <nav
       className="admin-workspace-navigation"

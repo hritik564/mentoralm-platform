@@ -1,5 +1,7 @@
 const paths: Record<string, string> = {
   overview: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  programs: 'M4 5h16v14H4zM8 9h8M8 12h8M8 15h5M7 2v3M17 2v3',
+  assignments: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4M4 6v14',
   marketplace:
     'M3 9h18l-2-6H5L3 9zM4 9v12h16V9M9 21v-7h6v7M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0',
   learning:

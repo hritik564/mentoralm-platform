@@ -8,7 +8,11 @@ import { State, Table, Pager, Pill, Tabs } from '../Primitives';
 import { useAdminCreateDialog } from '../useCreateDialog';
 import { TitleEditor, CourseEditor, Field } from './forms';
 import type { Courses, Activities, Banks, Choices } from './types';
-export function AcademicWorkspace() {
+export function AcademicWorkspace({
+  initialProgram = '',
+}: {
+  initialProgram?: string;
+}) {
   return (
     <>
       <div className="admin-page-heading">
@@ -25,15 +29,15 @@ export function AcademicWorkspace() {
           Open guided Programs workspace →
         </Link>
       </p>
-      <CourseList />
+      <CourseList initialProgram={initialProgram} />
     </>
   );
 }
-function CourseList() {
+function CourseList({ initialProgram = '' }: { initialProgram?: string }) {
   const [page, setPage] = useState(1),
     [q, setQ] = useState(''),
     [status, setStatus] = useState(''),
-    [program, setProgram] = useState(''),
+    [program, setProgram] = useState(initialProgram),
     [programQuery, setProgramQuery] = useState(''),
     creation = useAdminCreateDialog('course', '/admin/courses'),
     router = useRouter();

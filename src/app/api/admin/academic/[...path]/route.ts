@@ -55,6 +55,8 @@ async function handler(
               await repo.liveBatches(adminId('course', q.course)),
             );
         }
+        if (path.length === 2 && area === 'programs')
+          return privateJson(await repo.program(adminId('program', ref)));
         if (path.length === 2 && area === 'courses')
           return privateJson(await repo.builder(courseId!));
         if (path.length === 2 && area === 'banks')

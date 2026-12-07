@@ -226,3 +226,64 @@ test('Program/Course workspace uses canonical academic authority without commerc
     await f.cleanup();
   }
 });
+
+test('Program metadata and eligible Course attachment stay additive and transactional', async () => {
+  const f = await programsFixture();
+  const { db, authoring } = f;
+  try {
+    const eligible = await authoring.saveCourse(null, { ...courseData });
+    const selected = adminHandle('course', eligible);
+    const programId = await authoring.saveProgram(null, {
+      title: 'AI for YoungMinds',
+      description: 'A project-based learning pathway.',
+      thumbnailPath: '/images/learner.webp',
+      courseRefs: [selected],
+    });
+    const detail = await authoring.program(programId);
+    assert.equal(detail.title, 'AI for YoungMinds');
+    assert.equal(detail.description, 'A project-based learning pathway.');
+    assert.equal(detail.thumbnailPath, '/images/learner.webp');
+    assert.equal(detail.courses, 1);
+    assert.equal(
+      (await authoring.courses({ program: programId })).rows[0].ref,
+      selected,
+    );
+    assert.equal(await db.enrollment.count(), 0);
+    assert.equal(await db.marketplaceEntitlement.count(), 0);
+    assert.equal(await db.academicActivity.count(), 0);
+
+    const empty = await authoring.saveProgram(null, {
+      title: 'Valid Empty Program',
+      description: null,
+      thumbnailPath: null,
+      courseRefs: [],
+    });
+    assert.equal((await authoring.program(empty)).courses, 0);
+
+    await assert.rejects(
+      authoring.saveProgram(null, {
+        title: 'Must Not Reassign',
+        courseRefs: [selected],
+      }),
+      { code: 'CONFLICT' },
+    );
+    assert.equal(
+      await db.program.count({ where: { title: 'Must Not Reassign' } }),
+      0,
+    );
+    assert.equal(
+      (await db.course.findUniqueOrThrow({ where: { id: eligible } }))
+        .programId,
+      programId,
+    );
+    await assert.rejects(
+      authoring.saveProgram(null, {
+        title: 'Invalid thumbnail',
+        thumbnailPath: 'https://example.test/image.png',
+      }),
+      { code: 'INVALID_INPUT' },
+    );
+  } finally {
+    await f.cleanup();
+  }
+});

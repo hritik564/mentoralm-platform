@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { structuredLesson } from '../../lms/content';
+import { programThumbnailPaths } from './program-options';
 export const text = (max = 160) =>
   z
     .string()
@@ -14,7 +15,26 @@ export const text = (max = 160) =>
         ),
     );
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
-export const programInput = z.object({ title: text() }).strict();
+export { programThumbnailPaths } from './program-options';
+export const programInput = z
+  .object({
+    title: text(),
+    description: text(2000).nullable().optional(),
+    thumbnailPath: z.enum(programThumbnailPaths).nullable().optional(),
+    courseRefs: z.array(id).max(50).optional(),
+  })
+  .strict()
+  .superRefine((program, ctx) => {
+    if (
+      program.courseRefs &&
+      new Set(program.courseRefs).size !== program.courseRefs.length
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['courseRefs'],
+        message: 'Courses must be selected only once.',
+      });
+  });
 export const courseInput = z
   .object({
     title: text(),
