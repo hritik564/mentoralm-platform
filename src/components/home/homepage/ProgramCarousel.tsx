@@ -1,6 +1,6 @@
 'use client';
 import Image from 'next/image';
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { HomepageProgram } from './programs';
 
 type CarouselProgram = Pick<
@@ -26,13 +26,42 @@ export function ProgramCarousel({
   programs: readonly CarouselProgram[];
 }) {
   const [active, setActive] = useState(0);
+  const [manualPaused, setManualPaused] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [announcement, setAnnouncement] = useState('');
+  const interacting = useRef(false);
   const stageId = useId(),
     next = (active + 1) % programs.length;
   function move(direction: number) {
-    setActive(
-      (value) => (value + direction + programs.length) % programs.length,
+    setActive((value) => {
+      const nextValue = (value + direction + programs.length) % programs.length;
+      setAnnouncement(
+        `${nextValue + 1} of ${programs.length}: ${programs[nextValue].title}`,
+      );
+      return nextValue;
+    });
+  }
+  function select(index: number) {
+    setActive(index);
+    setAnnouncement(
+      `${index + 1} of ${programs.length}: ${programs[index].title}`,
     );
   }
+  useEffect(() => {
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const updatePreference = () => setReducedMotion(preference.matches);
+    updatePreference();
+    preference.addEventListener('change', updatePreference);
+    return () => preference.removeEventListener('change', updatePreference);
+  }, []);
+  useEffect(() => {
+    if (reducedMotion || manualPaused || programs.length < 2) return;
+    const interval = window.setInterval(() => {
+      if (!document.hidden && !interacting.current)
+        setActive((value) => (value + 1) % programs.length);
+    }, 3000);
+    return () => window.clearInterval(interval);
+  }, [manualPaused, programs.length, reducedMotion]);
   return (
     <section
       className="homepage-carousel"
@@ -40,6 +69,19 @@ export function ProgramCarousel({
       aria-roledescription="carousel"
       aria-label="MentoraLM programs"
       tabIndex={0}
+      onPointerEnter={() => {
+        interacting.current = true;
+      }}
+      onPointerLeave={() => {
+        interacting.current = false;
+      }}
+      onFocusCapture={() => {
+        interacting.current = true;
+      }}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+          interacting.current = false;
+      }}
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget) return;
         if (event.key === 'ArrowRight') {
@@ -137,19 +179,35 @@ export function ProgramCarousel({
             aria-label={`Show ${program.title}`}
             aria-pressed={index === active}
             aria-controls={stageId}
-            onClick={() => setActive(index)}
+            onClick={() => select(index)}
           >
             <span />
           </button>
         ))}
       </div>
+      <button
+        type="button"
+        className="homepage-carousel-pause"
+        disabled={reducedMotion}
+        aria-label={
+          reducedMotion
+            ? 'Automatic slideshow disabled for reduced motion'
+            : manualPaused
+              ? 'Resume automatic slideshow'
+              : 'Pause automatic slideshow'
+        }
+        aria-pressed={manualPaused || reducedMotion}
+        onClick={() => setManualPaused((paused) => !paused)}
+      >
+        {manualPaused || reducedMotion ? 'Play' : 'Pause'}
+      </button>
       <p
         className="sr-only"
         role="status"
         aria-live="polite"
         aria-atomic="true"
       >
-        {active + 1} of {programs.length}: {programs[active].title}
+        {announcement}
       </p>
       <noscript>
         <style>{`.homepage-carousel-controls,.homepage-carousel-indicators,.homepage-program-preview {display:none !important}.homepage-carousel-track{grid-template-columns:minmax(0,1fr) !important}`}</style>

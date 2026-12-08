@@ -5,6 +5,7 @@ import {
   marketplaceImages,
   publicationStatuses,
 } from './types';
+import { publicProgramCategories } from '@/content/public-program-categories';
 
 const plain = (max: number, required = false) =>
   z
@@ -69,5 +70,13 @@ export const publicOfferingsInput = z
     page: z.number().int().min(1).max(10000).default(1),
     limit: z.number().int().min(1).max(20).default(20),
     featured: z.boolean().optional(),
+    category: z
+      .enum(
+        publicProgramCategories.map((category) => category.slug) as [
+          string,
+          ...string[],
+        ],
+      )
+      .optional(),
   })
   .strict();

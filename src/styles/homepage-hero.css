@@ -556,14 +556,14 @@
 }
 @media (max-width: 600px) {
   .homepage-hero {
-    padding-top: 60px;
-    padding-bottom: 44px;
+    padding-top: 42px;
+    padding-bottom: 30px;
   }
   .homepage-carousel {
     width: calc(100% - 32px);
   }
   .homepage-carousel-main {
-    height: 610px;
+    height: 548px;
   }
   .homepage-carousel-stage {
     border-radius: 28px;
@@ -571,7 +571,7 @@
   .homepage-slide-copy {
     justify-content: flex-start;
     max-width: none;
-    padding: 30px 24px 0;
+    padding: 25px 24px 0;
     height: auto;
   }
   .homepage-program-eyebrow {
@@ -582,7 +582,7 @@
     width: 38px;
   }
   .homepage-slide-copy h2 {
-    font-size: 44px;
+    font-size: 40px;
     line-height: 1.08;
     margin-top: 13px;
   }
@@ -604,7 +604,7 @@
     display: none;
   }
   .homepage-slide-visual {
-    inset: 285px 0 0;
+    inset: 258px 0 0;
   }
   .homepage-slide-visual img {
     object-position: 76% 20%;
@@ -649,11 +649,11 @@
     min-height: 34px;
   }
   .homepage-hero-statement {
-    margin-top: 28px;
+    margin-top: 21px;
     width: calc(100% - 36px);
   }
   .homepage-hero-statement h1 {
-    font-size: 38px;
+    font-size: 36px;
     line-height: 1.14;
     letter-spacing: -0.045em;
   }
@@ -669,10 +669,10 @@
     font-size: 17px;
     min-height: 52px;
     padding: 12px 27px;
-    margin-top: 25px;
+    margin-top: 19px;
   }
   .homepage-edge-waves {
-    height: 260px;
+    height: 210px;
     opacity: 0.7;
   }
   .homepage-wireframe {
@@ -700,7 +700,7 @@
     font-size: 33px;
   }
   .homepage-carousel-main {
-    height: 600px;
+    height: 530px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -722,4 +722,52 @@
 }
 .homepage-page > .skip-link {
   z-index: 120;
+}
+
+.homepage-carousel-pause {
+  display: block;
+  min-height: 32px;
+  margin: -2px auto 0;
+  padding: 5px 11px;
+  border: 1px solid #c7b9e952;
+  border-radius: 999px;
+  background: #19152c99;
+  color: #f5f1ff;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.homepage-carousel-pause:hover:not(:disabled) {
+  background: #373052;
+}
+
+.homepage-carousel-pause:focus-visible {
+  outline: 2px solid #b6a0ff;
+  outline-offset: 3px;
+}
+
+.homepage-carousel-pause:disabled {
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
+@media (max-width: 359px) {
+  .homepage-hero {
+    padding-top: 35px;
+    padding-bottom: 24px;
+  }
+
+  .homepage-carousel-main {
+    height: 514px;
+  }
+
+  .homepage-slide-visual {
+    inset-block-start: 246px;
+  }
+
+  .homepage-slide-copy h2 {
+    font-size: 34px;
+  }
 }

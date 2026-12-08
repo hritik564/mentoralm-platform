@@ -1,8 +1,7 @@
 export const navigation = [
-  { label: 'Programs', href: '#programs' },
-  { label: 'Opportunities', href: '#opportunities' },
-  { label: 'Resources', href: '#resources' },
+  { label: 'Courses', href: '/courses' },
   { label: 'About', href: '#about' },
+  { label: 'Contact', href: 'mailto:care@mentoralm.com' },
 ] as const;
 export const journey = [
   {

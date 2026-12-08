@@ -108,10 +108,12 @@ export function MarketplaceCard({
           {offering.shortDescription}
         </p>
         <dl className="marketplace-card-facts">
-          <div>
-            <dt>Duration</dt>
-            <dd>{offering.durationLabel || 'To be announced'}</dd>
-          </div>
+          {offering.durationLabel.trim() && (
+            <div>
+              <dt>Duration</dt>
+              <dd>{offering.durationLabel}</dd>
+            </div>
+          )}
           <div>
             <dt>Learning mode</dt>
             <dd>{deliveryLabels[offering.deliveryMode]}</dd>

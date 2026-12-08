@@ -2,6 +2,7 @@ import Image from 'next/image';
 import { Icon } from '@/components/ui/Icon';
 import { NoticeButton } from '@/components/ui/NoticeButton';
 import type { HomepageProgram } from './programs';
+import { websiteHref } from '@/lib/platform/domains';
 
 export function ProgramSlide({
   program,
@@ -50,7 +51,10 @@ export function ProgramSlide({
           ))}
         </ul>
         {program.id === 'careerignite' ? (
-          <a className="homepage-button" href="#story-careerignite">
+          <a
+            className="homepage-button"
+            href={`${websiteHref('/courses')}?category=career-development`}
+          >
             Explore Program <Icon name="arrow" />
           </a>
         ) : (

@@ -154,14 +154,16 @@ test('homepage presents the approved program copy, two local visuals and existin
     await expect(first.getByText(label, { exact: true })).toBeVisible();
   await expect(
     first.getByRole('link', { name: 'Explore Program', exact: true }),
-  ).toHaveAttribute('href', '#story-careerignite');
-  await expect(page.locator('#story-careerignite')).toHaveCount(1);
+  ).toHaveAttribute('href', /\/courses\?category=career-development$/);
   await expect(
     page.getByRole('link', { name: 'Get Started Today', exact: true }),
   ).toHaveAttribute('href', /(?:^|\/)sign-up$/);
   await expect(page.locator('main')).toContainText(
-    'MentoraLM connects career guidance, learning, and opportunities in one powerful platform for students across India.',
+    "MentoraLM's Learning Management System brings your courses, classes, assignments and learning progress together in one easy-to-use platform.",
   );
+  await expect(page.locator('main > section')).toHaveCount(6);
+  await expect(page.locator('.home-category-card')).toHaveCount(6);
+  await expect(page.locator('.home-story-placeholder')).toHaveCount(5);
   await carousel
     .getByRole('button', { name: 'Next program', exact: true })
     .click();
@@ -198,13 +200,10 @@ test('homepage presents the approved program copy, two local visuals and existin
   expect(assets.every((assetOrigin) => assetOrigin === origin)).toBe(true);
 });
 
-test('carousel arrows, indicators, preview and keyboard select programs without automatic rotation', async ({
+test('carousel arrows, indicators, preview, and keyboard select programs', async ({
   page,
 }) => {
-  await page.clock.install();
   const carousel = await opening(page);
-  await activeProgram(carousel, 0);
-  await page.clock.fastForward(60_000);
   await activeProgram(carousel, 0);
   const next = carousel.getByRole('button', {
     name: 'Next program',
@@ -250,6 +249,44 @@ test('carousel arrows, indicators, preview and keyboard select programs without 
   ).toBeVisible();
 });
 
+test('carousel advances every three seconds, pauses during interaction, supports pause and reduced motion', async ({
+  page,
+}) => {
+  await page.clock.install();
+  const carousel = await opening(page);
+  await activeProgram(carousel, 0);
+  await page.clock.fastForward(2999);
+  await activeProgram(carousel, 0);
+  await page.clock.fastForward(1);
+  await activeProgram(carousel, 1);
+  await carousel.hover();
+  await page.clock.fastForward(6000);
+  await activeProgram(carousel, 1);
+  await page.mouse.move(0, 0);
+  await page.clock.fastForward(3000);
+  await activeProgram(carousel, 0);
+  const pause = carousel.getByRole('button', {
+    name: 'Pause automatic slideshow',
+  });
+  await pause.click();
+  await expect(
+    carousel.getByRole('button', { name: 'Resume automatic slideshow' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.move(0, 0);
+  await page.clock.fastForward(6000);
+  await activeProgram(carousel, 0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(
+    carousel.getByRole('button', {
+      name: 'Automatic slideshow disabled for reduced motion',
+    }),
+  ).toBeDisabled();
+  await carousel
+    .getByRole('button', { name: 'Next program', exact: true })
+    .click();
+  await activeProgram(carousel, 1);
+});
+
 test('restored desktop navigation retains Courses, existing links and the account sheet', async ({
   page,
 }) => {
@@ -259,7 +296,7 @@ test('restored desktop navigation retains Courses, existing links and the accoun
     exact: true,
   });
   await expect(nav).toBeVisible();
-  for (const label of ['Opportunities', 'Resources', 'About'])
+  for (const label of ['About', 'Contact'])
     await expect(
       nav.getByRole('link', { name: label, exact: true }),
     ).toBeVisible();
@@ -268,9 +305,9 @@ test('restored desktop navigation retains Courses, existing links and the accoun
   await page.keyboard.press('Enter');
   await expect(modules).toHaveAttribute('aria-expanded', 'true');
   const panel = modules.locator('..').locator('.modules-panel');
-  await expect(panel.locator('li')).toHaveCount(7);
-  await expect(panel.locator('.modules-list a')).toHaveCount(5);
-  await expect(panel.getByText('Coming soon', { exact: true })).toHaveCount(2);
+  await expect(panel.locator('li')).toHaveCount(6);
+  await expect(panel.locator('.modules-list a')).toHaveCount(6);
+  await expect(panel.getByText('Coming soon', { exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   await expect(modules).toBeFocused();
@@ -338,7 +375,7 @@ test('restored mobile navigation contains focus and retains Courses and the Logi
   const modules = nav.getByRole('button', { name: '01 Courses', exact: true });
   await modules.click();
   const panel = modules.locator('..').locator('.modules-panel');
-  await expect(panel.locator('li')).toHaveCount(7);
+  await expect(panel.locator('li')).toHaveCount(6);
   await panel.locator('.modules-list a').first().focus();
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
@@ -369,10 +406,8 @@ test('restored mobile navigation contains focus and retains Courses and the Logi
     await page.locator('body').evaluate((element) => element.style.overflow),
   ).toBe('');
   await trigger.click();
-  await nav
-    .getByRole('link', { name: '02 Opportunities', exact: true })
-    .click();
-  await expect(page).toHaveURL(/#opportunities$/);
+  await nav.getByRole('link', { name: '02 About', exact: true }).click();
+  await expect(page).toHaveURL(/#about$/);
   await expect(nav).toBeHidden();
   await expect(page.locator('main')).toHaveJSProperty('inert', false);
   await noOverflow(page);
@@ -404,7 +439,7 @@ test('reduced motion retains manual navigation and a static visible carousel', a
   ).toBeVisible();
 });
 
-for (const width of [1672, 1440, 1024, 820, 390, 320])
+for (const width of [1672, 1440, 1024, 820, 768, 430, 414, 390, 375, 360, 320])
   test(`${width}px homepage opening and both programs fit without accessibility violations`, async ({
     page,
   }, testInfo) => {
@@ -483,14 +518,14 @@ test('server-rendered homepage remains useful without JavaScript', async ({
     await expect(
       page.locator('#programs').getByRole('heading', {
         level: 2,
-        name: 'Explore MentoraLM Courses & Programs',
+        name: 'Explore Our Programs',
         exact: true,
       }),
     ).toBeVisible();
     await expect(
       page
         .locator('#programs')
-        .getByRole('link', { name: 'Explore All Courses', exact: true }),
+        .getByRole('link', { name: 'View All Programs', exact: true }),
     ).toHaveAttribute('href', /(?:^|\/)courses$/);
     const fallbackNavigation = page.getByRole('navigation', {
       name: 'Navigation without JavaScript',
@@ -499,9 +534,8 @@ test('server-rendered homepage remains useful without JavaScript', async ({
     await expect(fallbackNavigation).toBeVisible();
     await expect(fallbackNavigation.getByRole('link')).toHaveText([
       'Courses',
-      'Opportunities',
-      'Resources',
       'About',
+      'Contact',
     ]);
     await expect(
       fallbackNavigation.getByRole('link', { name: 'Courses', exact: true }),
@@ -510,7 +544,7 @@ test('server-rendered homepage remains useful without JavaScript', async ({
     await page.goto(`${baseURL}/#youngminds-ai-lab`);
     await expect(page.locator('#youngminds-ai-lab')).toBeVisible();
     await expect(page.locator('#youngminds-ai-lab')).toContainText(
-      'Full program details, eligibility and enrollment are not available yet.',
+      'Full program details',
     );
     assertPublicOnly(page);
   } finally {

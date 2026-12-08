@@ -179,12 +179,18 @@ test('Public pagination is bounded and administrator filters accept only publica
     limit: 6,
     featured: true,
   });
+  assert.equal(
+    publicOfferingsInput.parse({ category: 'artificial-intelligence' })
+      .category,
+    'artificial-intelligence',
+  );
   for (const input of [
     { limit: 0 },
     { limit: 21 },
     { page: 0 },
     { page: 10001 },
     { status: 'DRAFT' },
+    { category: 'future-something' },
   ])
     assert.equal(publicOfferingsInput.safeParse(input).success, false);
   for (const status of ['DRAFT', 'PUBLISHED', 'UNPUBLISHED', 'ARCHIVED', ''])

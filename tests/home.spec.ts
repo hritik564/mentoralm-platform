@@ -1,14 +1,13 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { programs } from '../src/content/programs';
+import { publicProgramCategories } from '../src/content/public-program-categories';
 import { getSiteOrigin } from '../src/lib/site';
 
-test('seven public module positions and strict origin configuration', () => {
-  expect(programs).toHaveLength(7);
-  expect(new Set(programs.map((program) => program.id)).size).toBe(7);
+test('six public program discovery categories and strict origin configuration', () => {
+  expect(publicProgramCategories).toHaveLength(6);
   expect(
-    programs.filter((program) => program.status === 'coming-soon'),
-  ).toHaveLength(2);
+    new Set(publicProgramCategories.map((category) => category.slug)).size,
+  ).toBe(6);
   expect(getSiteOrigin('')).toBeUndefined();
   expect(getSiteOrigin('https://mentoralm.example')?.origin).toBe(
     'https://mentoralm.example',
@@ -34,14 +33,11 @@ test('homepage is rendered with public SEO content before JavaScript', async ({
   expect(html).toContain('name="description"');
   expect(html).toContain('property="og:title"');
   expect(html).not.toContain('application/ld+json');
-  for (const id of [
-    'programs',
-    'about',
-    'journey',
-    'opportunities',
-    'resources',
-  ])
+  for (const id of ['programs', 'about', 'categories', 'lms', 'stories'])
     expect(html).toContain(`id="${id}"`);
+  expect(html).not.toContain('id="journey"');
+  expect(html).not.toContain('id="opportunities"');
+  expect(html).not.toContain('id="resources"');
 });
 
 test('homepage has no runtime errors, overflow, missing image, or dead anchor', async ({
@@ -54,10 +50,14 @@ test('homepage has no runtime errors, overflow, missing image, or dead anchor', 
   });
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'Your FutureDeserves MoreThan a Guess.',
+    'Your Future, Powered by MentoraLM',
   );
-  await expect(page.locator('.program-card')).toHaveCount(7);
-  await expect(page.locator('.program-card--soon')).toHaveCount(2);
+  await expect(page.locator('main > section')).toHaveCount(6);
+  await expect(page.locator('.home-category-card')).toHaveCount(6);
+  await expect(page.locator('.home-story-placeholder')).toHaveCount(5);
+  await expect(page.locator('.home-stories__note')).toContainText(
+    'placeholders, not testimonials',
+  );
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -82,6 +82,7 @@ test('homepage has no runtime errors, overflow, missing image, or dead anchor', 
     );
   expect(broken).toEqual([]);
   for (const image of await page.locator('img').all()) {
+    if (!(await image.isVisible())) continue;
     await image.scrollIntoViewIfNeeded();
     await expect(image).toHaveJSProperty('complete', true);
   }
@@ -89,11 +90,59 @@ test('homepage has no runtime errors, overflow, missing image, or dead anchor', 
     .locator('img')
     .evaluateAll((images) =>
       images
-        .filter((image) => (image as HTMLImageElement).naturalWidth === 0)
+        .filter(
+          (image) =>
+            image.getClientRects().length > 0 &&
+            (image as HTMLImageElement).naturalWidth === 0,
+        )
         .map((image) => image.getAttribute('src')),
     );
   expect(unloaded).toEqual([]);
-  expect(errors).toEqual([]);
+  const unexpectedErrors = errors.filter(
+    (error) =>
+      !error.includes('"event":"dependency_unavailable"') ||
+      !error.includes('"code":"MARKETPLACE_CATALOGUE_UNAVAILABLE"'),
+  );
+  const unavailableHeading = page.getByRole('heading', {
+    name: 'Courses are temporarily unavailable',
+  });
+  await expect(unavailableHeading).toBeVisible();
+  await expect(unavailableHeading).toHaveCSS('color', 'rgb(245, 245, 252)');
+  expect(unexpectedErrors).toEqual([]);
+});
+
+test('whole homepage fits mobile through desktop and captures real review screenshots', async ({
+  page,
+}, testInfo) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const width of [320, 360, 375, 390, 414, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 1000 });
+    await page.goto('/');
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator('main > section')).toHaveCount(6);
+    for (const section of await page.locator('main > section').all()) {
+      await section.scrollIntoViewIfNeeded();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+        `No horizontal page overflow at ${width}px`,
+      ).toBe(true);
+      expect(
+        await section.evaluate(
+          (element) => element.scrollWidth <= element.clientWidth + 1,
+        ),
+        `No section overflow at ${width}px`,
+      ).toBe(true);
+    }
+    if ([375, 390, 1440].includes(width)) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({
+        path: testInfo.outputPath(`homepage-${width}.png`),
+        fullPage: true,
+      });
+    }
+  }
 });
 
 test('responsive navigation works with keyboard, escape, and anchor selection', async ({
@@ -125,9 +174,9 @@ test('responsive navigation works with keyboard, escape, and anchor selection', 
     await trigger.click();
     await page
       .getByRole('navigation', { name: 'Mobile navigation' })
-      .getByRole('link', { name: '02 Opportunities' })
+      .getByRole('link', { name: '02 About' })
       .click();
-    await expect(page).toHaveURL(/#opportunities$/);
+    await expect(page).toHaveURL(/#about$/);
     await expect(
       page.getByRole('navigation', { name: 'Mobile navigation' }),
     ).toBeHidden();
@@ -145,28 +194,48 @@ test('responsive navigation works with keyboard, escape, and anchor selection', 
   }
 });
 
-test('future feature dialog is honest, traps focus, and restores it', async ({
+test('homepage stories remain clearly non-testimonial until owner approval', async ({
   page,
 }) => {
   await page.goto('/');
-  const trigger = page.getByRole('button', { name: /Meet Menti/ });
-  await trigger.click();
-  const dialog = page.getByRole('dialog', { name: 'Meet Menti. Soon.' });
-  await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText('It is not available yet');
+  const stories = page.locator('#stories');
   await expect(
-    dialog.getByRole('button', { name: 'Close dialog' }),
-  ).toBeFocused();
-  await page.keyboard.press('Shift+Tab');
+    stories.getByRole('heading', { name: 'Real voices matter.' }),
+  ).toBeVisible();
+  await expect(stories.locator('.home-story-placeholder')).toHaveCount(5);
+  await expect(stories).toContainText(
+    'These cards are placeholders, not testimonials.',
+  );
+  await expect(stories).not.toContainText(
+    /\b5 stars?\b|Top Rated|average rating/i,
+  );
+});
+
+test('each interest category links to its own real catalogue filter', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const origin = new URL(page.url()).origin;
+  const cards = page.locator('.home-category-card');
+  await expect(cards).toHaveCount(6);
+  for (const category of publicProgramCategories) {
+    await expect(
+      page.getByRole('link', {
+        name: `Browse ${category.title} programs`,
+        exact: true,
+      }),
+    ).toHaveAttribute('href', `${origin}/courses?category=${category.slug}`);
+  }
+  await page.goto('/courses?category=artificial-intelligence');
   await expect(
-    dialog.getByRole('button', { name: 'Keep exploring' }),
-  ).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();
-  await expect(trigger).toBeFocused();
-  await trigger.click();
-  await dialog.getByRole('button', { name: 'Keep exploring' }).click();
-  await expect(dialog).toBeHidden();
+    page.getByRole('heading', {
+      level: 1,
+      name: 'Artificial Intelligence (AI) Programs',
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Courses are temporarily unavailable' }),
+  ).toBeVisible();
 });
 
 test('reduced motion keeps content visible and the homepage passes accessibility checks', async ({
@@ -177,17 +246,14 @@ test('reduced motion keeps content visible and the homepage passes accessibility
   await expect(page.locator('.reveal-pending')).toHaveCount(0);
   expect(
     await page
-      .locator('.hero__ambient')
+      .locator('.homepage-ambient-light')
       .evaluate((element) => getComputedStyle(element).animationName),
   ).toBe('none');
-  expect(
-    (
-      await new AxeBuilder({ page })
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-        .analyze()
-    ).violations,
-  ).toEqual([]);
-  await page.getByRole('button', { name: /Meet Menti/ }).click();
+  await expect(
+    page.getByRole('button', {
+      name: 'Automatic slideshow disabled for reduced motion',
+    }),
+  ).toBeDisabled();
   expect(
     (
       await new AxeBuilder({ page })
@@ -208,10 +274,10 @@ test('homepage remains readable without JavaScript', async ({
   const page = await context.newPage();
   await page.goto(baseURL!);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page.locator('.program-card')).toHaveCount(7);
+  await expect(page.locator('.home-category-card')).toHaveCount(6);
   await expect(page.locator('.reveal-pending')).toHaveCount(0);
   await expect(
-    page.getByRole('link', { name: 'Explore Programs', exact: true }),
+    page.getByRole('link', { name: 'View All Programs' }),
   ).toBeVisible();
   await context.close();
 });
@@ -221,6 +287,7 @@ test('capture actual visual-review artifacts', async ({ page }, testInfo) => {
   await page.goto('/');
   await page.evaluate(() => document.fonts.ready);
   for (const image of await page.locator('img').all()) {
+    if (!(await image.isVisible())) continue;
     await image.scrollIntoViewIfNeeded();
     await expect(image).toHaveJSProperty('complete', true);
   }
@@ -232,30 +299,30 @@ test('capture actual visual-review artifacts', async ({ page }, testInfo) => {
   await page.screenshot({ path: testInfo.outputPath('opening.png') });
 });
 
-test('planned opportunities disclose scope and narrow screens remain usable', async ({
+test('footer has valid course, contact, LMS and policy destinations', async ({
   page,
 }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  const disclosure = page.locator('#opportunity-note');
-  await disclosure.getByText('Explore Opportunities', { exact: true }).click();
-  await expect(disclosure).toHaveAttribute('open', '');
-  await expect(disclosure).toContainText('later phase');
-  if ((page.viewportSize()?.width ?? 0) < 960) {
-    await page.setViewportSize({ width: 320, height: 740 });
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
-      ),
-    ).toBeTruthy();
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.getByRole('button', { name: 'Open navigation' }).click();
-    expect(
-      (
-        await new AxeBuilder({ page })
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-          .analyze()
-      ).violations,
-    ).toEqual([]);
-  }
+  const footer = page.locator('footer');
+  await expect(
+    footer.getByRole('link', { name: 'Courses & Programs' }),
+  ).toHaveAttribute('href', /\/courses$/);
+  await expect(
+    footer.getByRole('link', { name: 'About MentoraLM' }),
+  ).toHaveAttribute('href', '#about');
+  await expect(
+    footer.getByRole('link', { name: 'Contact MentoraLM' }),
+  ).toHaveAttribute('href', 'mailto:care@mentoralm.com');
+  await expect(
+    footer.getByRole('link', { name: 'Student LMS' }),
+  ).toHaveAttribute(
+    'href',
+    /^(?:https:\/\/students\.mentoralm\.com\/|\/learn)$/,
+  );
+  await expect(
+    footer.getByRole('link', { name: 'Privacy Policy' }).first(),
+  ).toHaveAttribute('href', '/privacy');
+  await expect(
+    footer.getByRole('link', { name: 'Terms & Conditions' }).first(),
+  ).toHaveAttribute('href', '/terms');
 });

@@ -119,7 +119,7 @@ test('empty Marketplace and anonymous Admin mutation boundaries are intentional'
   await expect(
     page
       .locator('#programs')
-      .getByRole('heading', { name: /Explore MentoraLM Courses & Programs/ }),
+      .getByRole('heading', { name: 'Explore Our Programs', exact: true }),
   ).toBeVisible();
   await expect(
     page

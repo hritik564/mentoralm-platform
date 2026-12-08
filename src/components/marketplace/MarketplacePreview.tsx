@@ -57,17 +57,14 @@ function MarketplacePreviewFrame({ children }: { children: ReactNode }) {
           <div>
             <p className="marketplace-eyebrow">Learning for what comes next</p>
             <h2 id="marketplace-preview-heading">
-              Explore MentoraLM
-              <br />
-              <span>Courses &amp; Programs</span>
+              Explore Our <span>Programs</span>
             </h2>
             <p>
-              Discover career, technology and professional programs designed to
-              help you move forward with clarity and confidence.
+              Explore published programs and find a path that fits your goals.
             </p>
           </div>
           <a className="marketplace-explore" href={websiteHref('/courses')}>
-            Explore All Courses <Icon name="arrow" />
+            View All Programs <Icon name="arrow" />
           </a>
         </header>
         {children}
