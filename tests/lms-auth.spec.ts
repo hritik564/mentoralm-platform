@@ -102,10 +102,12 @@ test('signed-out entry, safe deep return and responsive themes', async ({
                 !!image &&
                 image.src.endsWith(
                   expectedTheme === 'light'
-                    ? '/brand/mentoralm-logo-horizontal-transparent-light.png'
-                    : '/brand/mentoralm-logo-horizontal-transparent.png',
+                    ? '/brand/mentoralm-logo-horizontal-full-transparent-light.png'
+                    : '/brand/mentoralm-logo-horizontal-full-transparent.png',
                 ) &&
-                image.naturalWidth / image.naturalHeight === 711 / 112,
+                (expectedTheme === 'light'
+                  ? image.naturalWidth === 2173 && image.naturalHeight === 724
+                  : image.naturalWidth === 2178 && image.naturalHeight === 722),
               logoBackground: brand && getComputedStyle(brand).backgroundColor,
               panelInsideViewport:
                 !!rect && rect.left >= 0 && rect.right <= innerWidth,

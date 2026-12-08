@@ -18,20 +18,20 @@ export function LmsAuthFrame({ children }: { children: React.ReactNode }) {
         >
           <Image
             className="lms-auth-logo lms-auth-logo--dark"
-            src="/brand/mentoralm-logo-horizontal-transparent.png"
+            src="/brand/mentoralm-logo-horizontal-full-transparent.png"
             alt=""
             aria-hidden="true"
-            width={711}
-            height={112}
+            width={2178}
+            height={722}
             priority
           />
           <Image
             className="lms-auth-logo lms-auth-logo--light"
-            src="/brand/mentoralm-logo-horizontal-transparent-light.png"
+            src="/brand/mentoralm-logo-horizontal-full-transparent-light.png"
             alt=""
             aria-hidden="true"
-            width={711}
-            height={112}
+            width={2173}
+            height={724}
             priority
           />
         </Link>

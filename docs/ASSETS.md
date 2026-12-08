@@ -30,7 +30,9 @@ Original PNGs remain under `/Users/hritikgupta/.codex/generated_images/01a0ee8f-
 - `Reference/WhatsApp Image 2026-05-21 at 15.20.06.jpeg`: authoritative official MentoraLM logo, 1320×864. Copied unchanged to `public/brand/mentoralm-logo.jpeg`. Navbar and footer use CSS crops of the original symbol and wordmark, with no relettering, recoloring, or temporary identity. `public/favicon.png` is a resized crop of the same official symbol.
 - `Reference/ChatGPT Image Sep 30, 2026, 12_59_33 AM.png`: approved visual direction. It is a reference only, not shipped as homepage imagery. Its sample numbers, quote, extra pages, and unsupported program claims are not copied.
 
-An official vector/transparent horizontal logo would improve small-size flexibility. Do not replace the logo with a fabricated mark while waiting for that asset.
+For the LMS sign-in/sign-up header, the owner selected the full-detail transparent logo from `ChatGPT Image 9 Dec 2026, 03_12_44.png`. The original white-wordmark image is used in dark theme; its light-theme companion keeps the artwork and gradients while changing only “Mentora” to navy for contrast. These assets are `public/brand/mentoralm-logo-horizontal-full-transparent.png` and `public/brand/mentoralm-logo-horizontal-full-transparent-light.png`. Other official logo placements remain unchanged.
+
+An official vector/transparent horizontal logo would improve small-size flexibility for other surfaces. Do not replace those official brand placements with a fabricated mark while waiting for that asset.
 
 ## Local illustrative photographs
 
