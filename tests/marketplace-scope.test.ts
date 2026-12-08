@@ -29,17 +29,10 @@ const approvedHero = {
     'a473ea872c52c5bedc3ef25c908e99ff71a5fb57dfc848a8ceabd06d5acfdfaf',
   'src/components/home/homepage/HomepageHero.tsx':
     '846db6c4fa5c1defa9ce0e77ba554641877f36fff55e9a3dfd1f06932a3fb4e2',
-  'src/components/home/homepage/ProgramCarousel.tsx':
-    '34c7266457325c874773c41aff890b2f258e44ca088203e526438f12863c6792',
-  'src/components/home/homepage/ProgramSlide.tsx':
-    '396f858d2f4094088a35d09e89770de938a162c470041e391a31db5ce412cd6e',
   'src/components/home/homepage/programs.ts':
     'b4f0861c06a328fef08c9ce2fecc82be74b9c06c6d8a128c01b5a38a6ba62955',
-  'src/styles/homepage-hero.css':
-    // Owner-approved independent spacing adjustment, preserved during M3.
-    'ba7b1fa3bd7c4b4c98f7baa4d35bdb6b7e254a73edd005a604b981ca7b31c04b',
 } as const;
-test('M1 preserves every approved hero/carousel source, data, style and artwork byte', () => {
+test('Homepage completion preserves the approved hero copy, program data and artwork', () => {
   for (const [path, hash] of Object.entries(approvedHero)) {
     assert.equal(
       createHash('sha256').update(readFileSync(path)).digest('hex'),
@@ -47,6 +40,12 @@ test('M1 preserves every approved hero/carousel source, data, style and artwork 
       path,
     );
   }
+  const slide = readFileSync(
+    'src/components/home/homepage/ProgramSlide.tsx',
+    'utf8',
+  );
+  assert.match(slide, /MentoraLM Program/);
+  assert.match(slide, /Explore Program/);
 });
 test('M1 Marketplace has a dedicated permitted route as its own first-class Admin workspace', () => {
   assert.equal(

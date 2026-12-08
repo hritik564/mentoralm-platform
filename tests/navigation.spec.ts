@@ -118,7 +118,7 @@ test('mobile navigation contains focus, unlocks on close/resize, and cooperates 
   ).toBeFocused();
 });
 
-test('Courses dropdown preserves seven entries, keyboard dismissal and existing content links', async ({
+test('Courses dropdown links to all six published-program categories and preserves keyboard access', async ({
   page,
 }, testInfo) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -136,14 +136,14 @@ test('Courses dropdown preserves seven entries, keyboard dismissal and existing 
   await trigger.click();
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
   const panel = trigger.locator('..').locator('.modules-panel');
-  await expect(panel.locator('li')).toHaveCount(7);
-  await expect(panel.locator('.modules-list a')).toHaveCount(5);
-  await expect(panel.getByText('Coming soon', { exact: true })).toHaveCount(2);
+  await expect(panel.locator('li')).toHaveCount(6);
+  await expect(panel.locator('.modules-list a')).toHaveCount(6);
+  await expect(panel.getByText('Coming soon', { exact: true })).toHaveCount(0);
   await expect(
     panel.getByRole('link', { name: 'Explore All Courses', exact: true }),
   ).toHaveAttribute('href', /(?:^|\/)courses$/);
   await expect(
-    page.locator('footer').getByText('Explore All Courses', { exact: true }),
+    page.locator('footer').getByText('Courses & Programs', { exact: true }),
   ).toHaveAttribute('href', /(?:^|\/)courses$/);
   expect(
     (
@@ -168,7 +168,7 @@ test('Courses dropdown preserves seven entries, keyboard dismissal and existing 
   await trigger.click();
   await nav
     .getByRole('link', {
-      name: mobile ? '02 Opportunities' : 'Opportunities',
+      name: mobile ? '02 About' : 'About',
       exact: true,
     })
     .click();
@@ -176,8 +176,8 @@ test('Courses dropdown preserves seven entries, keyboard dismissal and existing 
   if (mobile)
     await page.getByRole('button', { name: 'Open navigation' }).click();
   await trigger.click();
-  await panel.getByRole('link', { name: /GradLM/ }).click();
-  await expect(page).toHaveURL(/#story-gradlm$/);
+  await panel.getByRole('link', { name: /Artificial Intelligence/ }).click();
+  await expect(page).toHaveURL(/\/courses\?category=artificial-intelligence$/);
   await expect(panel).toBeHidden();
   if (mobile) await expect(nav).toBeHidden();
 });

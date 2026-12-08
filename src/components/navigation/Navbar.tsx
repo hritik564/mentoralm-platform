@@ -148,12 +148,14 @@ export function Navbar({
             <a
               key={item.href}
               href={
-                item.href === '#programs'
-                  ? websiteHref('/courses')
-                  : `${homeHref}${item.href}`
+                item.href.startsWith('/')
+                  ? websiteHref(item.href)
+                  : item.href.startsWith('mailto:')
+                    ? item.href
+                    : `${homeHref}${item.href}`
               }
             >
-              {item.href === '#programs' ? 'Courses' : item.label}
+              {item.label}
             </a>
           ))}
         </nav>

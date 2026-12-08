@@ -24,9 +24,16 @@ export function MobileNav({
             onClose();
         }}
       >
-        {open && <ModulesDropdown mobile homeHref={homeHref} />}
+        {open && <ModulesDropdown mobile />}
         {navigation.slice(1).map((item, index) => (
-          <a key={item.href} href={`${homeHref}${item.href}`}>
+          <a
+            key={item.href}
+            href={
+              item.href.startsWith('mailto:')
+                ? item.href
+                : `${homeHref}${item.href}`
+            }
+          >
             <span className="mobile-navigation__number">0{index + 2}</span>
             {item.label}
             <Icon name="arrow-up" />

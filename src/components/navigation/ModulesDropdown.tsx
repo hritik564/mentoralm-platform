@@ -1,16 +1,10 @@
 'use client';
 import { useEffect, useId, useRef, useState } from 'react';
-import { programs } from '@/content/programs';
+import { publicProgramCategories } from '@/content/public-program-categories';
 import { websiteHref } from '@/lib/platform/domains';
 import { Icon } from '@/components/ui/Icon';
 
-export function ModulesDropdown({
-  mobile = false,
-  homeHref = '',
-}: {
-  mobile?: boolean;
-  homeHref?: string;
-}) {
+export function ModulesDropdown({ mobile = false }: { mobile?: boolean }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -73,31 +67,21 @@ export function ModulesDropdown({
       </button>
       <div id={panelId} className="modules-panel" hidden={!open}>
         <ul className="modules-list">
-          {programs.map((program) => (
-            <li key={program.id}>
-              {program.status === 'featured' ? (
-                <a
-                  href={`${homeHref}${program.storyId ? `#${program.storyId}` : '#programs'}`}
-                  onClick={() => setOpen(false)}
-                >
-                  <Icon name={program.symbol} />
-                  <span>
-                    <strong>{program.name}</strong>
-                    <span className="modules-list__meta">{program.label}</span>
+          {publicProgramCategories.map((category) => (
+            <li key={category.slug}>
+              <a
+                href={`${websiteHref('/courses')}?category=${category.slug}`}
+                onClick={() => setOpen(false)}
+              >
+                <Icon name={category.icon} />
+                <span>
+                  <strong>{category.title}</strong>
+                  <span className="modules-list__meta">
+                    Browse published programs
                   </span>
-                  <Icon name="arrow-up" />
-                </a>
-              ) : (
-                <div className="modules-list__planned">
-                  <span className="modules-list__number">
-                    0{program.position}
-                  </span>
-                  <span>
-                    <strong>{program.label}</strong>
-                    <span className="modules-list__meta">Coming soon</span>
-                  </span>
-                </div>
-              )}
+                </span>
+                <Icon name="arrow-up" />
+              </a>
             </li>
           ))}
         </ul>

@@ -5,6 +5,7 @@ import { MarketplaceGrid } from '@/components/marketplace/MarketplaceGrid';
 import { MarketplaceEmptyState } from '@/components/marketplace/MarketplaceEmptyState';
 import { getPublicOfferings } from '@/lib/marketplace/public';
 import { websiteHref } from '@/lib/platform/domains';
+import { findPublicProgramCategory } from '@/content/public-program-categories';
 import '@/styles/marketplace.css';
 
 export const dynamic = 'force-dynamic';
@@ -24,15 +25,20 @@ export const metadata: Metadata = {
 export default async function CoursesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{ page?: string; category?: string }>;
 }) {
   const search = await searchParams;
+  const category = findPublicProgramCategory(search.category);
   const requestedPage = Number(search.page);
   const page =
     Number.isSafeInteger(requestedPage) && requestedPage > 0
       ? Math.min(requestedPage, 10000)
       : 1;
-  const catalogue = await getPublicOfferings({ page, limit: 20 });
+  const catalogue = await getPublicOfferings({
+    page,
+    limit: 20,
+    ...(category ? { category: category.slug } : {}),
+  });
   const homeHref = websiteHref('/');
   return (
     <div className="marketplace-page" id="top">
@@ -45,11 +51,20 @@ export default async function CoursesPage({
           <header className="marketplace-catalogue-heading">
             <p className="marketplace-eyebrow">The MentoraLM catalogue</p>
             <h1>
-              Courses &amp; <span>Programs</span>
+              {category ? (
+                <>
+                  {category.title} <span>Programs</span>
+                </>
+              ) : (
+                <>
+                  Courses &amp; <span>Programs</span>
+                </>
+              )}
             </h1>
             <p>
-              Discover career, technology and professional programs designed to
-              help you move forward with clarity and confidence.
+              {category
+                ? `Published courses and programs currently listed in ${category.title}.`
+                : 'Discover career, technology and professional programs designed to help you move forward with clarity and confidence.'}
             </p>
           </header>
           {catalogue.status === 'unavailable' ? (
@@ -61,6 +76,21 @@ export default async function CoursesPage({
                   offerings={catalogue.offerings}
                   headingLevel={2}
                 />
+              ) : category ? (
+                <div className="marketplace-empty">
+                  <h2>No published programs in this area yet</h2>
+                  <p>
+                    There are no published courses currently listed under{' '}
+                    {category.title}. Browse all programs to explore what is
+                    available.
+                  </p>
+                  <a
+                    className="marketplace-text-link"
+                    href={websiteHref('/courses')}
+                  >
+                    View all courses <span aria-hidden="true">→</span>
+                  </a>
+                </div>
               ) : (
                 <MarketplaceEmptyState headingLevel={2} />
               )}
@@ -71,7 +101,7 @@ export default async function CoursesPage({
                 >
                   {catalogue.page > 1 ? (
                     <a
-                      href={`${websiteHref('/courses')}?page=${catalogue.page - 1}`}
+                      href={`${websiteHref('/courses')}?${category ? `category=${category.slug}&` : ''}page=${catalogue.page - 1}`}
                     >
                       Previous page
                     </a>
@@ -81,7 +111,7 @@ export default async function CoursesPage({
                   <span aria-current="page">Page {catalogue.page}</span>
                   {catalogue.page * 20 < catalogue.total ? (
                     <a
-                      href={`${websiteHref('/courses')}?page=${catalogue.page + 1}`}
+                      href={`${websiteHref('/courses')}?${category ? `category=${category.slug}&` : ''}page=${catalogue.page + 1}`}
                     >
                       Next page
                     </a>

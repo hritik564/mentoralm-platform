@@ -1,50 +1,48 @@
-import Image from 'next/image';
 import { Icon } from '@/components/ui/Icon';
 export function HumanStories() {
+  const placeholders = Array.from({ length: 5 }, (_, index) => index + 1);
   return (
     <section
-      id="resources"
-      className="section human-stories"
-      aria-labelledby="human-heading"
+      id="stories"
+      className="home-stories"
+      aria-labelledby="home-stories-heading"
     >
-      <div className="container human-stories__grid">
-        <div data-reveal>
-          <p className="eyebrow">The human side of progress</p>
-          <h2 id="human-heading">
-            Not everyone starts
-            <br />
-            in the same place.
-            <br />
-            <em>Everyone deserves direction.</em>
-          </h2>
+      <div className="container">
+        <header className="home-section-heading home-stories__heading">
+          <span className="home-stories__badge">
+            <Icon name="spark" /> Learner Success Stories
+          </span>
+          <h2 id="home-stories-heading">Real voices matter.</h2>
           <p>
-            A first career decision. A new skill. A leap into a bigger world.
-            Behind every next step is a person with a story worth understanding.
+            Learner stories will be shared here only after they are approved and
+            the learner has given permission.
           </p>
-          <div className="human-stories__note">
-            <Icon name="mentor" />
-            <p>
-              Real journeys belong here.
-              <br />
-              <span>
-                Approved learner stories and guidance resources will be shared
-                as they become available.
+        </header>
+        <div
+          className="home-stories__rail"
+          role="region"
+          aria-label="Stories awaiting approval"
+          tabIndex={0}
+        >
+          {placeholders.map((item) => (
+            <article className="home-story-placeholder" key={item}>
+              <span
+                className="home-story-placeholder__avatar"
+                aria-hidden="true"
+              >
+                <Icon name="mentor" />
               </span>
-            </p>
-          </div>
+              <span className="home-story-placeholder__label">
+                Approved learner story pending
+              </span>
+              <p>Shared with permission when a learner is ready.</p>
+            </article>
+          ))}
         </div>
-        <figure className="human-stories__image" data-reveal>
-          <Image
-            src="/images/collaboration.webp"
-            alt="Illustrative scene of learners sharing ideas, not a MentoraLM testimonial"
-            fill
-            sizes="(max-width: 760px) 90vw, 42vw"
-          />
-          <figcaption>
-            Illustrative imagery. No learner outcomes or testimonials are
-            claimed.
-          </figcaption>
-        </figure>
+        <p className="home-stories__note">
+          These cards are placeholders, not testimonials. No learner outcome or
+          rating is claimed.
+        </p>
       </div>
     </section>
   );

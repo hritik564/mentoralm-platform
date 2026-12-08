@@ -3,33 +3,30 @@ import { Navbar } from '@/components/navigation/Navbar';
 import { Footer } from '@/components/layout/Footer';
 import { MotionObserver } from '@/components/motion/MotionObserver';
 import { HomepageHero } from '@/components/home/homepage/HomepageHero';
-import { Credibility } from '@/components/home/Credibility';
 import { MarketplacePreview } from '@/components/marketplace/MarketplacePreview';
 import { Purpose } from '@/components/home/Purpose';
-import { Journey } from '@/components/home/Journey';
-import { Intelligence } from '@/components/home/Intelligence';
-import { FeaturedStories } from '@/components/home/FeaturedStories';
-import { Opportunities } from '@/components/home/Opportunities';
 import { HumanStories } from '@/components/home/HumanStories';
-import { FinalCta } from '@/components/home/FinalCta';
+import { ProgramCategories } from '@/components/home/ProgramCategories';
+import { LmsShowcase } from '@/components/home/LmsShowcase';
+import '@/styles/public-homepage-completion.css';
 
 export const metadata: Metadata = {
-  title: { absolute: 'Your Future, Powered by MentoraLM' },
+  title: { absolute: 'Courses, Learning and Guidance | MentoraLM' },
   description:
-    'MentoraLM connects career guidance, learning, and opportunities in one powerful platform for students across India.',
+    'Explore published MentoraLM programs and access your learning in one focused platform.',
   openGraph: {
     type: 'website',
     locale: 'en_IN',
     siteName: 'MentoraLM',
-    title: 'Your Future, Powered by MentoraLM',
+    title: 'Courses, Learning and Guidance | MentoraLM',
     description:
-      'MentoraLM connects career guidance, learning, and opportunities in one powerful platform for students across India.',
+      'Explore published MentoraLM programs and access your learning in one focused platform.',
   },
   twitter: {
     card: 'summary',
-    title: 'Your Future, Powered by MentoraLM',
+    title: 'Courses, Learning and Guidance | MentoraLM',
     description:
-      'MentoraLM connects career guidance, learning, and opportunities in one powerful platform for students across India.',
+      'Explore published MentoraLM programs and access your learning in one focused platform.',
   },
 };
 export default function Home() {
@@ -41,15 +38,11 @@ export default function Home() {
       <Navbar />
       <main id="main-content">
         <HomepageHero />
-        <Credibility />
         <MarketplacePreview />
         <Purpose />
-        <Journey />
-        <Intelligence />
-        <FeaturedStories />
-        <Opportunities />
+        <ProgramCategories />
+        <LmsShowcase />
         <HumanStories />
-        <FinalCta />
       </main>
       <Footer />
       <MotionObserver />
