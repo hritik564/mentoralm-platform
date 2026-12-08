@@ -20,6 +20,10 @@ test('signed-out entry, safe deep return and responsive themes', async ({
   page,
   context,
 }) => {
+  const { clerkSetup, setupClerkTestingToken } =
+    await import('@clerk/testing/playwright');
+  await clerkSetup();
+  await setupClerkTestingToken({ page });
   const productionRoot = await context.request.get('/', {
     headers: { host: 'students.mentoralm.com' },
     maxRedirects: 0,
@@ -113,6 +117,64 @@ test('existing shared account skips entry and preserves course authorization, su
   const owner = process.env.LMS_UI_OWNER;
   if (!owner) throw Error('Explicit seeded Development owner required.');
   const clerk = createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY });
+  const { clerkSetup, setupClerkTestingToken } =
+    await import('@clerk/testing/playwright');
+  const browserDiagnostics: {
+    consoleErrors: string[];
+    pageErrors: string[];
+    failedRequests: string[];
+    clerkResponses: Array<{ host: string; resource: string; status: number }>;
+  } = {
+    consoleErrors: [],
+    pageErrors: [],
+    failedRequests: [],
+    clerkResponses: [],
+  };
+  const safeMessage = (message: string) =>
+    message
+      .replace(/https?:\/\/[^\s)]+/g, '[url]')
+      .replace(
+        /\b(?:ticket|token|secret|authorization|cookie)\b[^\s]*/gi,
+        '[redacted]',
+      )
+      .slice(0, 160);
+  page.on('console', (message) => {
+    if (message.type() === 'error')
+      browserDiagnostics.consoleErrors.push(safeMessage(message.text()));
+  });
+  page.on('pageerror', (error) =>
+    browserDiagnostics.pageErrors.push(safeMessage(error.message)),
+  );
+  page.on('requestfailed', (request) => {
+    try {
+      const url = new URL(request.url());
+      if (/clerk/i.test(url.hostname))
+        browserDiagnostics.failedRequests.push(
+          `${url.hostname}${url.pathname.split('/').slice(0, 3).join('/')}: ${safeMessage(request.failure()?.errorText ?? 'failed')}`,
+        );
+    } catch {
+      browserDiagnostics.failedRequests.push('unparseable request URL');
+    }
+  });
+  page.on('response', (response) => {
+    try {
+      const url = new URL(response.url());
+      const isClerk = /clerk/i.test(url.hostname);
+      const isScript = response.request().resourceType() === 'script';
+      if (
+        isClerk &&
+        (isScript || response.status() >= 400) &&
+        browserDiagnostics.clerkResponses.length < 12
+      )
+        browserDiagnostics.clerkResponses.push({
+          host: url.hostname,
+          resource: isScript ? 'script' : 'non-script-error',
+          status: response.status(),
+        });
+    } catch {
+      // Ignore non-URL response metadata; never log full URLs or response bodies.
+    }
+  });
   const users = owner.startsWith('user_')
     ? [await clerk.users.getUser(owner)]
     : (await clerk.users.getUserList({ emailAddress: [owner], limit: 2 })).data;
@@ -127,9 +189,91 @@ test('existing shared account skips entry and preserves course authorization, su
       where: { userId: actor.id },
       select: { courseId: true },
     });
+    await clerkSetup();
+    await setupClerkTestingToken({ page });
     await page.goto('/sign-in');
-    await signInTestAccount(page, users[0].id);
+    try {
+      await signInTestAccount(page, users[0].id);
+    } catch (error) {
+      const clerkState = await page.evaluate(() => {
+        const client = (
+          window as unknown as {
+            Clerk?: {
+              loaded?: boolean;
+              client?: { signIn?: { create?: unknown } };
+            };
+          }
+        ).Clerk;
+        return {
+          globalPresent: !!client,
+          loaded: client?.loaded ?? false,
+          clientPresent: !!client?.client,
+          signInCreate: typeof client?.client?.signIn?.create,
+          clerkScripts: Array.from(document.scripts)
+            .filter((script) => {
+              try {
+                return /clerk/i.test(new URL(script.src).hostname);
+              } catch {
+                return false;
+              }
+            })
+            .slice(0, 4)
+            .map((script) => {
+              const url = new URL(script.src);
+              return {
+                host: url.hostname,
+                pathname: url.pathname.split('/').slice(0, 4).join('/'),
+              };
+            }),
+          performanceScriptStatuses: performance
+            .getEntriesByType('resource')
+            .filter((entry) => /clerk-js/i.test(entry.name))
+            .slice(-4)
+            .map((entry) => {
+              const url = new URL(entry.name);
+              const responseStatus =
+                'responseStatus' in entry ? Number(entry.responseStatus) : null;
+              return { host: url.hostname, responseStatus };
+            }),
+        };
+      });
+      console.error(
+        `[sanitized Clerk browser diagnostics] ${JSON.stringify({
+          clerkState,
+          ...browserDiagnostics,
+        })}`,
+      );
+      throw error;
+    }
     signedIn = true;
+    const clerkState = await page.evaluate(() => {
+      const client = (
+        window as unknown as {
+          Clerk?: {
+            loaded?: boolean;
+            client?: { signIn?: { create?: unknown } };
+          };
+        }
+      ).Clerk;
+      return {
+        globalPresent: !!client,
+        loaded: client?.loaded ?? false,
+        clientPresent: !!client?.client,
+        signInCreate: typeof client?.client?.signIn?.create,
+      };
+    });
+    console.info(
+      `[sanitized Clerk browser diagnostics] ${JSON.stringify({
+        clerkState,
+        consoleErrors: browserDiagnostics.consoleErrors,
+        pageErrors: browserDiagnostics.pageErrors,
+        failedRequests: browserDiagnostics.failedRequests,
+        clerkResponses: browserDiagnostics.clerkResponses,
+      })}`,
+    );
+    await page.goto('/sign-in');
+    await expect(page).toHaveURL('/learn');
+    await expect(page.locator('.lms-shell')).toBeVisible();
     await page.goto(
       `/sign-in?redirect_url=${encodeURIComponent(`/learn/courses/${course.courseId}`)}`,
     );
