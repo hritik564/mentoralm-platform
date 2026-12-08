@@ -49,7 +49,7 @@ const sidebarGroups: (Omit<AdminSidebarGroup, 'items'> & {
         id: 'programs',
         label: 'Programs',
         href: '/admin/programs',
-        icon: 'courses',
+        icon: 'programs',
         permission: 'ACADEMICS_MANAGE',
       },
       {

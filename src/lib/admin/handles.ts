@@ -10,6 +10,7 @@ export type HandleKind =
   | 'school-invitation'
   | 'school-application'
   | 'school-sponsor'
+  | 'school-admission'
   | 'student'
   | 'batch'
   | 'course'

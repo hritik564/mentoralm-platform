@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { adminHref } from '@/lib/platform/domains';
 import { useAdminData, useAdminMutation } from '../client';
 import { Field, FormActions } from './forms';
-import { Pill, Table, State } from '../Primitives';
+import { DateTimeText, Pill, Table, State } from '../Primitives';
 import type { ItemDetail } from './types';
 import type { BatchDetail } from '../types';
 export function LiveEditor({
@@ -45,7 +45,9 @@ export function LiveEditor({
                 {s.batch}
               </Link>
             </td>
-            <td>{new Date(s.startsAt).toLocaleString('en-GB')}</td>
+            <td>
+              <DateTimeText value={s.startsAt} timezone={s.timezone} />
+            </td>
             <td>
               <Pill>{s.status}</Pill>
             </td>

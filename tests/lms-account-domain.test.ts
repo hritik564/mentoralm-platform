@@ -28,6 +28,17 @@ test('native account paths preserve approved LMS host routing and safe login ret
       path: `/learn${short}`,
     });
   }
+  for (const short of ['/schedule', '/more', '/assessments', '/progress']) {
+    assert.equal(lmsInternalPath(short), `/learn${short}`);
+    assert.equal(
+      lmsHref(short, origins),
+      `https://students.mentoralm.com${short}`,
+    );
+    assert.deepEqual(domainRoute('students.mentoralm.com', short, origins), {
+      kind: 'rewrite',
+      path: `/learn${short}`,
+    });
+  }
   assert.equal(
     dashboardDestination('/learn/support/ticket_123'),
     lmsHref('/learn/support/ticket_123'),

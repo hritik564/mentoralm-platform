@@ -67,12 +67,7 @@ export function deploymentAdminOrigin() {
   return origin;
 }
 export function adminHref(path: string) {
-  if (
-    !/^\/admin(?:\/(?:(?:students|batches|programs|courses|marketplace|question-banks|assessments|assignments|attendance|submissions|attempts|certificates|discussions|support|communications|referrals|users|audit|settings|instructors)(?:\/[a-zA-Z0-9_-]{1,500})?|marketplace\/orders(?:\/[A-Za-z0-9_-]{43})?|learning(?:\/(?:classes|recordings))?|people|inbox))?$/.test(
-      path,
-    )
-  )
-    throw Error('Unapproved Admin path.');
+  if (!approvedAdminPath.test(path)) throw Error('Unapproved Admin path.');
   const origin = deploymentAdminOrigin();
   return origin ? `${origin}${path === '/admin' ? '/' : path.slice(6)}` : path;
 }
@@ -83,13 +78,13 @@ export function adminSignInPath(host: string) {
     : '/admin-auth/sign-in';
 }
 export function adminDestination(value: unknown) {
-  return typeof value === 'string' &&
-    /^\/admin(?:\/(?:(?:students|batches|programs|courses|marketplace|question-banks|assessments|assignments|attendance|submissions|attempts|certificates|discussions|support|communications|referrals|users|audit|settings|instructors)(?:\/[a-zA-Z0-9_-]{1,500})?|marketplace\/orders(?:\/[A-Za-z0-9_-]{43})?|learning(?:\/(?:classes|recordings))?|people|inbox))?$/.test(
-      value,
-    )
+  return typeof value === 'string' && approvedAdminPath.test(value)
     ? value
     : '/admin';
 }
+
+const approvedAdminPath =
+  /^\/admin(?:\/(?:(?:courses\/[a-zA-Z0-9_-]{1,500}\/sessions\/[a-zA-Z0-9_-]{1,500}|assignments\/[a-zA-Z0-9_-]{1,500}\/[a-zA-Z0-9_-]{1,500})|(?:students|batches|programs|courses|marketplace|question-banks|assessments|assignments|attendance|submissions|attempts|certificates|discussions|support|communications|referrals|users|audit|settings|instructors)(?:\/[a-zA-Z0-9_-]{1,500})?|marketplace\/orders(?:\/[A-Za-z0-9_-]{43})?|learning(?:\/(?:classes(?:\/[a-zA-Z0-9_-]{1,500})?|recordings))?|people|inbox))?$/;
 
 const pages = [
   'lectures',
@@ -101,12 +96,16 @@ const pages = [
   'certificates',
   'support',
   'profile',
+  'schedule',
+  'more',
+  'assessments',
+  'progress',
 ];
 export function lmsInternalPath(path: string): string | null {
   if (path === '/' || path === '/learn' || path === '/learn/') return '/learn';
   const short = path.startsWith('/learn/') ? path.slice(6) : path;
   return pages.some((page) => short === `/${page}`) ||
-    /^\/courses\/[a-zA-Z0-9_-]{1,100}(?:\/(?:lessons|activities|assignments)\/[a-zA-Z0-9_-]{1,100})?$/.test(
+    /^\/courses\/[a-zA-Z0-9_-]{1,100}(?:\/(?:sessions|lessons|activities|assignments)\/[a-zA-Z0-9_-]{1,100})?$/.test(
       short,
     ) ||
     /^\/discussions\/[a-zA-Z0-9_-]{1,100}$/.test(short) ||

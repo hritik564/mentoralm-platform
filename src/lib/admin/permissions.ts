@@ -1,4 +1,5 @@
 import type { AdminPermission } from '../../generated/prisma/client';
+import { workspacePermissions } from './navigation';
 export const adminPermissions = [
   'STUDENTS_MANAGE',
   'BATCHES_MANAGE',
@@ -79,6 +80,7 @@ const writes: Record<string, AdminPermission> = Object.fromEntries([
     'CertificateAdminRESTORE',
     'CertificateAdminREVOKE',
   ].map((a) => [a, 'CERTIFICATES_MANAGE']),
+  ['BatchSessionCancelled', 'BATCHES_MANAGE'],
   ['DiscussionLockChanged', 'DISCUSSIONS_MANAGE'],
   ['SupportAdminAction', 'SUPPORT_MANAGE'],
 ]);
@@ -96,6 +98,7 @@ export function adminPathPermission(path: string): AdminPermission | null {
   const segment = path.replace(/^\/admin\/?/, '').split('/')[0];
   if (!segment) return null;
   const map: Record<string, AdminPermission> = {
+    learning: 'BATCHES_MANAGE',
     students: 'STUDENTS_MANAGE',
     batches: 'BATCHES_MANAGE',
     programs: 'ACADEMICS_MANAGE',
@@ -111,4 +114,21 @@ export function adminPathPermission(path: string): AdminPermission | null {
     ...operationalPermissions,
   };
   return map[segment] || null;
+}
+
+/**
+ * Presentation gate for the Admin shell only. The Learning landing page is a
+ * permission-filtered index, so any permission represented in that workspace
+ * may open it; every data endpoint and mutation still authorizes independently.
+ */
+export function adminNavigationPathAllowed(
+  path: string,
+  permissions: readonly AdminPermission[],
+) {
+  if (path === '/admin/learning')
+    return workspacePermissions('learning').some((permission) =>
+      permissions.includes(permission),
+    );
+  const required = adminPathPermission(path);
+  return !required || permissions.includes(required);
 }

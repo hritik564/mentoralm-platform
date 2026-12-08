@@ -15,6 +15,7 @@ import { maxPrivateVideoBytes } from '@/lib/storage/object-storage';
 import { Readable } from 'node:stream';
 import { privateUploadsEnabled } from '@/lib/platform/private-uploads';
 import { AdminBatchEnrollment } from '@/lib/admin/batch-enrollment';
+import { AdminOperations } from '@/lib/admin/operations';
 export const dynamic = 'force-dynamic';
 async function handler(
   request: Request,
@@ -97,6 +98,8 @@ async function handler(
           return privateJson(await repo.batches(q));
         if (path.length === 2 && area === 'batches')
           return privateJson(await repo.batch(adminId('batch', ref), q));
+        if (path.length === 2 && area === 'sessions')
+          return privateJson(await repo.liveClass(adminId('session', ref)));
         if (
           area === 'choices' &&
           path.length === 2 &&
@@ -151,6 +154,13 @@ async function handler(
       if (!body || typeof body !== 'object' || Array.isArray(body))
         throw new StudentError('INVALID_INPUT');
       const draft = body as Record<string, unknown>;
+      if (area === 'sessions' && path.length === 3 && action === 'cancel') {
+        if (!sameOrigin(request)) throw new StudentError('FORBIDDEN');
+        await new AdminOperations(db, actor.id).cancelSession(
+          adminId('session', ref),
+        );
+        return privateJson({ cancelled: true });
+      }
       function map(value: unknown, kind: HandleKind) {
         return value === null
           ? null

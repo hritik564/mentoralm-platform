@@ -4,6 +4,7 @@ import { AdminDialog, State } from '../Primitives';
 import { Field, FormActions } from './forms';
 import { LessonEditor, ResourceEditor } from './LessonEditor';
 import { ActivityEditor, AssignmentEditor } from './ActivityEditor';
+import { QuizAssignmentBuilder } from './QuizAssignmentBuilder';
 import { LiveEditor } from './LiveEditor';
 import type { ItemDetail } from './types';
 import { useAdminAccess } from '../AdminShell';
@@ -95,7 +96,15 @@ export function ItemEditor({
               <LessonEditor key={i.ref} item={i} path={path} onSaved={saved} />
             ) : i.type === 'RESOURCE' ? (
               <ResourceEditor item={i} path={path} onSaved={saved} />
-            ) : i.type === 'QUIZ' || i.type === 'ASSESSMENT' ? (
+            ) : i.type === 'QUIZ' ? (
+              <QuizAssignmentBuilder
+                key={i.ref}
+                courseRef={courseRef}
+                sectionRef={sectionRef}
+                itemRef={itemRef}
+                onSaved={saved}
+              />
+            ) : i.type === 'ASSESSMENT' ? (
               <ActivityEditor
                 key={i.ref}
                 item={i}

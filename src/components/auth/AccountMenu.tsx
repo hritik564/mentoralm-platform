@@ -13,11 +13,13 @@ export function AccountMenu({
     { label: 'Support', href: '/dashboard/support' },
   ],
   className = '',
+  showSignOut = true,
 }: {
   user: AccountIdentity;
   onSignOut: () => Promise<void>;
   links?: readonly { label: string; href: string }[];
   className?: string;
+  showSignOut?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -114,22 +116,24 @@ export function AccountMenu({
               {link.label}
             </Link>
           ))}
-          <button
-            type="button"
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              setError('');
-              try {
-                await onSignOut();
-              } catch {
-                setError('Unable to log out. Please try again.');
-                setBusy(false);
-              }
-            }}
-          >
-            {busy ? 'Logging out…' : 'Log out'}
-          </button>
+          {showSignOut && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                setError('');
+                try {
+                  await onSignOut();
+                } catch {
+                  setError('Unable to log out. Please try again.');
+                  setBusy(false);
+                }
+              }}
+            >
+              {busy ? 'Logging out…' : 'Log out'}
+            </button>
+          )}
         </nav>
         {error && (
           <p role="alert" className="account-error">

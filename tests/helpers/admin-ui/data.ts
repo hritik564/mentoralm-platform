@@ -125,12 +125,20 @@ const batchDetail = {
   courseRef: 'fixture_course_1',
   programRef: 'fixture_program_1',
   scope: 'AI Foundations',
+  timezone: 'Asia/Kolkata',
+  schoolName: null,
   starts: '2026-11-01T00:00:00.000Z',
   ends: '2026-11-30T23:59:59.000Z',
   access: true,
   counts: { students: 1, instructors: 1 },
   page: 1,
   total: 1,
+  sessionPage: 1,
+  sessionTotal: 4,
+  sessionCounts: { 'To Schedule': 1, Today: 1, Upcoming: 1, Past: 2 },
+  scheduleNeeds: [
+    { ref: 'fixture_section_1', title: 'Decision trees', position: 2 },
+  ],
   members: [
     {
       ref: 'fixture_student_1',
@@ -159,6 +167,7 @@ const batchDetail = {
       status: 'SCHEDULED',
       starts: '2026-11-17T14:00:00.000Z',
       ends: '2026-11-17T15:00:00.000Z',
+      timezone: 'Asia/Kolkata',
       curriculumSession: 'Introduction to applied AI',
       completedAt: null,
       resourcesDueAt: null,
@@ -171,6 +180,7 @@ const batchDetail = {
       instructorName: 'Riley Example',
       location: 'Online',
       externalTargetId: null,
+      readiness: { status: 'MISSING_LINK' as const, missing: ['Meeting link'] },
       recording: null,
     },
     ...[
@@ -180,6 +190,7 @@ const batchDetail = {
         status: 'SCHEDULED' as const,
         starts: '2026-11-18T14:00:00.000Z',
         ends: '2026-11-18T15:00:00.000Z',
+        timezone: 'Asia/Kolkata',
         curriculumSession: 'Upcoming AI workshop',
         completedAt: null,
         resourcesDueAt: null,
@@ -193,6 +204,7 @@ const batchDetail = {
         status: 'HELD' as const,
         starts: '2026-11-16T14:00:00.000Z',
         ends: '2026-11-16T15:00:00.000Z',
+        timezone: 'Asia/Kolkata',
         curriculumSession: 'Ready recording class',
         completedAt: '2026-11-16T15:00:00.000Z',
         resourcesDueAt: '2026-11-17T15:00:00.000Z',
@@ -206,6 +218,7 @@ const batchDetail = {
         status: 'HELD' as const,
         starts: '2026-11-15T14:00:00.000Z',
         ends: '2026-11-15T15:00:00.000Z',
+        timezone: 'Asia/Kolkata',
         curriculumSession: 'Published recording class',
         completedAt: '2026-11-15T15:00:00.000Z',
         resourcesDueAt: '2026-11-16T15:00:00.000Z',
@@ -219,6 +232,7 @@ const batchDetail = {
         status: 'HELD' as const,
         starts: '2026-11-14T14:00:00.000Z',
         ends: '2026-11-14T15:00:00.000Z',
+        timezone: 'Asia/Kolkata',
         curriculumSession: 'Processing recording class',
         completedAt: '2026-11-14T15:00:00.000Z',
         resourcesDueAt: '2026-11-15T15:00:00.000Z',
@@ -235,12 +249,18 @@ const batchDetail = {
       instructorName: 'Riley Example',
       location: 'Online',
       externalTargetId: null,
+      readiness: {
+        status: 'SETUP_INCOMPLETE' as const,
+        missing: ['Instructor', 'Meeting link'],
+      },
     })),
   ],
 } satisfies BatchDetail;
 
 const overview = {
   metrics: {
+    programs: 1,
+    courseTotal: 2,
     students: 2,
     enabled: 1,
     batches: 1,
@@ -335,12 +355,15 @@ export function responseFor(
   scenario: Scenario,
 ): unknown {
   const empty = scenario === 'empty';
+  if (pathname === '/api/admin/academic/uploads') return { enabled: false };
   if (pathname === '/api/admin/overview') {
     if (profile === 'support')
       return { metrics: { support: empty ? 0 : 2 }, events: [] };
     if (profile === 'academics')
       return {
         metrics: {
+          programs: empty ? 0 : overview.metrics.programs,
+          courseTotal: empty ? 0 : overview.metrics.courseTotal,
           courses: empty ? 0 : overview.metrics.courses,
           enrollments: empty ? 0 : 1,
         },
@@ -407,6 +430,24 @@ export function responseFor(
     return { ...students, rows, total: rows.length };
   }
   if (pathname === '/api/admin/batches/fixture_batch_1') {
+    const group = search.get('sessionGroup');
+    if (!empty && group) {
+      const sessionsByGroup: Record<string, typeof batchDetail.sessions> = {
+        'To Schedule': [],
+        Today: batchDetail.sessions.slice(0, 1),
+        Upcoming: batchDetail.sessions.slice(1, 2),
+        Past: batchDetail.sessions.slice(2),
+      };
+      return {
+        ...batchDetail,
+        sessions: sessionsByGroup[group] || [],
+        sessionPage: Number(search.get('sessionPage') || '1'),
+        sessionTotal:
+          batchDetail.sessionCounts[
+            group as keyof typeof batchDetail.sessionCounts
+          ],
+      } satisfies BatchDetail;
+    }
     if (empty)
       return {
         ...batchDetail,
@@ -418,6 +459,64 @@ export function responseFor(
       } satisfies BatchDetail;
     return batchDetail;
   }
+  if (pathname === '/api/admin/academic/batches/fixture_batch_1/enrollment')
+    return {
+      schoolName: 'Synthetic School',
+      schoolAuthorization: null,
+      seatLimit: null,
+      membershipCount: empty ? 0 : 1,
+      lmsAccessEnabled: true,
+      coursePublished: true,
+      admissionReady: false,
+      pendingRoster: 0,
+      rosterEnrolled: 0,
+      link: null,
+    };
+  if (pathname === '/api/admin/academic/batches/fixture_course_1')
+    return {
+      course: {
+        ref: 'fixture_course_1',
+        title: 'AI Foundations — Basic',
+        programTitle: 'Career Development',
+      },
+      sections: empty
+        ? []
+        : [{ ref: 'fixture_section_1', title: 'Foundations', published: true }],
+      instructors: [],
+      batches: empty
+        ? []
+        : [
+            {
+              ref: 'fixture_batch_1',
+              name: batchDetail.name,
+              description: null,
+              status: 'ACTIVE',
+              startsAt: batchDetail.starts,
+              endsAt: batchDetail.ends,
+              timezone: batchDetail.timezone,
+              seatLimit: null,
+              students: 1,
+              instructors: 1,
+              schedules: batchDetail.sessions.map((session) => ({
+                title: session.title,
+                curriculumSession: session.curriculumSession,
+                startsAt: session.starts,
+                endsAt: session.ends,
+                timezone: session.timezone,
+                status: session.status,
+                completedAt: session.completedAt,
+                recording: {
+                  state: session.recording?.status || 'NO_RECORDING',
+                  dueAt: session.resourcesDueAt,
+                },
+                pdf: {
+                  state: session.pdfAvailable ? 'PUBLISHED' : 'NOT_PUBLISHED',
+                  dueAt: session.resourcesDueAt,
+                },
+              })),
+            },
+          ],
+    };
   if (pathname === '/api/admin/batches')
     return {
       page: 1,

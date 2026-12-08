@@ -141,6 +141,11 @@ export const migrationManifest = [
       'aba4000d3ec8ca70b3da709853cacfca4eb15d8e7f1f4bdc1c4c577ea3d061ae',
   },
   {
+    name: '20261205120000_webinar_provider_mapping',
+    checksum:
+      '5fd13d38e2fd41229986f397a0a07b7daa9098fd890b019a6424ffadca925638',
+  },
+  {
     name: '20261207120000_admin2_program_metadata',
     checksum:
       '1df067b2226ca96d61aaf4e444e8ef23d4fbc6490a1059277707be68978db35b',
@@ -154,5 +159,10 @@ export const migrationManifest = [
     name: '20261207170000_admin2_phase1_batch_enrollment',
     checksum:
       'd30642e641cf11da2da8f8d93d79b57001e58b476d6b70106735f9b1b5361fb8',
+  },
+  {
+    name: '20261208120000_school_batch_admission_authorization',
+    checksum:
+      '8fbc55426bdc73c945e3f72f8c4e27034a0f470de827ee090bb2c88c484a2a53',
   },
 ] as const;

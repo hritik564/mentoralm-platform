@@ -62,7 +62,11 @@ export function RecordingLibrary() {
     return () => controller.abort();
   }, [offset]);
   return (
-    <section className="lms-section" aria-labelledby="recording-library-title">
+    <section
+      className="lms-section"
+      aria-labelledby="recording-library-title"
+      id="recording-library"
+    >
       <h2 id="recording-library-title">Session recordings</h2>
       <p>
         Published recordings for your eligible course and Batch memberships.

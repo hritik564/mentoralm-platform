@@ -23,42 +23,6 @@ export const courseSections = [
 export type CourseSection = (typeof courseSections)[number]['key'];
 type CourseItem = { section: string; ref: string };
 
-export function CourseNavigation({
-  active,
-  certificates,
-  marketplace,
-  onChange,
-}: {
-  active: CourseSection;
-  certificates: boolean;
-  marketplace: boolean;
-  onChange: (section: CourseSection) => void;
-}) {
-  return (
-    <div
-      className="admin-tabs learning-context-nav"
-      role="group"
-      aria-label="Course sections"
-    >
-      {courseSections
-        .filter(
-          (section) =>
-            (section.key !== 'certificates' || certificates) &&
-            (section.key !== 'marketplace' || marketplace),
-        )
-        .map((section) => (
-          <button
-            key={section.key}
-            aria-pressed={active === section.key}
-            onClick={() => onChange(section.key)}
-          >
-            {section.label}
-          </button>
-        ))}
-    </div>
-  );
-}
-
 export function CourseContext({
   course,
   section,
@@ -110,7 +74,18 @@ export function CourseContext({
         </div>
       </section>
     );
-  if (section === 'batches') return <CourseBatches course={course} />;
+  if (section === 'batches')
+    return permissions.includes('BATCHES_MANAGE') ? (
+      <CourseBatches course={course} />
+    ) : (
+      <section className="admin-card learning-context-panel">
+        <h2>Batch management access required</h2>
+        <p>
+          Batch delivery and enrollment are managed by administrators with Batch
+          permissions.
+        </p>
+      </section>
+    );
   if (section === 'marketplace')
     return permissions.includes('MARKETPLACE_MANAGE') ? (
       <CourseMarketplacePanel course={course} />
@@ -178,8 +153,8 @@ export function CourseContext({
         )}
         <p className="admin-muted">
           Batch scheduling, recording publication and Marketplace catalogue
-          publication are separate gates. Open the relevant Course tab to
-          inspect those exact records.
+          publication are separate gates. Their management sections appear below
+          when your permissions allow them.
         </p>
       </section>
     );
@@ -227,7 +202,8 @@ export function CourseContext({
         </ul>
         {!materials.length && (
           <p className="admin-empty">
-            Add a Resource, Assignment or LIVE_SESSION from the Curriculum tab.
+            Add a Resource, Assignment or LIVE_SESSION from the Curriculum
+            section above.
           </p>
         )}
       </section>
@@ -258,25 +234,26 @@ export function CourseContext({
       description:
         'Open a live class item to manage its existing batch occurrences.',
       types: ['LIVE_SESSION'],
-      empty: 'No live class items yet. Add a Live Session in Curriculum.',
+      empty: 'No live class items yet. Add a Live Session in Curriculum above.',
     },
     assignments: {
       title: 'Course assignments',
       description: 'Configure assignments and review submitted work.',
       types: ['ASSIGNMENT'],
-      empty: 'No assignments yet. Add an Assignment in Curriculum.',
+      empty: 'No assignments yet. Add an Assignment in Curriculum above.',
     },
     assessments: {
       title: 'Course assessments',
       description: 'Configure quizzes and assessments, then review responses.',
       types: ['QUIZ', 'ASSESSMENT'],
-      empty: 'No assessments yet. Add a Quiz or Assessment in Curriculum.',
+      empty:
+        'No assessments yet. Add a Quiz or Assessment in Curriculum above.',
     },
     resources: {
       title: 'Course resources',
       description: 'Open a resource to manage its existing content and file.',
       types: ['RESOURCE'],
-      empty: 'No resources yet. Add a Resource in Curriculum.',
+      empty: 'No resources yet. Add a Resource in Curriculum above.',
     },
   }[section];
   const filtered = items.filter((item) => content.types.includes(item.type));

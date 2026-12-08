@@ -6,12 +6,28 @@ import { useAdminAccess } from './AdminShell';
 import { AdminIcon } from './AdminIcon';
 import { LearningHome } from './LearningHome';
 export { LearningSessions } from './LearningDelivery';
-export function AdminQuickActions({ compact = false }: { compact?: boolean }) {
+export function AdminQuickActions({
+  compact = false,
+  dashboard = false,
+}: {
+  compact?: boolean;
+  dashboard?: boolean;
+}) {
   const { permissions } = useAdminAccess();
   const actions = [
+    ...(dashboard
+      ? [
+          {
+            label: 'Create Program',
+            path: '/admin/programs',
+            query: '?create=program',
+            permission: 'ACADEMICS_MANAGE',
+            icon: 'programs',
+          },
+        ]
+      : []),
     {
       label: 'Create Course',
-      description: 'Build a new learning experience',
       path: '/admin/courses',
       query: '?create=course',
       permission: 'ACADEMICS_MANAGE',
@@ -19,25 +35,26 @@ export function AdminQuickActions({ compact = false }: { compact?: boolean }) {
     },
     {
       label: 'Create Batch',
-      description: 'Bring your next cohort together',
       path: '/admin/batches',
       query: '?create=batch',
       permission: 'BATCHES_MANAGE',
       icon: 'batches',
     },
-    {
-      label: 'Schedule Class',
-      description: 'Choose a Batch and plan a session',
-      path: '/admin/learning/classes',
-      query: '',
-      permission: 'BATCHES_MANAGE',
-      icon: 'calendar',
-    },
-    ...(!compact
+    ...(!dashboard
+      ? [
+          {
+            label: 'Schedule Class',
+            path: '/admin/learning/classes',
+            query: '',
+            permission: 'BATCHES_MANAGE',
+            icon: 'calendar',
+          },
+        ]
+      : []),
+    ...(!compact && !dashboard
       ? [
           {
             label: 'Publish Recording',
-            description: 'Publishing is not configured',
             path: '/admin/learning/recordings',
             query: '',
             permission: 'BATCHES_MANAGE',
@@ -64,7 +81,6 @@ export function AdminQuickActions({ compact = false }: { compact?: boolean }) {
             </span>
             <span>
               <strong>{a.label}</strong>
-              <small>{a.description}</small>
             </span>
             <span className="admin-action-arrow">
               <AdminIcon name={a.icon === 'video' ? 'arrow' : 'plus'} />

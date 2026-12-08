@@ -6,6 +6,21 @@ import { Pill, State } from './Primitives';
 import type { StudentList } from './types';
 
 type Summary = {
+  schoolName: string | null;
+  schoolAuthorization: {
+    ref: string;
+    revision: string;
+    schoolName: string;
+    representativeName: string;
+    representativeRole: string;
+    externalReference: string;
+    policyVersion: string;
+    expiresAt: string;
+    revoked: boolean;
+    representativeVerified: boolean;
+    guardianRecordsConfirmed: boolean;
+    active: boolean;
+  } | null;
   seatLimit: number | null;
   membershipCount: number;
   lmsAccessEnabled: boolean;
@@ -38,9 +53,6 @@ export function BatchEnrollmentPanel({
   const [q, setQ] = useState(''),
     [csv, setCsv] = useState(''),
     [preview, setPreview] = useState<PreviewRow[] | null>(null),
-    [mode, setMode] = useState<'ENROLLMENT_CODE' | 'ROSTER_MATCH'>(
-      'ENROLLMENT_CODE',
-    ),
     [expiresAt, setExpiresAt] = useState(''),
     [oneTimeLink, setOneTimeLink] = useState<{
       path: string;
@@ -251,10 +263,147 @@ export function BatchEnrollmentPanel({
             </>
           )}
           <p className="admin-muted">
-            Only verified existing Clerk users are enrolled. Other rows are
-            stored as keyed email digests and remain pending until their owner
-            signs in with a verified matching email.
+            Verified email binds a Clerk account to a roster entry; it is not
+            guardian consent. An eligible student can claim after the active
+            school authorization and exact Batch roster are in place.
           </p>
+        </section>
+        <section className="batch-school-authorization">
+          <h3>School-managed admission authorization</h3>
+          <p className="admin-muted">
+            {summary.data?.schoolName || 'Add the school name in Batch details'}
+            . A staff member records an externally verified representative and
+            the school’s confirmation that it retains valid guardian records.
+            Guardian documents stay outside MentoraLM.
+          </p>
+          {summary.data?.schoolAuthorization?.active ? (
+            <div className="batch-school-authorization-summary">
+              <strong>{summary.data.schoolAuthorization.schoolName}</strong>
+              <span>
+                Representative:{' '}
+                {summary.data.schoolAuthorization.representativeName} ·{' '}
+                {summary.data.schoolAuthorization.representativeRole}
+              </span>
+              <span>
+                Policy: {summary.data.schoolAuthorization.policyVersion} ·
+                expires{' '}
+                {new Date(
+                  summary.data.schoolAuthorization.expiresAt,
+                ).toLocaleString()}
+              </span>
+              <span>
+                External reference:{' '}
+                {summary.data.schoolAuthorization.externalReference}
+              </span>
+              <button
+                className="admin-danger-button"
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  if (
+                    confirm(
+                      'Revoke this school authorization and its active registration link?',
+                    )
+                  )
+                    void run(
+                      `academic/batches/${batchRef}/enrollment/revoke-school-authorization`,
+                      {
+                        authorizationRef:
+                          summary.data!.schoolAuthorization!.ref,
+                        revision: summary.data!.schoolAuthorization!.revision,
+                      },
+                    );
+                }}
+              >
+                Revoke authorization
+              </button>
+            </div>
+          ) : (
+            <form
+              className="admin-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const form = new FormData(event.currentTarget);
+                const expiry = form.get('schoolExpires');
+                if (typeof expiry !== 'string' || !expiry) return;
+                void run(
+                  `academic/batches/${batchRef}/enrollment/authorize-school`,
+                  {
+                    representativeName: form.get('representativeName'),
+                    representativeRole: form.get('representativeRole'),
+                    externalReference: form.get('schoolReference'),
+                    policyVersion: form.get('schoolPolicyVersion'),
+                    expiresAt: new Date(expiry).toISOString(),
+                    representativeVerified:
+                      form.get('representativeVerified') === 'on',
+                    guardianRecordsConfirmed:
+                      form.get('guardianRecordsConfirmed') === 'on',
+                  },
+                );
+              }}
+            >
+              <div className="batch-school-authorization-fields">
+                <Field label="School representative name">
+                  <input
+                    name="representativeName"
+                    required
+                    minLength={2}
+                    maxLength={120}
+                  />
+                </Field>
+                <Field label="Role at school">
+                  <input
+                    name="representativeRole"
+                    required
+                    minLength={2}
+                    maxLength={100}
+                  />
+                </Field>
+                <Field label="External authorization reference">
+                  <input
+                    name="schoolReference"
+                    required
+                    minLength={3}
+                    maxLength={120}
+                    pattern="[A-Za-z0-9][A-Za-z0-9_-]{2,119}"
+                  />
+                </Field>
+                <Field label="Policy version recorded">
+                  <input name="schoolPolicyVersion" required maxLength={120} />
+                </Field>
+                <Field label="Authorization expiry (local time)">
+                  <input name="schoolExpires" type="datetime-local" required />
+                </Field>
+              </div>
+              <label>
+                <input name="representativeVerified" type="checkbox" required />{' '}
+                I verified this representative’s authority using the school’s
+                external records.
+              </label>
+              <label>
+                <input
+                  name="guardianRecordsConfirmed"
+                  type="checkbox"
+                  required
+                />{' '}
+                The school confirms it obtains and retains guardian
+                authorization records for these students.
+              </label>
+              <p className="admin-muted">
+                These checkboxes are staff attestations, not independent proof
+                of legal authority or consent. Do not enter guardian names or
+                upload paperwork. Real school admission remains subject to the
+                owner’s legal and platform-policy approval.
+              </p>
+              <button
+                className="admin-button"
+                disabled={busy || !summary.data?.schoolName}
+                type="submit"
+              >
+                Record authorization
+              </button>
+            </form>
+          )}
         </section>
         <section>
           <h3>Batch registration link</h3>
@@ -273,20 +422,10 @@ export function BatchEnrollmentPanel({
               claims {summary.data.link.usedCount}
             </p>
           )}
-          <label>
-            Eligibility
-            <select
-              value={mode}
-              onChange={(event) => setMode(event.target.value as typeof mode)}
-            >
-              <option value="ENROLLMENT_CODE">
-                Verified account + enrollment code
-              </option>
-              <option value="ROSTER_MATCH">
-                Verified account + preapproved roster
-              </option>
-            </select>
-          </label>
+          <p>
+            Eligibility: verified Clerk email matched to the school-authorized
+            Batch roster.
+          </p>
           <Field label="Expires (local time, within 90 days)">
             <input
               type="datetime-local"
@@ -306,7 +445,7 @@ export function BatchEnrollmentPanel({
                   code: string | null;
                   expiresAt: string;
                 }>(`academic/batches/${batchRef}/enrollment/link`, {
-                  mode,
+                  mode: 'ROSTER_MATCH',
                   expiresAt: new Date(expiresAt).toISOString(),
                 });
                 if (result) setOneTimeLink(result);
@@ -346,9 +485,10 @@ export function BatchEnrollmentPanel({
             </div>
           )}
           <p className="admin-muted">
-            Link/code alone cannot identify a student. Claim requires an
-            authenticated Clerk session with a verified primary email. Hosted
-            registration is fail-closed until separately approved.
+            Link possession and verified email do not prove guardian consent.
+            Claims additionally require an active school authorization and an
+            exact preloaded roster match. Hosted registration remains
+            fail-closed.
           </p>
         </section>
       </div>

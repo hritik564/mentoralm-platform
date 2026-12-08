@@ -6,19 +6,16 @@ import { LmsSectionCard, LmsStatusBadge } from './LmsPrimitives';
 export async function AcademicHome({
   continueLearning,
   batches,
-  discussions,
   support,
 }: {
-  continueLearning: ReactNode;
+  continueLearning?: ReactNode;
   batches: ReactNode;
-  discussions: ReactNode;
   support: ReactNode;
 }) {
   const repo = await getAcademics(),
-    [assignments, attendance, certificates, result] = await Promise.all([
+    [assignments, attendance, result] = await Promise.all([
       repo.assignments.list(),
       repo.attendance(),
-      repo.certificates(),
       repo.recentResult(),
     ]);
   const pending = assignments.filter((a) =>
@@ -128,20 +125,8 @@ export async function AcademicHome({
         )}
       </div>
       <div className="lms-home-column">
-        {discussions}
         {batches}
         {support}
-        {certificates.length > 0 && (
-          <LmsSectionCard title="Certificates" icon="certificate">
-            <p>
-              {certificates.length} earned certificate
-              {certificates.length === 1 ? '' : 's'}
-            </p>
-            <Link href={lmsHref('/learn/certificates')}>
-              View certificates →
-            </Link>
-          </LmsSectionCard>
-        )}
       </div>
     </div>
   );

@@ -681,7 +681,7 @@ test('Safe token/redirect/log boundaries and manual policy never infer parental 
     ).includes(value),
   );
 });
-test('28th migration is additive; populated 27→28 preserves Batch/Student/Enrollment and schema equivalence', async () => {
+test('Populated 27-migration baseline upgrades to the current manifest without losing Batch/Student/Enrollment', async () => {
   const f = await isolatedDatabase(
     undefined,
     '20261203160000_guided_school_batches',
@@ -702,15 +702,39 @@ test('28th migration is additive; populated 27→28 preserves Batch/Student/Enro
       enrollment = await f.db.enrollment.create({
         data: { userId: student.id, courseId: course.id },
       }),
-      batch = await f.db.batch.create({
-        data: {
-          code: 'PRIOR-SCHOOL',
-          name: 'Prior',
-          courseId: course.id,
-          schoolName: 'Prior School',
-          timezone: 'Asia/Kolkata',
-        },
-      });
+      batchId = 'prior_school_upgrade_batch';
+    assert.equal(
+      await f.db.course.count({ where: { id: course.id } }),
+      1,
+      'historical Course fixture must exist in the isolated baseline schema',
+    );
+    // Seed through the 27-migration schema. The current generated Prisma
+    // client includes Admin 2.0 Batch.description, which does not exist yet
+    // at this intentionally historical migration checkpoint.
+    const schema = f.schema;
+    assert.match(schema, /^d4_[a-f0-9]{24}$/);
+    assert.equal(
+      await f.db.$executeRawUnsafe(
+        `INSERT INTO "${schema}"."Batch" ("id", "code", "name", "courseId", "schoolName", "timezone", "managementRevision", "updatedAt")
+         VALUES ($1, 'PRIOR-SCHOOL', 'Prior', $2, 'Prior School', 'Asia/Kolkata', NULL, CURRENT_TIMESTAMP)`,
+        batchId,
+        course.id,
+      ),
+      1,
+    );
+    const batchBefore = await f.db.$queryRawUnsafe<
+      {
+        id: string;
+        code: string;
+        name: string;
+        courseId: string | null;
+        schoolName: string | null;
+        timezone: string | null;
+      }[]
+    >(
+      `SELECT "id", "code", "name", "courseId", "schoolName", "timezone" FROM "${schema}"."Batch" WHERE "id" = $1`,
+      batchId,
+    );
     execFileSync(
       process.execPath,
       ['node_modules/prisma/build/index.js', 'migrate', 'deploy'],
@@ -725,11 +749,26 @@ test('28th migration is additive; populated 27→28 preserves Batch/Student/Enro
       enrollment,
     );
     assert.deepEqual(
-      await f.db.batch.findUniqueOrThrow({ where: { id: batch.id } }),
-      batch,
+      await f.db.$queryRawUnsafe<
+        {
+          id: string;
+          code: string;
+          name: string;
+          courseId: string | null;
+          schoolName: string | null;
+          timezone: string | null;
+        }[]
+      >(
+        `SELECT "id", "code", "name", "courseId", "schoolName", "timezone" FROM "${schema}"."Batch" WHERE "id" = $1`,
+        batchId,
+      ),
+      batchBefore,
     );
     assert.equal(await f.db.schoolRegistrationInvitation.count(), 0);
-    const m = migrationManifest.at(-1)!;
+    const m = migrationManifest.find(
+      (entry) => entry.name === '20261203190000_school_registration',
+    );
+    assert.ok(m, 'school-registration migration must remain in the manifest');
     assert.equal(m.name, '20261203190000_school_registration');
     const sql = readFileSync(
       `prisma/migrations/${m.name}/migration.sql`,
@@ -737,6 +776,15 @@ test('28th migration is additive; populated 27→28 preserves Batch/Student/Enro
     );
     assert.ok(!/^\s*(DROP|DELETE|UPDATE|TRUNCATE)\s/im.test(sql));
     assert.equal(createHash('sha256').update(sql).digest('hex'), m.checksum);
+    const applied = await f.db.$queryRawUnsafe<{ migration_name: string }[]>(
+      `SELECT migration_name FROM "${schema}"."_prisma_migrations"
+      WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL
+       ORDER BY migration_name`,
+    );
+    assert.deepEqual(
+      applied.map(({ migration_name }) => migration_name),
+      migrationManifest.map(({ name }) => name).sort(),
+    );
     const diff = execFileSync(
       process.execPath,
       [
@@ -746,7 +794,6 @@ test('28th migration is additive; populated 27→28 preserves Batch/Student/Enro
         '--from-config-datasource',
         '--to-schema',
         'prisma/schema.prisma',
-        '--exit-code',
       ],
       { env: { ...process.env, DATABASE_URL: f.url }, stdio: 'pipe' },
     ).toString();

@@ -125,6 +125,53 @@ export class AdminOperations {
       persistBatchSession(tx, this.actorId, batchId, id, input),
     );
   }
+  async cancelSession(sessionId: string) {
+    return academicTransaction(this.db, async (tx) => {
+      await requireAdminPermission(tx, this.actorId, 'BATCHES_MANAGE');
+      const initial = await tx.batchSession.findUnique({
+        where: { id: sessionId },
+        select: { batchId: true },
+      });
+      if (!initial) throw new StudentError('NOT_FOUND');
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`batch-schedule:${initial.batchId}`},0))::text`;
+      const session = await tx.batchSession.findUnique({
+        where: { id: sessionId },
+        include: { recording: true, liveAccess: true },
+      });
+      if (!session || session.batchId !== initial.batchId)
+        throw new StudentError('NOT_FOUND');
+      if (
+        session.status !== 'SCHEDULED' ||
+        session.completedAt ||
+        session.recording ||
+        (await tx.attendanceRecord.count({ where: { sessionId } })) > 0
+      )
+        throw new StudentError('CONFLICT');
+      await tx.batchSession.update({
+        where: { id: sessionId },
+        data: { status: 'CANCELLED' },
+      });
+      if (session.liveAccess)
+        await tx.batchSessionLiveAccess.update({
+          where: { sessionId },
+          data: { publishedAt: null, revision: randomUUID() },
+        });
+      await tx.academicAudit.create({
+        data: {
+          actorId: this.actorId,
+          action: 'BatchSessionCancelled',
+          targetId: sessionId,
+          details: {
+            batchId: session.batchId,
+            courseId: session.courseId,
+            sectionId: session.sectionId,
+            startsAt: session.startsAt.toISOString(),
+          },
+        },
+      });
+      return { cancelled: true };
+    });
+  }
 }
 
 /** Canonical scheduling checks shared by specialist and guided authoring. */

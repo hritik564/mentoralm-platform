@@ -133,6 +133,7 @@ export class AdminPhase1Batches {
               sectionId: true,
               startsAt: true,
               endsAt: true,
+              liveAccess: { select: { timezone: true } },
               status: true,
               completedAt: true,
               curriculumSession: {
@@ -196,6 +197,7 @@ export class AdminPhase1Batches {
         status: batch.status,
         startsAt: batch.startsAt?.toISOString() || null,
         endsAt: batch.endsAt?.toISOString() || null,
+        timezone: batch.timezone,
         seatLimit: batch.seatLimit,
         students: batch._count.memberships,
         instructors: batch.instructors.length,
@@ -213,6 +215,7 @@ export class AdminPhase1Batches {
             curriculumSession: session.curriculumSession?.title || null,
             startsAt: session.startsAt.toISOString(),
             endsAt: session.endsAt.toISOString(),
+            timezone: session.liveAccess?.timezone || batch.timezone || 'UTC',
             status: session.status,
             completedAt: session.completedAt?.toISOString() || null,
             recording: phase1Availability(

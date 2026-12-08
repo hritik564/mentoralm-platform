@@ -199,6 +199,7 @@ export class AcademicCatalog extends AcademicCore {
           orderBy: { startsAt: 'desc' },
           include: {
             batch: { select: { id: true, name: true, code: true } },
+            liveAccess: { select: { timezone: true } },
             recording: { select: { status: true, cleanupRequestedAt: true } },
           },
         }),
@@ -264,6 +265,7 @@ export class AcademicCatalog extends AcademicCore {
         batch: s.batch.name,
         title: s.title,
         startsAt: s.startsAt.toISOString(),
+        timezone: s.liveAccess?.timezone || 'UTC',
         status: s.status,
         recording: s.recording?.cleanupRequestedAt
           ? 'CLEANUP_PENDING'

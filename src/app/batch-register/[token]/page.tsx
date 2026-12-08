@@ -4,6 +4,7 @@ import { BatchRegistrationClaim } from './BatchRegistrationClaim';
 export const metadata: Metadata = {
   title: 'Join a MentoraLM Batch',
   robots: { index: false, follow: false },
+  referrer: 'no-referrer',
 };
 
 export default async function BatchRegistrationPage({

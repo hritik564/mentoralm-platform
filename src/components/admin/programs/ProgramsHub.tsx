@@ -2,7 +2,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { adminHref } from '@/lib/platform/domains';
 import { useAdminAccess } from '../AdminShell';
 import { useAdminData } from '../client';
@@ -14,6 +14,7 @@ import { ProgramMetadataEditor } from './ProgramMetadataEditor';
 
 export function ProgramsHub() {
   const router = useRouter(),
+    searchParams = useSearchParams(),
     { permissions } = useAdminAccess(),
     academic = permissions.includes('ACADEMICS_MANAGE'),
     [search, setSearch] = useState(''),
@@ -26,6 +27,7 @@ export function ProgramsHub() {
       ? `academic/programs?${new URLSearchParams({ page: String(page), q: query })}`
       : null,
   );
+  const createProgramRequested = searchParams.get('create') === 'program';
 
   return (
     <div className="programs-workspace">
@@ -220,9 +222,13 @@ export function ProgramsHub() {
         </>
       )}
 
-      {wizardOpen && (
+      {(wizardOpen || createProgramRequested) && (
         <CreateProgramWizard
-          onClose={() => setWizardOpen(false)}
+          onClose={() => {
+            setWizardOpen(false);
+            if (createProgramRequested)
+              router.replace(adminHref('/admin/programs'));
+          }}
           onCreated={(ref) => router.push(adminHref(`/admin/programs/${ref}`))}
         />
       )}

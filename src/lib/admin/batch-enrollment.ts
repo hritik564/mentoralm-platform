@@ -1,10 +1,5 @@
 import 'server-only';
-import {
-  createHash,
-  createHmac,
-  randomBytes,
-  timingSafeEqual,
-} from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Prisma, PrismaClient } from '../../generated/prisma/client';
 import { requireAdminPermission } from '../auth/admin-policy';
@@ -12,9 +7,11 @@ import { academicTransaction } from '../lms/completion';
 import { applyLmsAccessChange } from '../lms/access-admin';
 import { enrollmentAccessWhere } from '../lms/enrollment-access';
 import { StudentError } from '../student/errors';
-import { adminId } from './handles';
+import { batchRegistrationEnabled } from '../platform/batch-registration';
+import { adminHandle, adminId } from './handles';
 import { lockBatch } from './operations';
 import type { Directory } from './directory';
+import { parseInput } from './validation';
 
 const ref = z.string().regex(/^[a-zA-Z0-9_-]{35,500}$/);
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -40,15 +37,6 @@ export function registrationTokenDigest(token: string) {
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw new StudentError('NOT_FOUND');
   return createHash('sha256')
     .update(`mentoralm:batch-registration:v1:${token}`)
-    .digest('hex');
-}
-
-function codeDigest(value: string) {
-  const normalized = value.trim();
-  if (normalized.length < 12 || normalized.length > 120)
-    throw new StudentError('INVALID_INPUT');
-  return createHmac('sha256', rosterKey())
-    .update(`mentoralm:batch-registration-code:v1:${normalized}`)
     .digest('hex');
 }
 
@@ -326,6 +314,136 @@ export class AdminBatchEnrollment {
     return requireBatchAccess(tx, batchId, this.now());
   }
 
+  async authorizeSchoolBatch(batchRef: string, value: unknown) {
+    if (!batchRegistrationEnabled()) throw new StudentError('UNAVAILABLE');
+    const batchId = parseRef(batchRef, 'batch');
+    const input = parseInput(
+      z
+        .object({
+          representativeName: z.string().trim().min(2).max(120),
+          representativeRole: z.string().trim().min(2).max(100),
+          externalReference: z
+            .string()
+            .trim()
+            .regex(/^[A-Za-z0-9][A-Za-z0-9_-]{2,119}$/),
+          policyVersion: z.string().trim().min(1).max(120),
+          expiresAt: z.coerce.date(),
+          representativeVerified: z.literal(true),
+          guardianRecordsConfirmed: z.literal(true),
+        })
+        .strict(),
+      value,
+    );
+    const now = this.now();
+    if (
+      input.expiresAt <= now ||
+      input.expiresAt > new Date(now.getTime() + 366 * 86400000)
+    )
+      throw new StudentError('INVALID_INPUT');
+    return academicTransaction(this.db, async (tx) => {
+      await this.authorize(tx, batchId);
+      const batch = await tx.batch.findUnique({
+        where: { id: batchId },
+        select: { schoolName: true, courseId: true },
+      });
+      if (!batch?.schoolName?.trim() || !batch.courseId)
+        throw new StudentError('CONFLICT');
+      if (
+        await tx.schoolBatchAdmissionAuthorization.findUnique({
+          where: { externalReference: input.externalReference },
+        })
+      )
+        throw new StudentError('CONFLICT');
+      const previousAuthorizations =
+        await tx.schoolBatchAdmissionAuthorization.findMany({
+          where: { batchId, revokedAt: null },
+          select: { id: true },
+        });
+      for (const previous of previousAuthorizations) {
+        await tx.schoolBatchAdmissionAuthorization.update({
+          where: { id: previous.id },
+          data: { revokedAt: now, revision: randomUUID() },
+        });
+        await tx.batchRegistrationLink.updateMany({
+          where: {
+            batchId,
+            schoolAuthorizationId: previous.id,
+            revokedAt: null,
+          },
+          data: { revokedAt: now },
+        });
+      }
+      const record = await tx.schoolBatchAdmissionAuthorization.create({
+        data: {
+          batchId,
+          schoolName: batch.schoolName.trim(),
+          representativeName: input.representativeName,
+          representativeRole: input.representativeRole,
+          externalReference: input.externalReference,
+          policyVersion: input.policyVersion,
+          representativeVerifiedAt: now,
+          guardianRecordsConfirmedAt: now,
+          verifiedById: this.actorId,
+          expiresAt: input.expiresAt,
+          createdAt: now,
+        },
+      });
+      await tx.academicAudit.create({
+        data: {
+          actorId: this.actorId,
+          action: 'SchoolBatchAdmissionAuthorized',
+          targetId: batchId,
+          details: {
+            authorizationId: record.id,
+            supersededAuthorizationIds: previousAuthorizations.map(
+              ({ id }) => id,
+            ),
+            policyVersion: record.policyVersion,
+            expiresAt: record.expiresAt.toISOString(),
+          },
+        },
+      });
+      return {
+        ref: adminHandle('school-admission', record.id),
+        revision: record.revision,
+        expiresAt: record.expiresAt.toISOString(),
+      };
+    });
+  }
+
+  async revokeSchoolBatchAuthorization(
+    batchRef: string,
+    authorizationId: string,
+    revision: unknown,
+  ) {
+    const batchId = parseRef(batchRef, 'batch');
+    const expectedRevision = parseInput(z.uuid(), revision);
+    return academicTransaction(this.db, async (tx) => {
+      await this.authorize(tx, batchId);
+      const current = await tx.schoolBatchAdmissionAuthorization.findFirst({
+        where: { id: authorizationId, batchId, revision: expectedRevision },
+      });
+      if (!current) throw new StudentError('CONFLICT');
+      await tx.schoolBatchAdmissionAuthorization.update({
+        where: { id: current.id },
+        data: { revokedAt: this.now(), revision: randomUUID() },
+      });
+      await tx.batchRegistrationLink.updateMany({
+        where: { batchId, schoolAuthorizationId: current.id, revokedAt: null },
+        data: { revokedAt: this.now() },
+      });
+      await tx.academicAudit.create({
+        data: {
+          actorId: this.actorId,
+          action: 'SchoolBatchAdmissionAuthorizationRevoked',
+          targetId: batchId,
+          details: { authorizationId: current.id },
+        },
+      });
+      return { revoked: true };
+    });
+  }
+
   async addExisting(batchRef: string, userRefs: unknown) {
     const batchId = parseRef(batchRef, 'batch');
     const refs = z.array(ref).min(1).max(100).parse(userRefs);
@@ -360,6 +478,7 @@ export class AdminBatchEnrollment {
   }
 
   async previewCsv(batchRef: string, csv: unknown) {
+    if (!batchRegistrationEnabled()) throw new StudentError('UNAVAILABLE');
     const batchId = parseRef(batchRef, 'batch');
     const text = z.string().max(csvMaxBytes).parse(csv);
     await this.authorizeRead(batchId);
@@ -372,6 +491,7 @@ export class AdminBatchEnrollment {
   }
 
   async confirmCsv(batchRef: string, csv: unknown) {
+    if (!batchRegistrationEnabled()) throw new StudentError('UNAVAILABLE');
     const batchId = parseRef(batchRef, 'batch');
     const text = z.string().max(csvMaxBytes).parse(csv);
     const rows = await resolveRoster(
@@ -384,6 +504,16 @@ export class AdminBatchEnrollment {
       throw new StudentError('INVALID_INPUT');
     const result = await academicTransaction(this.db, async (tx) => {
       await this.authorize(tx, batchId);
+      const schoolAuthorization =
+        await tx.schoolBatchAdmissionAuthorization.findFirst({
+          where: {
+            batchId,
+            revokedAt: null,
+            expiresAt: { gt: this.now() },
+          },
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        });
+      if (!schoolAuthorization) throw new StudentError('CONFLICT');
       let enrolled = 0,
         pending = 0,
         reused = 0,
@@ -407,6 +537,7 @@ export class AdminBatchEnrollment {
             create: {
               batchId,
               emailDigest: digest,
+              schoolAuthorizationId: schoolAuthorization.id,
               status: 'ENROLLED',
               userId: row.userId,
               importedById: this.actorId,
@@ -414,6 +545,7 @@ export class AdminBatchEnrollment {
               enrolledAt: this.now(),
             },
             update: {
+              schoolAuthorizationId: schoolAuthorization.id,
               status: 'ENROLLED',
               userId: row.userId,
               claimedAt: existing?.claimedAt || this.now(),
@@ -434,9 +566,10 @@ export class AdminBatchEnrollment {
             create: {
               batchId,
               emailDigest: digest,
+              schoolAuthorizationId: schoolAuthorization.id,
               importedById: this.actorId,
             },
-            update: {},
+            update: { schoolAuthorizationId: schoolAuthorization.id },
           });
           pending++;
           if (!existing) changed = true;
@@ -448,7 +581,13 @@ export class AdminBatchEnrollment {
             actorId: this.actorId,
             action: 'BatchRosterImported',
             targetId: batchId,
-            details: { rows: rows.length, enrolled, pending, reused },
+            details: {
+              rows: rows.length,
+              enrolled,
+              pending,
+              reused,
+              schoolAuthorizationId: schoolAuthorization.id,
+            },
           },
         });
       return { rows: rows.length, enrolled, pending, reused };
@@ -465,27 +604,30 @@ export class AdminBatchEnrollment {
       mode = z.enum(['ENROLLMENT_CODE', 'ROSTER_MATCH']).parse(modeValue),
       expiresAt = z.coerce.date().parse(expiresAtValue),
       now = this.now();
-    if (
-      process.env.MENTORALM_ENV === 'production' ||
-      process.env.MENTORALM_ENV === 'staging' ||
-      process.env.NODE_ENV === 'production'
-    )
-      throw new StudentError('UNAVAILABLE');
+    if (!batchRegistrationEnabled()) throw new StudentError('UNAVAILABLE');
     if (expiresAt <= now || expiresAt > new Date(now.getTime() + 90 * 86400000))
       throw new StudentError('INVALID_INPUT');
+    if (mode !== 'ROSTER_MATCH') throw new StudentError('CONFLICT');
     const token = randomBytes(32).toString('base64url');
-    const code =
-      mode === 'ENROLLMENT_CODE' ? randomBytes(18).toString('base64url') : null;
+    const code = null;
     const digest = registrationTokenDigest(token),
-      eligibilityDigest = code ? codeDigest(code) : null;
+      eligibilityDigest = null;
     await academicTransaction(this.db, async (tx) => {
-      const batch = await this.authorize(tx, batchId);
-      if (mode === 'ROSTER_MATCH') {
-        const entries = await tx.batchRosterEntry.count({
-          where: { batchId, status: 'PENDING_CLAIM' },
+      await this.authorize(tx, batchId);
+      const schoolAuthorization =
+        await tx.schoolBatchAdmissionAuthorization.findFirst({
+          where: { batchId, revokedAt: null, expiresAt: { gt: now } },
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         });
-        if (!entries) throw new StudentError('CONFLICT');
-      }
+      if (!schoolAuthorization) throw new StudentError('CONFLICT');
+      const entries = await tx.batchRosterEntry.count({
+        where: {
+          batchId,
+          schoolAuthorizationId: schoolAuthorization.id,
+          status: 'PENDING_CLAIM',
+        },
+      });
+      if (!entries) throw new StudentError('CONFLICT');
       const previous = await tx.batchRegistrationLink.findUnique({
         where: { batchId },
       });
@@ -493,6 +635,7 @@ export class AdminBatchEnrollment {
         where: { batchId },
         create: {
           batchId,
+          schoolAuthorizationId: schoolAuthorization.id,
           mode,
           tokenDigest: digest,
           codeDigest: eligibilityDigest,
@@ -501,6 +644,7 @@ export class AdminBatchEnrollment {
         },
         update: {
           mode,
+          schoolAuthorizationId: schoolAuthorization.id,
           tokenDigest: digest,
           codeDigest: eligibilityDigest,
           createdById: this.actorId,
@@ -520,7 +664,7 @@ export class AdminBatchEnrollment {
             linkId: link.id,
             mode,
             expiresAt: expiresAt.toISOString(),
-            courseId: batch.courseId,
+            schoolAuthorizationId: schoolAuthorization.id,
           },
         },
       });
@@ -559,41 +703,88 @@ export class AdminBatchEnrollment {
   async summary(batchRef: string) {
     const batchId = parseRef(batchRef, 'batch');
     await this.authorizeRead(batchId);
-    const [batch, link, pending, enrolled] = await Promise.all([
-      this.db.batch.findUniqueOrThrow({
-        where: { id: batchId },
-        select: {
-          seatLimit: true,
-          status: true,
-          startsAt: true,
-          endsAt: true,
-          lmsAccessEnabled: true,
-          course: { select: { published: true } },
-          _count: { select: { memberships: { where: { status: 'ACTIVE' } } } },
-        },
-      }),
-      this.db.batchRegistrationLink.findUnique({
-        where: { batchId },
-        select: {
-          mode: true,
-          expiresAt: true,
-          revokedAt: true,
-          usedCount: true,
-        },
-      }),
-      this.db.batchRosterEntry.count({
-        where: { batchId, status: 'PENDING_CLAIM' },
-      }),
-      this.db.batchRosterEntry.count({
-        where: { batchId, status: 'ENROLLED' },
-      }),
-    ]);
+    const [batch, link, pending, enrolled, schoolAuthorization] =
+      await Promise.all([
+        this.db.batch.findUniqueOrThrow({
+          where: { id: batchId },
+          select: {
+            seatLimit: true,
+            status: true,
+            startsAt: true,
+            endsAt: true,
+            lmsAccessEnabled: true,
+            schoolName: true,
+            course: { select: { published: true } },
+            _count: {
+              select: { memberships: { where: { status: 'ACTIVE' } } },
+            },
+          },
+        }),
+        this.db.batchRegistrationLink.findUnique({
+          where: { batchId },
+          select: {
+            mode: true,
+            expiresAt: true,
+            revokedAt: true,
+            usedCount: true,
+          },
+        }),
+        this.db.batchRosterEntry.count({
+          where: { batchId, status: 'PENDING_CLAIM' },
+        }),
+        this.db.batchRosterEntry.count({
+          where: { batchId, status: 'ENROLLED' },
+        }),
+        this.db.schoolBatchAdmissionAuthorization.findFirst({
+          where: { batchId },
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          select: {
+            id: true,
+            revision: true,
+            schoolName: true,
+            representativeName: true,
+            representativeRole: true,
+            externalReference: true,
+            policyVersion: true,
+            expiresAt: true,
+            revokedAt: true,
+            representativeVerifiedAt: true,
+            guardianRecordsConfirmedAt: true,
+          },
+        }),
+      ]);
     return {
       seatLimit: batch.seatLimit,
       membershipCount: batch._count.memberships,
       lmsAccessEnabled: batch.lmsAccessEnabled,
+      schoolName: batch.schoolName,
+      schoolAuthorization: schoolAuthorization
+        ? {
+            ref: adminHandle('school-admission', schoolAuthorization.id),
+            revision: schoolAuthorization.revision,
+            schoolName: schoolAuthorization.schoolName,
+            representativeName: schoolAuthorization.representativeName,
+            representativeRole: schoolAuthorization.representativeRole,
+            externalReference: schoolAuthorization.externalReference,
+            policyVersion: schoolAuthorization.policyVersion,
+            expiresAt: schoolAuthorization.expiresAt.toISOString(),
+            revoked: !!schoolAuthorization.revokedAt,
+            representativeVerified:
+              !!schoolAuthorization.representativeVerifiedAt,
+            guardianRecordsConfirmed:
+              !!schoolAuthorization.guardianRecordsConfirmedAt,
+            active:
+              !schoolAuthorization.revokedAt &&
+              schoolAuthorization.expiresAt > this.now() &&
+              !!schoolAuthorization.representativeVerifiedAt &&
+              !!schoolAuthorization.guardianRecordsConfirmedAt,
+          }
+        : null,
       coursePublished: batch.course?.published || false,
       admissionReady:
+        !!schoolAuthorization &&
+        !schoolAuthorization.revokedAt &&
+        schoolAuthorization.expiresAt > this.now() &&
         batch.status === 'ACTIVE' &&
         batch.lmsAccessEnabled &&
         !!batch.course?.published &&
@@ -613,6 +804,7 @@ export class AdminBatchEnrollment {
   }
 
   async verifyLink(tokenValue: string, now = this.now()) {
+    if (!batchRegistrationEnabled()) throw new StudentError('NOT_FOUND');
     const tokenDigest = registrationTokenDigest(tokenValue),
       link = await this.db.batchRegistrationLink.findFirst({
         where: { tokenDigest, revokedAt: null, expiresAt: { gt: now } },
@@ -620,6 +812,68 @@ export class AdminBatchEnrollment {
       });
     if (!link) throw new StudentError('NOT_FOUND');
     return { mode: link.mode };
+  }
+
+  /** Token-authorized read-only summary for the branded student join page. */
+  async registrationPreview(tokenValue: string, now = this.now()) {
+    if (!batchRegistrationEnabled()) throw new StudentError('NOT_FOUND');
+    const tokenDigest = registrationTokenDigest(tokenValue);
+    const link = await this.db.batchRegistrationLink.findFirst({
+      where: { tokenDigest, revokedAt: null, expiresAt: { gt: now } },
+      select: {
+        mode: true,
+        expiresAt: true,
+        schoolAuthorizationId: true,
+        schoolAuthorization: {
+          select: {
+            expiresAt: true,
+            revokedAt: true,
+            representativeVerifiedAt: true,
+            guardianRecordsConfirmedAt: true,
+          },
+        },
+        batch: {
+          select: {
+            name: true,
+            code: true,
+            status: true,
+            lmsAccessEnabled: true,
+            startsAt: true,
+            endsAt: true,
+            seatLimit: true,
+            course: { select: { title: true, published: true } },
+            _count: {
+              select: { memberships: { where: { status: 'ACTIVE' } } },
+            },
+          },
+        },
+      },
+    });
+    const course = link?.batch.course;
+    if (!link || !course) throw new StudentError('NOT_FOUND');
+    const batch = link.batch;
+    const available =
+      link.mode === 'ROSTER_MATCH' &&
+      !!link.schoolAuthorizationId &&
+      !!link.schoolAuthorization &&
+      !link.schoolAuthorization.revokedAt &&
+      link.schoolAuthorization.expiresAt > now &&
+      !!link.schoolAuthorization.representativeVerifiedAt &&
+      !!link.schoolAuthorization.guardianRecordsConfirmedAt &&
+      batch.status === 'ACTIVE' &&
+      batch.lmsAccessEnabled &&
+      course.published &&
+      (!batch.startsAt || batch.startsAt <= now) &&
+      (!batch.endsAt || batch.endsAt > now) &&
+      (batch.seatLimit === null || batch._count.memberships < batch.seatLimit);
+    return {
+      batchName: batch.name,
+      courseTitle: course.title,
+      eligibilityMode: link.mode,
+      codeRequired: false,
+      expiresAt: link.expiresAt.toISOString(),
+      available,
+    };
   }
 
   async claim(
@@ -631,6 +885,7 @@ export class AdminBatchEnrollment {
       code?: string;
     },
   ) {
+    if (!batchRegistrationEnabled()) throw new StudentError('UNAVAILABLE');
     const tokenDigest = registrationTokenDigest(tokenValue),
       emailDigest = normalizedEmailDigest(input.email),
       now = this.now();
@@ -638,10 +893,15 @@ export class AdminBatchEnrollment {
       throw new StudentError('FORBIDDEN');
     const preflight = await this.db.batchRegistrationLink.findFirst({
       where: { tokenDigest, revokedAt: null, expiresAt: { gt: now } },
-      select: { batchId: true, mode: true },
+      select: { batchId: true, mode: true, schoolAuthorizationId: true },
     });
-    if (!preflight) throw new StudentError('NOT_FOUND');
-    const suppliedCodeDigest = input.code ? codeDigest(input.code) : null;
+    if (
+      !preflight ||
+      preflight.mode !== 'ROSTER_MATCH' ||
+      !preflight.schoolAuthorizationId
+    )
+      throw new StudentError('NOT_FOUND');
+    if (input.code !== undefined) throw new StudentError('NOT_FOUND');
     return academicTransaction(this.db, async (tx) => {
       await lockBatch(tx, preflight.batchId);
       const link = await tx.batchRegistrationLink.findFirst({
@@ -653,17 +913,18 @@ export class AdminBatchEnrollment {
         },
       });
       if (!link) throw new StudentError('NOT_FOUND');
-      if (link.mode === 'ENROLLMENT_CODE') {
-        if (!link.codeDigest || !suppliedCodeDigest)
-          throw new StudentError('FORBIDDEN');
-        const expected = Buffer.from(link.codeDigest, 'hex'),
-          supplied = Buffer.from(suppliedCodeDigest, 'hex');
-        if (
-          expected.length !== supplied.length ||
-          !timingSafeEqual(expected, supplied)
-        )
-          throw new StudentError('FORBIDDEN');
-      }
+      if (link.mode !== 'ROSTER_MATCH' || !link.schoolAuthorizationId)
+        throw new StudentError('NOT_FOUND');
+      const schoolAuthorization =
+        await tx.schoolBatchAdmissionAuthorization.findFirst({
+          where: {
+            id: link.schoolAuthorizationId,
+            batchId: link.batchId,
+            revokedAt: null,
+            expiresAt: { gt: now },
+          },
+        });
+      if (!schoolAuthorization) throw new StudentError('NOT_FOUND');
       await requireBatchAccess(tx, link.batchId, now);
       // Check Batch-specific eligibility before the canonical student upsert so
       // an invalid or forwarded link cannot create a local student identity.
@@ -676,8 +937,9 @@ export class AdminBatchEnrollment {
             })
           : null;
       if (
-        link.mode === 'ROSTER_MATCH' &&
-        (!roster || roster.status === 'REVOKED')
+        !roster ||
+        roster.status === 'REVOKED' ||
+        roster.schoolAuthorizationId !== schoolAuthorization.id
       )
         throw new StudentError('NOT_FOUND');
       const user = await tx.user.upsert({
