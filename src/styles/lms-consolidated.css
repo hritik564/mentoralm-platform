@@ -176,7 +176,8 @@
   padding: 16px clamp(20px, 3vw, 48px) max(18px, env(safe-area-inset-bottom));
 }
 .lms-menu-trigger,
-.lms-mobile-brand {
+.lms-mobile-brand,
+.lms-mobile-header {
   display: none;
 }
 .lms-nav-dialog {

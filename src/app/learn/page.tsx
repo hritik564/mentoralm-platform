@@ -102,7 +102,6 @@ export default async function LmsHome() {
             </div>
             <div className="lms-b-mobile-legacy">
               <MobileLmsHome
-                firstName={user.firstName}
                 courses={courses}
                 nextClass={nextClass}
                 tasks={tasks}

@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import {
   useDashboardTheme,
   DashboardThemeToggle,
@@ -9,7 +9,6 @@ import {
 import type { AccountIdentity } from '../auth/UserAvatar';
 import { LmsIcon } from './LmsPrimitives';
 import { AccountMenu } from '../auth/AccountMenu';
-import { DashboardDialog } from '../dashboard/DashboardDialog';
 import { useClerk } from '@clerk/nextjs';
 import { Brand } from '../layout/Brand';
 import { lmsHref, websiteHref, lmsInternalPath } from '@/lib/platform/domains';
@@ -28,6 +27,13 @@ const accountLinks = [
 ] as const;
 const preferenceKey = 'mentoralm-student-sidebar-collapsed';
 const preferenceEvent = 'mentoralm-student-sidebar-preference';
+const mobileNavigation = [
+  ['Home', '/learn', 'home'],
+  ['Learn', '/learn/lectures', 'learn'],
+  ['Schedule', '/learn/schedule', 'calendar'],
+  ['Help', '/learn/support', 'support'],
+  ['More', '/learn/more', 'more'],
+] as const;
 function subscribePreference(callback: () => void) {
   window.addEventListener('storage', callback);
   window.addEventListener(preferenceEvent, callback);
@@ -123,7 +129,6 @@ export function LmsShell({
     getPreference,
     () => false,
   );
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const focusedPlayer =
     path.includes('/sessions/') ||
     path.includes('/lessons/') ||
@@ -132,6 +137,34 @@ export function LmsShell({
 
   function toggleCollapsed() {
     savePreference(!collapsed);
+  }
+
+  const mobileTitle =
+    path === '/learn' || path === '/'
+      ? 'home'
+      : path.startsWith('/learn/lectures') || path.startsWith('/learn/courses/')
+        ? 'Learn'
+        : path.startsWith('/learn/schedule')
+          ? 'Schedule'
+          : path.startsWith('/learn/support')
+            ? 'Help'
+            : 'More';
+
+  function isMobileActive(href: string) {
+    if (href === '/learn') return path === '/learn' || path === '/';
+    if (href === '/learn/lectures')
+      return (
+        path.startsWith('/learn/lectures') || path.startsWith('/learn/courses/')
+      );
+    if (href === '/learn/schedule') return path.startsWith('/learn/schedule');
+    if (href === '/learn/support') return path.startsWith('/learn/support');
+    return ![
+      '/learn',
+      '/',
+      '/learn/lectures',
+      '/learn/schedule',
+      '/learn/support',
+    ].some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
   }
 
   return (
@@ -164,18 +197,6 @@ export function LmsShell({
       </aside>
       <div className="lms-workspace">
         <header className="lms-topbar">
-          <button
-            className="lms-menu-trigger"
-            type="button"
-            aria-haspopup="dialog"
-            aria-expanded={drawerOpen}
-            aria-controls="lms-mobile-navigation"
-            aria-label={drawerOpen ? 'Close navigation' : 'Open navigation'}
-            onClick={() => setDrawerOpen(true)}
-          >
-            <span aria-hidden="true">☰</span>
-          </button>
-          <Brand className="lms-mobile-brand" href={lmsHref('/learn')} />
           <div className="lms-topbar__controls">
             <DashboardThemeToggle className="lms-theme-toggle" />
             <AccountMenu
@@ -192,6 +213,32 @@ export function LmsShell({
             />
           </div>
         </header>
+        <header className="lms-mobile-header">
+          <div className="lms-mobile-header__title">
+            {mobileTitle === 'home' ? (
+              <>
+                <span>Welcome</span>
+                <h1>
+                  {user.name || 'Student'} <span aria-hidden="true">👋</span>
+                </h1>
+              </>
+            ) : (
+              <h1>{mobileTitle}</h1>
+            )}
+          </div>
+          <div className="lms-mobile-header__actions">
+            <DashboardThemeToggle className="lms-theme-toggle" />
+            <button
+              className="lms-notification-button"
+              type="button"
+              aria-label="Notifications unavailable"
+              title="Notifications unavailable"
+              disabled
+            >
+              <LmsIcon name="notification" />
+            </button>
+          </div>
+        </header>
         <main id="lms-content" className="lms-content">
           {children}
         </main>
@@ -200,19 +247,23 @@ export function LmsShell({
           <Link href={websiteHref('/dashboard')}>Student Dashboard ↗</Link>
         </footer>
       </div>
-      {drawerOpen && (
-        <DashboardDialog
-          id="lms-mobile-navigation"
-          title="Student navigation"
-          onClose={() => setDrawerOpen(false)}
-          className="lms-nav-dialog"
-        >
-          <SidebarNavigation
-            path={path}
-            onNavigate={() => setDrawerOpen(false)}
-            onSignOut={() => void signOut({ redirectUrl: lmsHref('/learn') })}
-          />
-        </DashboardDialog>
+      {!focusedPlayer && (
+        <nav className="lms-mobile-tabs" aria-label="Student navigation">
+          {mobileNavigation.map(([label, href, icon]) => {
+            const active = isMobileActive(href);
+            return (
+              <Link
+                key={href}
+                href={lmsHref(href)}
+                aria-current={active ? 'page' : undefined}
+                aria-label={label}
+              >
+                <LmsIcon name={icon} />
+                <span>{label}</span>
+              </Link>
+            );
+          })}
+        </nav>
       )}
     </div>
   );

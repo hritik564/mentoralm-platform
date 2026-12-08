@@ -17,12 +17,10 @@ type Task = {
 };
 
 export function MobileLmsHome({
-  firstName,
   courses,
   nextClass,
   tasks,
 }: {
-  firstName?: string | null;
   courses: LearningCourse[];
   nextClass: Classes[number] | null;
   tasks: Task[];
@@ -34,12 +32,6 @@ export function MobileLmsHome({
   );
   return (
     <div className="lms-mobile-home">
-      <header className="lms-mobile-greeting">
-        <span className="lms-eyebrow">Your learning space</span>
-        <h1>Welcome{firstName ? `, ${firstName}` : ''}</h1>
-        <p>Pick up where you left off.</p>
-      </header>
-
       <section
         className="lms-mobile-card lms-mobile-continue"
         aria-labelledby="mobile-continue-title"
