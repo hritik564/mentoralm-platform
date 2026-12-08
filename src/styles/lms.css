@@ -198,6 +198,12 @@
   border-left: 1px solid var(--lms-border);
   min-width: 220px;
 }
+.lms-current small {
+  max-width: 42ch;
+  color: var(--lms-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
 .lms-home-grid {
   display: grid;
   grid-template-columns: 1.2fr 1fr;
@@ -253,6 +259,30 @@
 .lms-batches li > div > span {
   font-size: 11px;
   color: var(--lms-muted);
+}
+.lms-batches li > div {
+  min-width: 0;
+}
+.lms-batch-state-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 10px;
+}
+.lms-batch-state {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.lms-batch-state small {
+  color: var(--lms-muted);
+  font-size: 11px;
+}
+.lms-batch-eligibility {
+  max-width: 72ch;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
 }
 .lms-empty {
   padding: 24px 0;

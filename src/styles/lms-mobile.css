@@ -201,10 +201,27 @@
   background: var(--lms-panel);
   text-decoration: none;
 }
-.lms-mobile-profile-card > span:nth-of-type(1) {
+.lms-mobile-profile-card > .account-avatar {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  flex: 0 0 40px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.lms-mobile-profile-card > .account-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.lms-mobile-profile-card > span:nth-of-type(2) {
   display: grid;
   min-width: 0;
-  flex: 1;
+  flex: 1 1 auto;
   gap: 3px;
 }
 .lms-mobile-profile-card strong,
@@ -297,8 +314,35 @@
     background: color-mix(in srgb, var(--lms-surface) 94%, transparent);
     backdrop-filter: blur(12px);
   }
+  .lms-consolidated .lms-mobile-header--home {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    justify-content: initial;
+    align-items: start;
+    gap: 3px 8px;
+    padding-block: 7px;
+  }
+  .lms-mobile-header--home .lms-mobile-header__title {
+    display: contents;
+  }
+  .lms-mobile-header--home .lms-mobile-header__title > span {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center;
+  }
+  .lms-mobile-header--home .lms-mobile-header__title > h1 {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+    max-width: none;
+  }
+  .lms-mobile-header--home .lms-mobile-header__actions {
+    grid-column: 2;
+    grid-row: 1;
+  }
   .lms-mobile-header__title {
     display: grid;
+    flex: 1 1 auto;
     min-width: 0;
     gap: 1px;
   }
@@ -307,11 +351,30 @@
     font-size: 12px;
     font-weight: 650;
   }
+  .lms-mobile-header__title--home > span {
+    color: var(--lms-accent-ink);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
   .lms-mobile-header__title h1 {
     min-width: 0;
     overflow-wrap: anywhere;
     font-size: clamp(18px, 5vw, 23px);
     line-height: 1.25;
+  }
+  .lms-consolidated .lms-mobile-header__title--home h1 {
+    display: block;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    font-size: clamp(24px, 6.6vw, 28px);
+    line-height: 1.12;
+    letter-spacing: -0.035em;
+  }
+  .lms-mobile-header__student-name {
+    display: inline;
+    overflow-wrap: anywhere;
   }
   .lms-mobile-header__actions {
     display: flex;
@@ -337,6 +400,16 @@
   .lms-mobile-header__actions .lms-account-menu .account-avatar {
     width: 32px;
     height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+    aspect-ratio: 1;
+  }
+  .lms-mobile-header__actions .lms-account-menu .account-avatar img {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    object-fit: cover;
   }
   .lms-notification-button:disabled {
     color: var(--lms-muted);
@@ -465,6 +538,22 @@
   }
   .lms-shell--focused .lms-content {
     padding-bottom: 26px;
+  }
+}
+
+@media (max-width: 360px) {
+  .lms-consolidated .lms-mobile-header {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+  .lms-mobile-header__actions {
+    gap: 5px;
+  }
+  .lms-mobile-header__actions .lms-theme-toggle,
+  .lms-notification-button,
+  .lms-mobile-header__actions .lms-account-menu .account-trigger {
+    width: 38px;
+    height: 38px;
   }
 }
 

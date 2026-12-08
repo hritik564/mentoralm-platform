@@ -3,7 +3,7 @@ import { cache } from 'react';
 import { getCurrentStudent } from '../student/session';
 import { getDatabase } from '../db/client';
 import { LmsRepository } from './repository';
-import { currentBatch } from './batches';
+import { currentBatch, currentBatchMessage } from './batches';
 export const getLmsRepository = cache(async () => {
   const repo = new LmsRepository(getDatabase(), await getCurrentStudent());
   await repo.authorize();
@@ -15,7 +15,16 @@ export const getLmsIdentity = cache(async () => {
     repo.studentId(),
     repo.batches(),
   ]);
-  return { studentId, batches, currentBatch: currentBatch(batches) };
+  const now = new Date();
+  const selectedBatch = currentBatch(batches, now);
+  return {
+    studentId,
+    batches,
+    currentBatch: selectedBatch,
+    currentBatchMessage: selectedBatch
+      ? null
+      : currentBatchMessage(batches, now),
+  };
 });
 export async function getAuthorizedCourses() {
   return (await getLmsRepository()).courses();
