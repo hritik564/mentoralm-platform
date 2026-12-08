@@ -237,6 +237,18 @@ export function LmsShell({
             >
               <LmsIcon name="notification" />
             </button>
+            <AccountMenu
+              user={user}
+              className="lms-account-menu"
+              links={[
+                { label: 'Profile', href: lmsHref('/learn/profile') },
+                { label: 'Help Center', href: lmsHref('/learn/support') },
+              ]}
+              showSignOut={false}
+              onSignOut={async () => {
+                await signOut({ redirectUrl: lmsHref('/learn') });
+              }}
+            />
           </div>
         </header>
         <main id="lms-content" className="lms-content">

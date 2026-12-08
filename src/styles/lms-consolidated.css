@@ -603,6 +603,7 @@
     display: none;
   }
   .lms-consolidated .lms-topbar {
+    display: none;
     min-height: 62px;
     gap: 12px;
     padding: 8px 12px;

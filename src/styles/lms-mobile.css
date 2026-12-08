@@ -320,7 +320,8 @@
     gap: 8px;
   }
   .lms-mobile-header__actions .lms-theme-toggle,
-  .lms-notification-button {
+  .lms-notification-button,
+  .lms-mobile-header__actions .lms-account-menu .account-trigger {
     display: grid;
     width: 42px;
     height: 42px;
@@ -329,6 +330,13 @@
     border-radius: 13px;
     background: var(--lms-panel);
     color: var(--lms-text);
+  }
+  .lms-mobile-header__actions .lms-account-menu .account-trigger {
+    padding: 4px;
+  }
+  .lms-mobile-header__actions .lms-account-menu .account-avatar {
+    width: 32px;
+    height: 32px;
   }
   .lms-notification-button:disabled {
     color: var(--lms-muted);

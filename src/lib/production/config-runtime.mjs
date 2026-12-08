@@ -24,6 +24,29 @@ export function platformEnvironment(env = process.env) {
   throw new ConfigurationError(['MENTORALM_ENV']);
 }
 const loopback = (host) => ['localhost', '127.0.0.1', '[::1]'].includes(host);
+function mobileAcceptanceDatabase(value, env) {
+  try {
+    const u = new URL(value || '');
+    return (
+      env.MOBILE_ACCEPTANCE_MODE === '1' &&
+      env.ALLOW_MOBILE_LMS_TESTS === '1' &&
+      ['postgres:', 'postgresql:'].includes(u.protocol) &&
+      u.hostname === '127.0.0.1' &&
+      u.port === '5435' &&
+      decodeURIComponent(u.username) === 'mentoralm_mobile_app' &&
+      Boolean(u.password) &&
+      decodeURIComponent(u.pathname.slice(1)) === 'mentoralm_mobile_test' &&
+      !u.hash &&
+      [...u.searchParams].every(
+        ([key, param]) => key === 'schema' && param === 'public',
+      ) &&
+      (!u.searchParams.has('schema') ||
+        u.searchParams.getAll('schema').length === 1)
+    );
+  } catch {
+    return false;
+  }
+}
 export function productionDatabaseUrl(value, expected) {
   try {
     const u = new URL(value || '');
@@ -291,6 +314,8 @@ export function validateEnvironment(env = process.env) {
               : !/^d4_[a-f0-9]{24}$/.test(schema)))
         )
           failures.push('local/test connection overrides');
+        const mobileAcceptance =
+          mode === 'local' && mobileAcceptanceDatabase(env.DATABASE_URL, env);
         if (
           !['postgres:', 'postgresql:'].includes(u.protocol) ||
           !(
@@ -299,9 +324,11 @@ export function validateEnvironment(env = process.env) {
             ['0.0.0.0', '[::]'].includes(u.hostname) ||
             /^\[::ffff:7f[0-9a-f]{2}:/i.test(u.hostname)
           ) ||
-          (mode === 'local'
+          (mode === 'local' && !mobileAcceptance
             ? u.pathname !== '/mentoralm_dev'
-            : !/^\/[a-zA-Z0-9_-]+_test$/.test(u.pathname))
+            : mode === 'local'
+              ? false
+              : !/^\/[a-zA-Z0-9_-]+_test$/.test(u.pathname))
         )
           failures.push('local/test DATABASE_URL boundary');
       } catch {

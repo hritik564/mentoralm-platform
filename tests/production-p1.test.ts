@@ -160,6 +160,40 @@ test('P1 environment errors and invalid URL diagnostics never reflect secrets/pa
     }),
   );
 });
+test('local runtime allows only the explicit mobile acceptance database opt-in', () => {
+  const env = {
+    MENTORALM_ENV: 'local',
+    NODE_ENV: 'development',
+    MOBILE_ACCEPTANCE_MODE: '1',
+    ALLOW_MOBILE_LMS_TESTS: '1',
+    DATABASE_URL:
+      'postgresql://mentoralm_mobile_app:synthetic@127.0.0.1:5435/mentoralm_mobile_test?schema=public',
+  };
+  assert.equal(validateEnvironment(env).mode, 'local');
+  for (const [key, value] of [
+    ['MOBILE_ACCEPTANCE_MODE', undefined],
+    ['ALLOW_MOBILE_LMS_TESTS', undefined],
+    [
+      'DATABASE_URL',
+      'postgresql://mentoralm_mobile_app:synthetic@127.0.0.1:5432/mentoralm_mobile_test',
+    ],
+    [
+      'DATABASE_URL',
+      'postgresql://mentoralm_dev:synthetic@127.0.0.1:5435/mentoralm_mobile_test',
+    ],
+    [
+      'DATABASE_URL',
+      'postgresql://mentoralm_mobile_app:synthetic@remote.example:5435/mentoralm_mobile_test',
+    ],
+    [
+      'DATABASE_URL',
+      'postgresql://mentoralm_mobile_app:synthetic@127.0.0.1:5435/mentoralm_mobile_test?schema=public&host=remote.example',
+    ],
+  ] as const) {
+    const rejected = { ...env, [key]: value };
+    assert.throws(() => validateEnvironment(rejected));
+  }
+});
 test('P1 Production URL is one explicit authenticated, verified TLS database with no query overrides', () => {
   for (const suffix of [
     '&host=attacker.test',

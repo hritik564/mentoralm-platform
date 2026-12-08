@@ -4,19 +4,45 @@ import { createClerkClient } from '@clerk/backend';
 export async function signInTestAccount(page: Page, userId: string) {
   if (!process.env.CLERK_SECRET_KEY?.startsWith('sk_test_'))
     throw Error('Clerk Development required');
-  await page.waitForFunction(() => {
-    const clerk = (
-      window as unknown as {
-        Clerk?: {
-          loaded: boolean;
-          client?: { signIn?: { create?: unknown } };
-        };
-      }
-    ).Clerk;
-    return (
-      !!clerk?.loaded && typeof clerk.client?.signIn?.create === 'function'
+  try {
+    await page.waitForFunction(
+      () => {
+        const clerk = (
+          window as unknown as {
+            Clerk?: {
+              loaded: boolean;
+              client?: { signIn?: { create?: unknown } };
+            };
+          }
+        ).Clerk;
+        return (
+          !!clerk?.loaded && typeof clerk.client?.signIn?.create === 'function'
+        );
+      },
+      null,
+      { timeout: 20_000 },
     );
-  });
+  } catch {
+    const state = await page.evaluate(() => {
+      const clerk = (
+        window as unknown as {
+          Clerk?: {
+            loaded?: boolean;
+            client?: { signIn?: { create?: unknown } };
+          };
+        }
+      ).Clerk;
+      return {
+        globalPresent: !!clerk,
+        loaded: clerk?.loaded ?? false,
+        clientPresent: !!clerk?.client,
+        signInCreate: typeof clerk?.client?.signIn?.create,
+      };
+    });
+    throw Error(
+      `Clerk browser client did not initialize: ${JSON.stringify(state)}.`,
+    );
+  }
   const clerk = createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY }),
     token = await clerk.signInTokens.createSignInToken({
       userId,

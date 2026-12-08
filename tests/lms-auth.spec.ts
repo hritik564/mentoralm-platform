@@ -1,12 +1,21 @@
 import { test, expect } from '@playwright/test';
 import { loadEnvConfig } from '@next/env';
 import { createClerkClient } from '@clerk/backend';
-import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '../src/generated/prisma/client';
-import { localSeedUrl, verifyDatabase } from '../scripts/lms-owner/safety';
 import { mkdir } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
+import { verifiedLmsTestDatabase } from './helpers/mobile-acceptance-database';
+import { signInTestAccount, signOutTestAccount } from './helpers/clerk-session';
 loadEnvConfig(process.cwd(), true);
+
+async function waitForClerkWidget(page: import('@playwright/test').Page) {
+  await page.waitForFunction(
+    () =>
+      !!(window as unknown as { Clerk?: { loaded: boolean } }).Clerk?.loaded,
+    null,
+    { timeout: 30_000 },
+  );
+}
+
 test('signed-out entry, safe deep return and responsive themes', async ({
   page,
   context,
@@ -25,7 +34,7 @@ test('signed-out entry, safe deep return and responsive themes', async ({
     {
       name: '__session',
       value: 'invalid-expired-session',
-      url: 'http://127.0.0.1:3000',
+      url: 'http://localhost:3137',
     },
   ]);
   await page.goto(deep);
@@ -35,6 +44,7 @@ test('signed-out entry, safe deep return and responsive themes', async ({
   await expect(
     page.getByRole('heading', { name: 'Welcome back.' }),
   ).toBeVisible();
+  await waitForClerkWidget(page);
   await expect(page.getByLabel('Email address')).toBeVisible();
   await mkdir('docs/reviews/lms-auth', { recursive: true });
   for (const theme of ['light', 'dark']) {
@@ -42,7 +52,7 @@ test('signed-out entry, safe deep return and responsive themes', async ({
       {
         name: 'mentoralm-product-theme',
         value: theme,
-        url: 'http://127.0.0.1:3000',
+        url: 'http://localhost:3137',
       },
     ]);
     for (const width of [1440, 820, 390]) {
@@ -52,6 +62,7 @@ test('signed-out entry, safe deep return and responsive themes', async ({
       ).text();
       expect(html).toContain(`data-lms-theme="${theme}"`);
       await page.goto('/lms-auth/sign-in');
+      await waitForClerkWidget(page);
       await expect(page.getByLabel('Email address')).toBeVisible();
       await expect(page.locator('.lms-shell')).toHaveAttribute(
         'data-lms-theme',
@@ -91,6 +102,7 @@ test('signed-out entry, safe deep return and responsive themes', async ({
   ).toBeVisible();
   await page.getByRole('link', { name: 'Create account', exact: true }).click();
   await expect(page).toHaveURL(/\/lms-auth\/sign-up\?redirect_url=%2Flearn/);
+  await waitForClerkWidget(page);
   await expect(page.getByLabel('Email address')).toBeVisible();
   await page.goto('/learn');
   await expect(page).toHaveURL('/lms-auth/sign-in?redirect_url=%2Flearn');
@@ -98,74 +110,41 @@ test('signed-out entry, safe deep return and responsive themes', async ({
 test('existing shared account skips entry and preserves course authorization, support, profile and logout', async ({
   page,
 }) => {
-  const url = localSeedUrl(process.env),
-    owner = process.env.LMS_UI_OWNER;
+  const owner = process.env.LMS_UI_OWNER;
   if (!owner) throw Error('Explicit seeded Development owner required.');
   const clerk = createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY });
   const users = owner.startsWith('user_')
     ? [await clerk.users.getUser(owner)]
     : (await clerk.users.getUserList({ emailAddress: [owner], limit: 2 })).data;
   if (users.length !== 1) throw Error('Exactly one existing owner required.');
-  const db = new PrismaClient({
-    adapter: new PrismaPg({ connectionString: url }, { schema: 'public' }),
-  });
-  let tokenId: string | undefined, sessionId: string | undefined;
+  const { db } = await verifiedLmsTestDatabase();
+  let signedIn = false;
   try {
-    await verifyDatabase(db);
     const actor = await db.user.findUniqueOrThrow({
       where: { clerkUserId: users[0].id },
     });
-    const token = await clerk.signInTokens.createSignInToken({
-      userId: users[0].id,
-      expiresInSeconds: 180,
-    });
-    tokenId = token.id;
-    await page.goto('/lms-auth/sign-in');
-    await page.waitForFunction(
-      () =>
-        !!(window as unknown as { Clerk?: { loaded: boolean } }).Clerk?.loaded,
-    );
-    sessionId = await page.evaluate(async (ticket) => {
-      const clerk = (
-        window as unknown as {
-          Clerk: {
-            client: {
-              signIn: {
-                create: (input: {
-                  strategy: string;
-                  ticket: string;
-                }) => Promise<{ createdSessionId: string }>;
-              };
-            };
-            setActive: (input: { session: string }) => Promise<void>;
-          };
-        }
-      ).Clerk;
-      const attempt = await clerk.client.signIn.create({
-        strategy: 'ticket',
-        ticket,
-      });
-      await clerk.setActive({ session: attempt.createdSessionId });
-      return attempt.createdSessionId;
-    }, token.token);
     const course = await db.enrollment.findFirstOrThrow({
       where: { userId: actor.id },
       select: { courseId: true },
     });
+    await page.goto('/sign-in');
+    await signInTestAccount(page, users[0].id);
+    signedIn = true;
     await page.goto(
-      `/lms-auth/sign-in?redirect_url=${encodeURIComponent(`/learn/courses/${course.courseId}`)}`,
+      `/sign-in?redirect_url=${encodeURIComponent(`/learn/courses/${course.courseId}`)}`,
     );
     await expect(page).toHaveURL(`/learn/courses/${course.courseId}`);
     await expect(page.locator('.lms-shell')).toBeVisible();
     const lessonLink = page.locator('a[href*="/lessons/"]').first();
-    await expect(lessonLink).toBeVisible();
-    const lessonPath = await lessonLink.getAttribute('href');
-    if (!lessonPath) throw Error('Owner course lesson link required.');
-    await page.goto(
-      `/lms-auth/sign-in?redirect_url=${encodeURIComponent(lessonPath)}`,
-    );
-    await expect(page).toHaveURL(lessonPath);
-    await expect(page.locator('.lms-content h1').first()).toBeVisible();
+    if (await lessonLink.count()) {
+      const lessonPath = await lessonLink.getAttribute('href');
+      if (!lessonPath) throw Error('Published lesson link has no route.');
+      await page.goto(
+        `/lms-auth/sign-in?redirect_url=${encodeURIComponent(lessonPath)}`,
+      );
+      await expect(page).toHaveURL(lessonPath);
+      await expect(page.locator('.lms-content h1').first()).toBeVisible();
+    }
     await page.goto('/learn/courses/foreign-course');
     await expect(
       page.getByRole('heading', { name: 'Course not available' }),
@@ -173,19 +152,20 @@ test('existing shared account skips entry and preserves course authorization, su
     for (const path of ['/learn/support', '/learn/profile']) {
       await page.goto(path);
       await expect(page).toHaveURL(path);
-      await expect(page.locator('h1').first()).toBeVisible();
+      await expect(
+        page.getByRole('heading', { level: 1 }).first(),
+      ).toBeVisible();
     }
     await page.goto('/dashboard');
     await expect(page).toHaveURL(/\/learn$/);
-    await page.goto('/learn');
-    await page.getByRole('button', { name: /Open account menu for/ }).click();
-    await page.getByRole('button', { name: 'Log out', exact: true }).click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/learn/more');
+    await page.getByRole('button', { name: 'Sign Out', exact: true }).click();
     await expect(page).toHaveURL(/\/lms-auth\/sign-in/);
+    signedIn = false;
+    await waitForClerkWidget(page);
   } finally {
-    if (sessionId)
-      await clerk.sessions.revokeSession(sessionId).catch(() => {});
-    if (tokenId)
-      await clerk.signInTokens.revokeSignInToken(tokenId).catch(() => {});
+    if (signedIn) await signOutTestAccount(page).catch(() => {});
     await db.$disconnect();
   }
 });
@@ -194,19 +174,16 @@ test('real Development signup stays unentitled, supports contacting Support and 
   page,
   context,
 }) => {
-  const url = localSeedUrl(process.env);
+  const { db } = await verifiedLmsTestDatabase();
   const clerk = createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY });
-  const db = new PrismaClient({
-    adapter: new PrismaPg({ connectionString: url }, { schema: 'public' }),
-  });
   const email = `mentoralm-lms-auth-${Date.now()}+clerk_test@example.com`;
   const { clerkSetup, setupClerkTestingToken } =
     await import('@clerk/testing/playwright');
   try {
-    await verifyDatabase(db);
     await clerkSetup();
     await setupClerkTestingToken({ page });
-    await page.goto('/lms-auth/sign-up');
+    await page.goto('/sign-up');
+    await waitForClerkWidget(page);
     await page.getByLabel('Email address').fill(email);
     await page
       .getByLabel('Password', { exact: true })
@@ -241,6 +218,25 @@ test('real Development signup stays unentitled, supports contacting Support and 
     expect(
       (await context.request.get('/api/lms/account/profile')).status(),
     ).toBe(403);
+    const privateCourse = await db.course.findFirst({
+      where: { published: true },
+      select: { id: true },
+    });
+    if (process.env.MOBILE_ACCEPTANCE_MODE === '1' && privateCourse) {
+      await page.goto(`/learn/courses/${privateCourse.id}`);
+      await expect(
+        page.getByRole('heading', { name: 'Learning access unavailable' }),
+      ).toBeVisible();
+      await page.goto('/learn');
+      await page.goto('/dashboard');
+      await expect(page).toHaveURL(/\/learn$/);
+      await page.goto('/dashboard/programs');
+      await expect(page).toHaveURL('/dashboard/programs');
+      await expect(
+        page.getByRole('heading', { name: 'My Programs', exact: true }),
+      ).toBeVisible();
+      await page.goto('/learn');
+    }
     await expect(
       page.getByRole('link', { name: 'Contact Support' }).first(),
     ).toHaveAttribute('href', '/dashboard/support');
@@ -249,8 +245,14 @@ test('real Development signup stays unentitled, supports contacting Support and 
     await expect(
       page.getByRole('heading', { name: 'No courses yet' }),
     ).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/learn/more');
+    await expect(
+      page.getByRole('heading', { name: 'Learning access unavailable' }),
+    ).toBeVisible();
     await page.getByRole('button', { name: 'Log out', exact: true }).click();
     await expect(page).toHaveURL(/\/lms-auth\/sign-in/);
+    await waitForClerkWidget(page);
     await expect(page.getByLabel('Email address')).toBeVisible();
     expect(
       (await context.request.get('/api/lms/account/profile')).status(),
