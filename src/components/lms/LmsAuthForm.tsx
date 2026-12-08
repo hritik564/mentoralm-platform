@@ -36,6 +36,7 @@ export function LmsAuthForm({
       rootBox: 'lms-clerk-root',
       cardBox: 'lms-clerk-box',
       card: 'lms-clerk-card',
+      formFieldInfoText: 'lms-clerk-info',
     },
   };
   const fallback = <p role="status">Loading secure account form…</p>;

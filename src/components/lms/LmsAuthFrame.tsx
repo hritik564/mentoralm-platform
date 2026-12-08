@@ -1,4 +1,5 @@
 'use client';
+import Image from 'next/image';
 import Link from 'next/link';
 import { lmsHref } from '@/lib/platform/domains';
 import {
@@ -10,8 +11,29 @@ export function LmsAuthFrame({ children }: { children: React.ReactNode }) {
   return (
     <div className="lms-shell lms-auth-shell" data-lms-theme={theme}>
       <header className="lms-auth-header">
-        <Link className="lms-auth-wordmark" href={lmsHref('/learn')}>
-          Mentora<span>.</span>
+        <Link
+          className="lms-auth-wordmark"
+          href={lmsHref('/learn')}
+          aria-label="MentoraLM home"
+        >
+          <Image
+            className="lms-auth-logo lms-auth-logo--dark"
+            src="/brand/mentoralm-logo-horizontal-transparent.png"
+            alt=""
+            aria-hidden="true"
+            width={711}
+            height={112}
+            priority
+          />
+          <Image
+            className="lms-auth-logo lms-auth-logo--light"
+            src="/brand/mentoralm-logo-horizontal-transparent-light.png"
+            alt=""
+            aria-hidden="true"
+            width={711}
+            height={112}
+            priority
+          />
         </Link>
         <DashboardThemeToggle className="lms-theme-toggle" />
       </header>
@@ -19,21 +41,21 @@ export function LmsAuthFrame({ children }: { children: React.ReactNode }) {
         <section className="lms-auth-story" aria-label="Mentora learning">
           <p className="lms-eyebrow">Your learning workspace</p>
           <h1>
-            Your learning
-            <br /> continues here.
+            Ready to shape{' '}
+            <span className="lms-auth-emphasis">
+              your future?
+              <svg viewBox="0 0 320 28" aria-hidden="true" focusable="false">
+                <path d="M5 20C82 2 218 1 315 17" />
+              </svg>
+            </span>
           </h1>
-          <p>Sign in with your Mentora account to continue learning.</p>
-          <p className="lms-auth-account-note">
-            One account for Mentora Dashboard and learning.
-          </p>
+          <p>Your learning journey starts with MentoraLM.</p>
         </section>
         <section className="lms-auth-panel" aria-label="Student account entry">
           {children}
         </section>
       </main>
-      <footer className="lms-auth-footer">
-        Mentora learning · Your next step, together.
-      </footer>
+      <footer className="lms-auth-footer">MentoraLM Student LMS</footer>
     </div>
   );
 }

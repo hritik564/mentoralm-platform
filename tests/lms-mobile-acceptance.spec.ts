@@ -50,7 +50,7 @@ test('authenticated synthetic Development student mobile LMS visual acceptance',
     await clerkSetup();
     await setupClerkTestingToken({ page });
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/sign-in');
+    await page.goto('/lms-auth/sign-in?redirect_url=%2Flearn');
     try {
       await signInTestAccount(page, owner);
     } catch (error) {
@@ -77,7 +77,7 @@ test('authenticated synthetic Development student mobile LMS visual acceptance',
     const clerkUser = await clerk.users.getUser(owner);
     const expectedName = clerkUser.fullName || clerkUser.username;
     expect(expectedName).toBeTruthy();
-    await page.goto('/sign-in');
+    await page.goto('/lms-auth/sign-in');
     await expect(page).toHaveURL(/\/learn$/);
     await page.goto('/learn');
     await expect(page.locator('.lms-shell')).toBeVisible();
@@ -338,6 +338,7 @@ test('authenticated synthetic Development student mobile LMS visual acceptance',
               mask: [
                 page.locator('.lms-account-menu .account-avatar'),
                 page.locator('.lms-mobile-header__student-name'),
+                page.locator('.lms-mobile-profile-card .account-avatar'),
                 page.locator('.lms-mobile-profile-card strong'),
                 page.locator('.lms-mobile-profile-card small'),
               ],

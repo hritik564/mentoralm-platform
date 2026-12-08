@@ -38,12 +38,12 @@ export async function LmsAuthEntry({
   return (
     <>
       <h2>
-        {mode === 'sign-in' ? 'Welcome back.' : 'Start your learning journey.'}
+        {mode === 'sign-in' ? 'Welcome back.' : 'Create your student account.'}
       </h2>
       <p className="lms-muted">
         {mode === 'sign-in'
-          ? 'Your existing Mentora account works here.'
-          : 'Create one account for Mentora. Learning access is enabled separately.'}
+          ? 'Sign in to continue learning.'
+          : 'Your LMS home is ready after sign-up. Course content becomes available when you are enrolled.'}
       </p>
       {rejected && (
         <p className="lms-auth-notice" role="status">
