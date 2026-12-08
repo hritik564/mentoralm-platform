@@ -65,6 +65,14 @@ const production = (): Environment => ({
     '@',
     'ep-synthetic.ap-southeast-1.aws.neon.tech/mentoralm?sslmode=require&sslaccept=strict',
   ].join(''),
+  PRODUCTION_READONLY_DATABASE_URL: [
+    'postgresql://',
+    'mentoralm_readonly',
+    ':',
+    'synthetic',
+    '@',
+    'ep-synthetic.ap-southeast-1.aws.neon.tech/mentoralm?sslmode=require&sslaccept=strict',
+  ].join(''),
   PRODUCTION_DATABASE_NAME: 'mentoralm',
   RATE_LIMIT_BACKEND: 'upstash',
   UPSTASH_REDIS_REST_URL: 'https://synthetic.upstash.io',
@@ -88,10 +96,7 @@ test('selected Production config enforces direct Neon Singapore, TLS and local i
     '--expected-host=ep-synthetic.ap-southeast-1.aws.neon.tech',
     '--change-ticket=P1-test',
   ];
-  assert.equal(
-    operatorIntent(env, 'preflight', args).database,
-    'mentoralm',
-  );
+  assert.equal(operatorIntent(env, 'preflight', args).database, 'mentoralm');
   for (const url of [
     env.DATABASE_URL!.replace('ep-synthetic.', 'ep-synthetic-pooler.'),
     env.DATABASE_URL!.replace('ap-southeast-1', 'us-east-1'),
@@ -101,7 +106,7 @@ test('selected Production config enforces direct Neon Singapore, TLS and local i
     assert.throws(() => validateEnvironment({ ...env, DATABASE_URL: url }));
     assert.throws(() =>
       operatorIntent(
-        { ...env, MIGRATION_DATABASE_URL: url },
+        { ...env, PRODUCTION_READONLY_DATABASE_URL: url },
         'preflight',
         args,
       ),

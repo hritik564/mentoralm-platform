@@ -13,6 +13,7 @@ import { databasePoolConfig } from '../src/lib/production/database';
 import {
   readiness,
   migrationsReady,
+  migrationStatus,
   providerReadiness,
 } from '../src/lib/production/readiness';
 import { migrationManifest } from '../src/lib/production/migrations';
@@ -23,8 +24,15 @@ import {
   withRequestContext,
   requestContext,
 } from '../src/lib/production/request-context';
-import { operatorIntent } from '../scripts/production/intent';
+import {
+  operatorIntent,
+  readOnlyRoleHasExcessPrivileges,
+} from '../scripts/production/intent';
 import { verifyReleaseManifest } from '../scripts/production/manifest';
+import {
+  comparePublicColumns,
+  expectedPublicColumns,
+} from '../scripts/production/schema-inventory';
 import { localSeedUrl } from '../scripts/lms-owner/safety';
 import { isolatedDatabase, testDatabaseUrl } from './helpers/d4-database';
 import {
@@ -192,6 +200,8 @@ const operatorProduction = (): Environment => ({
     'postgresql://mentoralm_runtime:synthetic@ep-synthetic.ap-southeast-1.aws.neon.tech/mentoralm?schema=public&sslmode=require&sslaccept=strict',
   MIGRATION_DATABASE_URL:
     'postgresql://mentoralm_migrator:synthetic@ep-synthetic.ap-southeast-1.aws.neon.tech/mentoralm?schema=public&sslmode=require&sslaccept=strict',
+  PRODUCTION_READONLY_DATABASE_URL:
+    'postgresql://mentoralm_readonly:synthetic@ep-synthetic.ap-southeast-1.aws.neon.tech/mentoralm?schema=public&sslmode=require&sslaccept=strict',
 });
 
 test('P1 operator tools default refuse and require exact intent/target/ticket/recent backup', () => {
@@ -204,6 +214,10 @@ test('P1 operator tools default refuse and require exact intent/target/ticket/re
   assert.equal(
     operatorIntent(operatorProduction(), 'preflight', args).schema,
     'public',
+  );
+  assert.equal(
+    operatorIntent(operatorProduction(), 'status', args).database,
+    'mentoralm',
   );
   assert.equal(
     operatorIntent(operatorProduction(), 'deploy', [
@@ -233,10 +247,24 @@ test('P1 operator tools default refuse and require exact intent/target/ticket/re
     operatorIntent(
       {
         ...operatorProduction(),
-        MIGRATION_DATABASE_URL:
-          operatorProduction().MIGRATION_DATABASE_URL!.replace(
-            'mentoralm',
-            'mentoralm_test',
+        PRODUCTION_READONLY_DATABASE_URL:
+          operatorProduction().PRODUCTION_READONLY_DATABASE_URL!.replace(
+            'mentoralm_readonly',
+            'mentoralm_migrator',
+          ),
+      },
+      'preflight',
+      args,
+    ),
+  );
+  assert.throws(() =>
+    operatorIntent(
+      {
+        ...operatorProduction(),
+        PRODUCTION_READONLY_DATABASE_URL:
+          operatorProduction().PRODUCTION_READONLY_DATABASE_URL!.replace(
+            '/mentoralm?',
+            '/mentoralm_test?',
           ),
       },
       'preflight',
@@ -248,6 +276,28 @@ test('P1 operator tools default refuse and require exact intent/target/ticket/re
     'scripts/production/offline-preflight.ts',
   ])
     assert.ok(!readFileSync(f, 'utf8').includes('loadEnvConfig'));
+});
+test('P1 read-only operator refuses role escalation and any effective write capability', () => {
+  const safe = {
+    rolsuper: false,
+    rolcreatedb: false,
+    rolcreaterole: false,
+    rolreplication: false,
+    rolbypassrls: false,
+    database_create: false,
+    schema_create: false,
+    any_table_write: false,
+    any_sequence_write: false,
+    has_role_membership: false,
+  };
+  assert.equal(readOnlyRoleHasExcessPrivileges(safe), false);
+  assert.equal(readOnlyRoleHasExcessPrivileges(undefined), true);
+  for (const key of Object.keys(safe) as (keyof typeof safe)[]) {
+    assert.equal(
+      readOnlyRoleHasExcessPrivileges({ ...safe, [key]: true }),
+      true,
+    );
+  }
 });
 test('P1 local/test guardrails cannot target Production; cleanup remains disposable only', () => {
   assert.throws(() =>
@@ -321,6 +371,51 @@ test('P1 migration release readiness rejects checksum drift, incomplete, duplica
   assert.ok(
     !migrationsReady([...rows, { ...rows[0], migration_name: 'unknown' }]),
   );
+  const status = migrationStatus(rows.slice(0, -1));
+  assert.equal(status.applied.length, migrationManifest.length - 1);
+  assert.deepEqual(
+    status.pending,
+    migrationManifest.slice(-1).map(({ name, checksum }) => ({
+      name,
+      checksum,
+    })),
+  );
+  assert.equal(status.checksumConsistency, true);
+});
+test('P1 read-only schema inventory detects missing and unexpected columns', () => {
+  const expected = expectedPublicColumns(`
+    enum Status {
+      ACTIVE
+    }
+    model Student {
+      id String @id
+      status Status
+      school School?
+    }
+    model School {
+      id String @id
+      students Student[]
+    }
+  `);
+  assert.deepEqual(expected, [
+    { table: 'School', column: 'id' },
+    { table: 'Student', column: 'id' },
+    { table: 'Student', column: 'status' },
+  ]);
+  const diff = comparePublicColumns(expected, [
+    { table: 'School', column: 'id' },
+    { table: 'Student', column: 'id' },
+    { table: 'Student', column: 'removedColumn' },
+    { table: '_prisma_migrations', column: 'migration_name' },
+  ]);
+  assert.deepEqual(diff.missingColumns, [
+    { table: 'Student', column: 'status' },
+  ]);
+  assert.deepEqual(diff.unexpectedColumns, [
+    { table: 'Student', column: 'removedColumn' },
+  ]);
+  assert.deepEqual(diff.missingTables, []);
+  assert.deepEqual(diff.unexpectedTables, []);
 });
 test('P1 readiness is minimal, false on failure and honest about unresolved Production providers', async () => {
   assert.equal(await readiness(production(), async () => true), false);

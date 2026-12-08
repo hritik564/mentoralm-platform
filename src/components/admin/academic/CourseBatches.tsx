@@ -25,7 +25,6 @@ type Workspace = {
     startsAt: string | null;
     endsAt: string | null;
     timezone: string | null;
-    seatLimit: number | null;
     students: number;
     instructors: number;
     schedules: Array<{
@@ -209,7 +208,6 @@ function BatchWizard({
     [timezone, setTimezone] = useState('Asia/Kolkata'),
     [startsAt, setStartsAt] = useState(''),
     [endsAt, setEndsAt] = useState(''),
-    [seatLimit, setSeatLimit] = useState(''),
     [instructors, setInstructors] = useState<string[]>([]),
     [scheduled, setScheduled] = useState<Record<string, ScheduleDraft>>({}),
     [notice, setNotice] = useState(''),
@@ -227,7 +225,6 @@ function BatchWizard({
       timezone,
       startsAt: startsAt || null,
       endsAt: endsAt || null,
-      seatLimit: seatLimit ? Number(seatLimit) : null,
       instructorRefs: instructors,
       schedules,
     });
@@ -289,15 +286,6 @@ function BatchWizard({
                 />
               </Field>
             </div>
-            <Field label="Seat limit (optional)">
-              <input
-                type="number"
-                min="1"
-                max="10000"
-                value={seatLimit}
-                onChange={(event) => setSeatLimit(event.target.value)}
-              />
-            </Field>
           </div>
         )}
         {step === 1 && (

@@ -553,60 +553,8 @@
   display: grid;
   gap: 0.4rem;
 }
-.batch-roster-preview {
-  max-height: 14rem;
-  overflow: auto;
-  padding-left: 1.25rem;
-  overflow-wrap: anywhere;
-}
-.batch-registration-one-time {
-  display: grid;
-  gap: 0.55rem;
-  padding: 0.85rem;
-  border: 1px solid var(--a-line);
-  border-radius: 0.75rem;
-  background: var(--a-bg, #f6f7fb);
-}
-.batch-registration-one-time code {
-  overflow-wrap: anywhere;
-  user-select: all;
-}
 @media (max-width: 760px) {
   .batch-enrollment-columns {
     grid-template-columns: 1fr;
-  }
-}
-.batch-school-authorization {
-  display: grid;
-  gap: 14px;
-  padding: 18px;
-  border: 1px solid var(--a-line);
-  border-radius: 14px;
-  background: var(--a-surface);
-}
-.batch-school-authorization > h3,
-.batch-school-authorization > p {
-  margin: 0;
-}
-.batch-school-authorization .admin-form {
-  margin-top: 2px;
-}
-.batch-school-authorization-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.batch-school-authorization-summary {
-  display: grid;
-  justify-items: start;
-  gap: 8px;
-  font-size: 13px;
-}
-@media (max-width: 620px) {
-  .batch-school-authorization {
-    padding: 14px;
-  }
-  .batch-school-authorization-fields {
-    grid-template-columns: minmax(0, 1fr);
   }
 }

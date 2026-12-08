@@ -34,6 +34,24 @@ export function migrationsReady(rows: MigrationRow[], complete = true) {
     expected.every((m) => applied.some((r) => r.migration_name === m.name))
   );
 }
+
+/** Sanitized operator view of the verified committed migration prefix. */
+export function migrationStatus(rows: MigrationRow[]) {
+  const applied = rows
+    .filter((row) => !row.rolled_back_at)
+    .map(({ migration_name, checksum }) => ({
+      name: migration_name,
+      checksum,
+    }));
+  const appliedNames = new Set(applied.map((row) => row.name));
+  return {
+    applied,
+    pending: migrationManifest
+      .filter((migration) => !appliedNames.has(migration.name))
+      .map(({ name, checksum }) => ({ name, checksum })),
+    checksumConsistency: migrationsReady(rows, false),
+  };
+}
 export async function readiness(
   env: Environment,
   probe: () => Promise<boolean>,

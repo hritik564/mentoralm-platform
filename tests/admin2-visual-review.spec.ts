@@ -562,10 +562,7 @@ test('Existing Development Admin Dashboard light and dark visual review', async 
       await page.screenshot({
         path: 'docs/screenshots/admin2/checkpoint-d/course-detail-light.png',
         fullPage: true,
-        mask: [
-          ...screenshotMasks,
-          page.locator('.batch-registration-one-time code'),
-        ],
+        mask: screenshotMasks,
         maskColor: '#ffffff',
         style: 'nextjs-portal { display: none !important; }',
       });
@@ -587,10 +584,7 @@ test('Existing Development Admin Dashboard light and dark visual review', async 
         await page.screenshot({
           path: 'docs/screenshots/admin2/checkpoint-d/session-management-light.png',
           fullPage: true,
-          mask: [
-            ...screenshotMasks,
-            page.locator('.batch-registration-one-time code'),
-          ],
+          mask: screenshotMasks,
           maskColor: '#ffffff',
           style: 'nextjs-portal { display: none !important; }',
         });
@@ -623,10 +617,7 @@ test('Existing Development Admin Dashboard light and dark visual review', async 
       await page.screenshot({
         path: 'docs/screenshots/admin2/checkpoint-d/batch-detail-light.png',
         fullPage: true,
-        mask: [
-          ...screenshotMasks,
-          page.locator('.batch-registration-one-time code'),
-        ],
+        mask: screenshotMasks,
         maskColor: '#ffffff',
         style: 'nextjs-portal { display: none !important; }',
       });
@@ -686,10 +677,7 @@ test('Existing Development Admin Dashboard light and dark visual review', async 
       await page.screenshot({
         path: 'docs/screenshots/admin2/checkpoint-d/course-detail-dark.png',
         fullPage: true,
-        mask: [
-          ...screenshotMasks,
-          page.locator('.batch-registration-one-time code'),
-        ],
+        mask: screenshotMasks,
         maskColor: '#1b293f',
         style: 'nextjs-portal { display: none !important; }',
       });
@@ -711,10 +699,7 @@ test('Existing Development Admin Dashboard light and dark visual review', async 
         await page.screenshot({
           path: 'docs/screenshots/admin2/checkpoint-d/session-management-dark.png',
           fullPage: true,
-          mask: [
-            ...screenshotMasks,
-            page.locator('.batch-registration-one-time code'),
-          ],
+          mask: screenshotMasks,
           maskColor: '#1b293f',
           style: 'nextjs-portal { display: none !important; }',
         });
@@ -745,10 +730,7 @@ test('Existing Development Admin Dashboard light and dark visual review', async 
       await page.screenshot({
         path: 'docs/screenshots/admin2/checkpoint-d/batch-detail-dark.png',
         fullPage: true,
-        mask: [
-          ...screenshotMasks,
-          page.locator('.batch-registration-one-time code'),
-        ],
+        mask: screenshotMasks,
         maskColor: '#1b293f',
         style: 'nextjs-portal { display: none !important; }',
       });

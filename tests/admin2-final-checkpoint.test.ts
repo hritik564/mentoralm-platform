@@ -11,12 +11,7 @@ import { QuizBuilder } from '../src/lib/admin/quiz-builder';
 import { Attempts } from '../src/lib/lms/attempts';
 import { legacyAdminPermissions } from '../src/lib/admin/permissions';
 import { AdminOperations } from '../src/lib/admin/operations';
-import {
-  AdminBatchEnrollment,
-  registrationTokenDigest,
-} from '../src/lib/admin/batch-enrollment';
 import { isolatedDatabase } from './helpers/d4-database';
-import { batchRegistrationEnabled } from '../src/lib/platform/batch-registration';
 
 const draft = {
   action: 'SAVE_DRAFT',
@@ -206,65 +201,6 @@ test('published Session quiz uses the canonical authorized student attempt and g
   }
 });
 
-test('Batch registration preview is read-only and exposes only the intended Course and Batch', async () => {
-  const f = await isolatedDatabase();
-  try {
-    const creator = await f.db.user.create({
-      data: { clerkUserId: 'admin2_final_registration_creator' },
-    });
-    const course = await f.db.course.create({
-      data: {
-        title: 'Synthetic Registration Course',
-        description: 'Isolated Test course',
-        published: true,
-        thumbnailPath: '/images/campus.webp',
-        thumbnailAlt: 'Campus',
-        publicPath: '/#programs',
-      },
-    });
-    const batch = await f.db.batch.create({
-      data: {
-        code: 'ADMIN2-FINAL-REG',
-        name: 'Synthetic Registration Batch',
-        courseId: course.id,
-        status: 'ACTIVE',
-        lmsAccessEnabled: true,
-      },
-    });
-    const token = 'A'.repeat(43);
-    await f.db.batchRegistrationLink.create({
-      data: {
-        batchId: batch.id,
-        mode: 'ROSTER_MATCH',
-        tokenDigest: registrationTokenDigest(token),
-        createdById: creator.id,
-        expiresAt: new Date(Date.now() + 60_000),
-      },
-    });
-    const service = new AdminBatchEnrollment(f.db, creator.id, {} as never);
-    const preview = await service.registrationPreview(token);
-    const { expiresAt, ...safePreview } = preview;
-    assert.deepEqual(safePreview, {
-      batchName: 'Synthetic Registration Batch',
-      courseTitle: 'Synthetic Registration Course',
-      eligibilityMode: 'ROSTER_MATCH',
-      codeRequired: false,
-      available: true,
-    });
-    assert.ok(Number.isFinite(Date.parse(expiresAt)));
-    assert.ok(Date.parse(expiresAt) > Date.now());
-    assert.doesNotMatch(JSON.stringify(preview), /token|digest|student|email/i);
-    assert.equal(await f.db.user.count(), 1);
-    assert.equal(await f.db.enrollment.count(), 0);
-    assert.equal(await f.db.batchMembership.count(), 0);
-    await assert.rejects(service.registrationPreview('B'.repeat(43)), {
-      code: 'NOT_FOUND',
-    });
-  } finally {
-    await f.cleanup();
-  }
-});
-
 test('Admin routes and cancellation audit use existing least-privilege permissions', () => {
   assert.equal(
     adminPathPermission('/admin/learning/classes'),
@@ -389,35 +325,4 @@ test('Manage Live Class cancellation is audited, revokes the published link, and
   } finally {
     await f.cleanup();
   }
-});
-
-test('public Batch admission stays disabled in Production and staging', () => {
-  assert.equal(
-    batchRegistrationEnabled({
-      NODE_ENV: 'production',
-      MENTORALM_ENV: 'production',
-    }),
-    false,
-  );
-  assert.equal(
-    batchRegistrationEnabled({
-      NODE_ENV: 'production',
-      MENTORALM_ENV: 'staging',
-    }),
-    false,
-  );
-  assert.equal(
-    batchRegistrationEnabled({
-      NODE_ENV: 'development',
-      MENTORALM_ENV: 'development',
-    }),
-    true,
-  );
-  assert.equal(
-    batchRegistrationEnabled({
-      NODE_ENV: 'development',
-      MENTORALM_BATCH_REGISTRATION_ENABLED: 'false',
-    }),
-    false,
-  );
 });

@@ -207,14 +207,7 @@ async function handler(
           ),
         );
       }
-      const raw = await requestBody(
-        request,
-        area === 'batches' &&
-          sub === 'enrollment' &&
-          (subref === 'csv-preview' || subref === 'csv-confirm')
-          ? 65536
-          : 16384,
-      );
+      const raw = await requestBody(request, 16384);
       if (!raw || typeof raw !== 'object' || Array.isArray(raw))
         throw new StudentError('INVALID_INPUT');
       const draft = raw as Record<string, unknown>;
@@ -227,50 +220,6 @@ async function handler(
               (draft as { studentRefs?: unknown }).studentRefs,
             ),
           );
-        if (subref === 'csv-preview') {
-          const preview = await batchEnrollment.previewCsv(
-            batchRef,
-            (draft as { csv?: unknown }).csv,
-          );
-          return privateJson(
-            preview.map((row) => ({
-              ...row,
-              userId: row.userId ? adminHandle('student', row.userId) : null,
-            })),
-          );
-        }
-        if (subref === 'csv-confirm')
-          return privateJson(
-            await batchEnrollment.confirmCsv(
-              batchRef,
-              (draft as { csv?: unknown }).csv,
-            ),
-          );
-        if (subref === 'link')
-          return privateJson(
-            await batchEnrollment.createLink(
-              batchRef,
-              draft.mode,
-              draft.expiresAt,
-            ),
-          );
-        if (subref === 'authorize-school')
-          return privateJson(
-            await batchEnrollment.authorizeSchoolBatch(batchRef, draft),
-          );
-        if (subref === 'revoke-school-authorization') {
-          if (typeof draft.authorizationRef !== 'string')
-            throw new StudentError('INVALID_INPUT');
-          return privateJson(
-            await batchEnrollment.revokeSchoolBatchAuthorization(
-              batchRef,
-              adminId('school-admission', draft.authorizationRef),
-              draft.revision,
-            ),
-          );
-        }
-        if (subref === 'revoke-link')
-          return privateJson(await batchEnrollment.revokeLink(batchRef));
         throw new StudentError('NOT_FOUND');
       }
       let id: string,

@@ -29,7 +29,6 @@ type LiveClass = {
   meetingUrl: string | null;
   meetingLinkPublished: boolean;
   manualMeetingReference: string | null;
-  providerWebinarConfigured: boolean;
   recordingStatus: string;
   recordingPublished: boolean;
   attendanceCount: number;
@@ -201,12 +200,6 @@ export function ManageLiveClass({ reference }: { reference: string }) {
                 </dd>
               </div>
             </dl>
-            {liveClass.providerWebinarConfigured && (
-              <p className="admin-muted">
-                Provider association exists; no provider classroom handoff is
-                initiated from this page.
-              </p>
-            )}
             {notice && (
               <p role="status" className="admin-notice">
                 {notice}

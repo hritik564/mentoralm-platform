@@ -73,6 +73,7 @@
     "prod:db:deploy": "tsx scripts/production/database.ts deploy",
     "prod:db:status": "tsx scripts/production/database.ts status",
     "test:p1": "NODE_OPTIONS=--conditions=react-server tsx --test tests/production-p1.test.ts",
+    "test:release-candidate": "NODE_OPTIONS=--conditions=react-server tsx --test tests/production-release-candidate.test.ts",
     "test:p1:runtime": "NODE_OPTIONS=--conditions=react-server tsx --test tests/production-p1-runtime.test.ts",
     "test:p1:providers": "NODE_OPTIONS=--conditions=react-server tsx --test tests/production-providers.test.ts",
     "test:m1:domain": "NODE_OPTIONS=--conditions=react-server tsx --test tests/marketplace-validation.test.ts tests/marketplace-scope.test.ts tests/marketplace-m1-domain.test.ts tests/marketplace-price.test.ts tests/marketplace-cache.test.ts tests/marketplace-generation.test.ts tests/marketplace-autoscale.test.ts",

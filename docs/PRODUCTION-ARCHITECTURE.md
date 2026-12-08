@@ -29,7 +29,7 @@ One Prisma client is reused per Node process, with configurable pool size 1–30
 
 ## Readiness is intentionally not a launch approval
 
-`/api/health` is process liveness. `/api/readiness` checks safe configuration, connectivity, actual database/schema, all eleven migration names/checksums and enabled audit guards/core tables. Calls coalesce per process and cache for five seconds; the probe runs a read-only transaction with statement/transaction bounds. Responses expose only status, not internal diagnostics.
+`/api/health` is process liveness. `/api/readiness` checks safe configuration, connectivity, actual database/schema, all committed migration-manifest names/checksums and enabled audit guards/core tables. Calls coalesce per process and cache for five seconds; the probe runs a read-only transaction with statement/transaction bounds. Responses expose only status, not internal diagnostics.
 
 Production readiness now requires the Upstash expiring EVAL/write probe as well as database/migration/audit checks. Missing or failed authority remains 503; sensitive mutations fail closed with no local fallback. Local/test limits remain. Better Stack transport is best effort and never a readiness dependency. Optional providers stay disabled; P1 infrastructure readiness is not launch approval.
 

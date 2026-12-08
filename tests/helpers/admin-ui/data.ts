@@ -461,16 +461,10 @@ export function responseFor(
   }
   if (pathname === '/api/admin/academic/batches/fixture_batch_1/enrollment')
     return {
-      schoolName: 'Synthetic School',
-      schoolAuthorization: null,
-      seatLimit: null,
       membershipCount: empty ? 0 : 1,
       lmsAccessEnabled: true,
       coursePublished: true,
       admissionReady: false,
-      pendingRoster: 0,
-      rosterEnrolled: 0,
-      link: null,
     };
   if (pathname === '/api/admin/academic/batches/fixture_course_1')
     return {
@@ -494,7 +488,6 @@ export function responseFor(
               startsAt: batchDetail.starts,
               endsAt: batchDetail.ends,
               timezone: batchDetail.timezone,
-              seatLimit: null,
               students: 1,
               instructors: 1,
               schedules: batchDetail.sessions.map((session) => ({

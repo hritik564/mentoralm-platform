@@ -11,10 +11,9 @@ import { assertApprovedMigrationDirectories } from '../scripts/production/manife
 const approved = [
   '20261207120000_admin2_program_metadata',
   '20261207150000_admin2_phase1_batch_sessions',
-  '20261207170000_admin2_phase1_batch_enrollment',
 ] as const;
 
-test('migration guard accepts only the approved three pending migrations', () => {
+test('release migration guard accepts only the two approved Admin migrations', () => {
   assert.doesNotThrow(() => assertApprovedAdmin2PendingMigrations(approved));
   assert.doesNotThrow(() =>
     assertApprovedAdmin2PendingMigrations(approved.slice(1)),
@@ -23,19 +22,19 @@ test('migration guard accepts only the approved three pending migrations', () =>
   assert.throws(() =>
     assertApprovedAdmin2PendingMigrations([
       ...approved,
-      '20261208120000_unapproved',
+      '20261208120000_school_batch_admission_authorization',
     ]),
   );
   assert.throws(() =>
-    assertApprovedAdmin2PendingMigrations([approved[0], approved[2]]),
+    assertApprovedAdmin2PendingMigrations([approved[0], 'unexpected']),
   );
 });
 
 test('empty or incomplete Test databases cannot skip historical migrations', () => {
-  assert.throws(() => assertAdmin2MigrationBaseline(0, 32));
-  assert.throws(() => assertAdmin2MigrationBaseline(28, 32));
-  assert.doesNotThrow(() => assertAdmin2MigrationBaseline(29, 32));
-  assert.doesNotThrow(() => assertAdmin2MigrationBaseline(32, 32));
+  assert.throws(() => assertAdmin2MigrationBaseline(0, 31));
+  assert.throws(() => assertAdmin2MigrationBaseline(28, 31));
+  assert.doesNotThrow(() => assertAdmin2MigrationBaseline(29, 31));
+  assert.doesNotThrow(() => assertAdmin2MigrationBaseline(31, 31));
 });
 
 test('a missing migration directory is rejected before Prisma deploy', () => {

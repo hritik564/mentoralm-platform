@@ -1,7 +1,6 @@
 const approvedMigrations = [
   '20261207120000_admin2_program_metadata',
   '20261207150000_admin2_phase1_batch_sessions',
-  '20261207170000_admin2_phase1_batch_enrollment',
 ] as const;
 
 export function assertLocalDevelopmentEnvironment(
@@ -57,7 +56,7 @@ export function validateLoopbackDatabaseUrl(
   return url.toString();
 }
 
-/** Require the untouched historical prefix and only a suffix of the exact approved three. */
+/** Require the untouched release prefix and only a suffix of its two Admin migrations. */
 export function assertAdmin2MigrationBaseline(
   appliedCount: number,
   manifestCount: number,
@@ -73,7 +72,7 @@ export function assertApprovedAdmin2PendingMigrations(
 ) {
   if (pendingNames.length > approvedMigrations.length)
     throw Error(
-      'Only the three approved Admin 2.0 Phase 1 migrations may be pending.',
+      'Only the two approved Admin 2.0 release migrations may be pending.',
     );
   const expectedSuffix = approvedMigrations.slice(
     approvedMigrations.length - pendingNames.length,

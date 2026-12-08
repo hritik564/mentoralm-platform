@@ -12,7 +12,38 @@ const PG_OVERRIDE_KEYS = [
   'PGOPTIONS',
 ] as const;
 
-function databaseOperatorEnvironment(env: Environment) {
+export interface ReadOnlyRolePrivileges {
+  rolsuper: boolean;
+  rolcreatedb: boolean;
+  rolcreaterole: boolean;
+  rolreplication: boolean;
+  rolbypassrls: boolean;
+  database_create: boolean;
+  schema_create: boolean;
+  any_table_write: boolean;
+  any_sequence_write: boolean;
+  has_role_membership: boolean;
+}
+
+export function readOnlyRoleHasExcessPrivileges(
+  role: ReadOnlyRolePrivileges | undefined,
+) {
+  return (
+    !role ||
+    role.rolsuper ||
+    role.rolcreatedb ||
+    role.rolcreaterole ||
+    role.rolreplication ||
+    role.rolbypassrls ||
+    role.database_create ||
+    role.schema_create ||
+    role.any_table_write ||
+    role.any_sequence_write ||
+    role.has_role_membership
+  );
+}
+
+function databaseOperatorEnvironment(env: Environment, command: string) {
   if (
     env.MENTORALM_ENV !== 'production' ||
     env.NODE_ENV !== 'production' ||
@@ -27,25 +58,31 @@ function databaseOperatorEnvironment(env: Environment) {
     throw Error('PostgreSQL environment overrides are forbidden.');
   }
 
-  const runtime = neonDirectUrl(
-    env.DATABASE_URL,
-    env.PRODUCTION_DATABASE_NAME,
-  );
-
-  const migration = neonDirectUrl(
-    env.MIGRATION_DATABASE_URL,
+  const isDeploy = command === 'deploy';
+  const target = neonDirectUrl(
+    isDeploy
+      ? env.MIGRATION_DATABASE_URL
+      : env.PRODUCTION_READONLY_DATABASE_URL,
     env.PRODUCTION_DATABASE_NAME,
   );
 
   if (
-    runtime.username !== 'mentoralm_runtime' ||
-    migration.username !== 'mentoralm_migrator' ||
-    runtime.hostname !== migration.hostname
-  ) {
-    throw Error('Production database role or branch mismatch.');
-  }
+    target.username !== (isDeploy ? 'mentoralm_migrator' : 'mentoralm_readonly')
+  )
+    throw Error('Production database role mismatch.');
 
-  return migration;
+  if (isDeploy) {
+    const runtime = neonDirectUrl(
+      env.DATABASE_URL,
+      env.PRODUCTION_DATABASE_NAME,
+    );
+    if (
+      runtime.username !== 'mentoralm_runtime' ||
+      runtime.hostname !== target.hostname
+    )
+      throw Error('Production runtime/migrator branch mismatch.');
+  }
+  return target;
 }
 
 export function operatorIntent(
@@ -56,7 +93,7 @@ export function operatorIntent(
   if (!['preflight', 'deploy', 'status'].includes(command))
     throw Error('Production intent required.');
 
-  const u = databaseOperatorEnvironment(env);
+  const u = databaseOperatorEnvironment(env, command);
 
   const input = new Map<string, string>();
 
@@ -91,9 +128,7 @@ export function operatorIntent(
     const age = Date.now() - timestamp;
 
     if (
-      !/^[a-zA-Z0-9_.:-]{1,120}$/.test(
-        input.get('backup-reference') || '',
-      ) ||
+      !/^[a-zA-Z0-9_.:-]{1,120}$/.test(input.get('backup-reference') || '') ||
       !Number.isFinite(timestamp) ||
       age < 0 ||
       age > 86400000
