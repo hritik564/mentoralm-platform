@@ -3,7 +3,12 @@ import { realpath, open } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { resolve, relative, isAbsolute } from 'node:path';
 import { Readable } from 'node:stream';
+import { Transform } from 'node:stream';
 import { StudentError } from '../student/errors';
+import {
+  configuredPrivateObjectStorage,
+  privateObjectFileResponse,
+} from './object-storage';
 export async function openPrivateFile(
   root: string | undefined,
   key: string | null,
@@ -58,6 +63,68 @@ export function validatePrivateContent(content: Buffer, mime: string) {
                     : mime === 'text/plain';
   if (!valid) throw new StudentError('NOT_FOUND');
 }
+
+/**
+ * Validates video signature and declared length while forwarding bounded chunks.
+ * The first bytes are held only until the signature is known; the complete file
+ * is never collected in application memory.
+ */
+export function validatedVideoStream(
+  source: Readable,
+  expectedBytes: number,
+  mime: string,
+  maxBytes: number,
+) {
+  if (
+    !Number.isSafeInteger(expectedBytes) ||
+    expectedBytes <= 0 ||
+    expectedBytes > maxBytes ||
+    !['video/mp4', 'video/webm'].includes(mime)
+  )
+    throw new StudentError('INVALID_INPUT');
+
+  let total = 0;
+  let prefix = Buffer.alloc(0);
+  let validated = false;
+  return source.pipe(
+    new Transform({
+      transform(chunk: Buffer | Uint8Array, _encoding, callback) {
+        const bytes = Buffer.from(chunk);
+        total += bytes.length;
+        if (total > expectedBytes || total > maxBytes) {
+          callback(new StudentError('INVALID_INPUT'));
+          return;
+        }
+        if (validated) {
+          callback(null, bytes);
+          return;
+        }
+        const headerBytes = Math.min(bytes.length, 16 - prefix.length);
+        prefix = Buffer.concat([prefix, bytes.subarray(0, headerBytes)]);
+        if (prefix.length < 8) {
+          callback();
+          return;
+        }
+        try {
+          validatePrivateContent(prefix, mime);
+          validated = true;
+          this.push(prefix);
+          prefix = Buffer.alloc(0);
+          callback(null, bytes.subarray(headerBytes));
+        } catch {
+          callback(new StudentError('INVALID_INPUT'));
+        }
+      },
+      flush(callback) {
+        if (!validated || total !== expectedBytes) {
+          callback(new StudentError('INVALID_INPUT'));
+          return;
+        }
+        callback();
+      },
+    }),
+  );
+}
 export async function privateFileResponse(
   request: Request,
   record: {
@@ -67,7 +134,12 @@ export async function privateFileResponse(
     downloadAllowed: boolean;
   },
   root: string | undefined,
+  objectStorage = configuredPrivateObjectStorage(),
 ) {
+  if (record.storageKey?.startsWith('objects/')) {
+    if (!objectStorage) throw new StudentError('UNAVAILABLE');
+    return privateObjectFileResponse(request, record, objectStorage);
+  }
   const download = new URL(request.url).searchParams.get('download') === '1';
   if (download && !record.downloadAllowed) throw new StudentError('FORBIDDEN');
   const { handle, size } = await openPrivateFile(

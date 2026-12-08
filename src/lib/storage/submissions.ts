@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { constants } from 'node:fs';
 import { StudentError } from '../student/errors';
 import { validatePrivateContent } from './private-files';
+import { configuredPrivateObjectStorage } from './object-storage';
 export const uploadTypes: Record<string, string> = {
   'application/pdf': 'pdf',
   'image/png': 'png',
@@ -40,10 +41,11 @@ export async function storeSubmissionFiles(
     throw new StudentError('INVALID_INPUT');
   if (!files.length) return [];
   const root = process.env.LMS_SUBMISSIONS_ROOT;
-  if (!root) throw new StudentError('UNAVAILABLE');
+  const objectStorage = configuredPrivateObjectStorage();
+  if (!root && !objectStorage) throw new StudentError('UNAVAILABLE');
   const saved: SavedUpload[] = [];
   try {
-    const base = await realpath(root);
+    const base = root ? await realpath(root) : null;
     for (const file of files) {
       const content = Buffer.from(await file.arrayBuffer());
       validatePrivateContent(content, file.type);
@@ -53,25 +55,29 @@ export async function storeSubmissionFiles(
           Buffer.from(content.toString('utf8'), 'utf8').compare(content) !== 0)
       )
         throw new StudentError('INVALID_INPUT');
-      const storageKey = `submission-${randomBytes(24).toString('hex')}.${uploadTypes[file.type]}`;
-      const handle = await open(
-        join(base, storageKey),
-        constants.O_WRONLY |
-          constants.O_CREAT |
-          constants.O_EXCL |
-          constants.O_NOFOLLOW,
-        0o600,
-      );
+      const storageKey = `${objectStorage ? 'objects/' : ''}submission-${randomBytes(24).toString('hex')}.${uploadTypes[file.type]}`;
       saved.push({
         storageKey,
         fileName: file.name.replace(/[^a-zA-Z0-9._-]/g, '_'),
         mimeType: file.type,
         bytes: content.length,
       });
-      try {
-        await handle.writeFile(content);
-      } finally {
-        await handle.close();
+      if (objectStorage) {
+        await objectStorage.put(storageKey, content, file.type);
+      } else {
+        const handle = await open(
+          join(base!, storageKey),
+          constants.O_WRONLY |
+            constants.O_CREAT |
+            constants.O_EXCL |
+            constants.O_NOFOLLOW,
+          0o600,
+        );
+        try {
+          await handle.writeFile(content);
+        } finally {
+          await handle.close();
+        }
       }
     }
     return saved;
@@ -82,14 +88,21 @@ export async function storeSubmissionFiles(
   }
 }
 export async function removeSubmissionFiles(files: SavedUpload[]) {
-  if (!process.env.LMS_SUBMISSIONS_ROOT) return;
-  const root = await realpath(process.env.LMS_SUBMISSIONS_ROOT);
+  const valid = /^((?:objects\/)?submission-[a-f0-9]{48}\.[a-z]+)$/;
+  const objectStorage = configuredPrivateObjectStorage();
+  const root = process.env.LMS_SUBMISSIONS_ROOT
+    ? await realpath(process.env.LMS_SUBMISSIONS_ROOT)
+    : null;
   await Promise.all(
-    files.map((f) =>
-      /^submission-[a-f0-9]{48}\.[a-z]+$/.test(f.storageKey)
-        ? unlink(join(root, f.storageKey)).catch(() => {})
-        : Promise.resolve(),
-    ),
+    files.map(async (file) => {
+      if (!valid.test(file.storageKey)) return;
+      if (file.storageKey.startsWith('objects/')) {
+        if (!objectStorage) throw new StudentError('UNAVAILABLE');
+        await objectStorage.remove(file.storageKey);
+      } else if (root) {
+        await unlink(join(root, file.storageKey)).catch(() => {});
+      }
+    }),
   );
 }
 export async function multipartBody(request: Request) {

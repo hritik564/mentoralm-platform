@@ -313,11 +313,58 @@ test('fixture ticket history and replies retain honest development behavior', as
     },
     'dark',
   );
+  await page.route('**/api/student/tickets/test-ticket', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        id: 'test-ticket',
+        reference: 'TEST-01',
+        subject: 'Test open ticket',
+        category: 'Technical',
+        status: 'open',
+        updatedAt: '2026-10-01T00:00:00Z',
+        messages: [
+          {
+            id: 'test-message',
+            author: 'staff',
+            body: 'Fixture conversation text.',
+            createdAt: '2026-10-01T00:00:00Z',
+          },
+        ],
+      }),
+    });
+  });
+  await page.route('**/api/student/tickets/test-closed', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        id: 'test-closed',
+        reference: 'TEST-02',
+        subject: 'Test closed ticket',
+        category: 'General',
+        status: 'closed',
+        updatedAt: '2026-10-01T00:00:00Z',
+        messages: [],
+      }),
+    });
+  });
+  await page.route(
+    '**/api/student/tickets/test-ticket/reply',
+    async (route) => {
+      await route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Nothing has been sent or saved.' }),
+      });
+    },
+  );
   await page.getByRole('button', { name: 'Test open ticket' }).click();
   await expect(page.getByText('Fixture conversation text.')).toBeVisible();
   await page.getByLabel('Reply', { exact: true }).fill('Fixture reply');
   await page.getByRole('button', { name: 'Send reply' }).click();
-  await expect(page.getByRole('status')).toContainText(
+  await expect(page.getByRole('dialog').getByRole('status')).toContainText(
     'Nothing has been sent or saved.',
   );
   await scan(page);
@@ -459,6 +506,17 @@ test('real provider profile, D3 empty surfaces, accessible composer and scoped p
               name: "You don't have any support tickets yet.",
             }),
           ).toBeVisible();
+          await page.route('**/api/student/tickets', async (route) => {
+            if (route.request().method() !== 'POST') return route.continue();
+            await route.fulfill({
+              status: 503,
+              contentType: 'application/json',
+              body: JSON.stringify({
+                error:
+                  'This request has not been sent or saved in this development preview.',
+              }),
+            });
+          });
           await page.getByRole('button', { name: 'Create Ticket' }).click();
           await page.getByRole('button', { name: 'Submit ticket' }).click();
           await expect(
@@ -483,10 +541,14 @@ test('real provider profile, D3 empty surfaces, accessible composer and scoped p
         }
         if (area === 'referral') {
           await expect(
-            page.getByRole('heading', {
-              name: 'Your referral space is ready.',
-            }),
+            page.getByRole('heading', { name: 'Referral', exact: true }),
           ).toBeVisible();
+          await expect(
+            page.getByRole('heading', { name: 'Your referral link' }),
+          ).toBeVisible();
+          await expect(
+            page.getByRole('textbox', { name: 'Referral link' }),
+          ).toHaveValue(/^https:\/\/mentoralm\.example\.test\/invite\//);
           await expect(page.locator('.dashboard-content')).not.toContainText(
             /₹|commission|earnings|cash balance|\d+%/,
           );
@@ -512,7 +574,7 @@ test('real provider profile, D3 empty surfaces, accessible composer and scoped p
                 .getByRole('dialog')
                 .locator('.dashboard-nav')
                 .getByRole('link'),
-            ).toHaveCount(6);
+            ).toHaveCount(7);
             await expect(
               page.getByRole('dialog').getByRole('link', { name: 'Settings' }),
             ).toHaveCount(0);
@@ -523,7 +585,7 @@ test('real provider profile, D3 empty surfaces, accessible composer and scoped p
           } else {
             await expect(
               page.locator('.dashboard-nav').first().getByRole('link'),
-            ).toHaveCount(6);
+            ).toHaveCount(7);
             await expect(
               page
                 .locator('.dashboard-nav')

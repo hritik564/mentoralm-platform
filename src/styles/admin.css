@@ -620,6 +620,10 @@
   display: grid;
   gap: 12px;
 }
+.admin-recording-drop progress {
+  width: 100%;
+  accent-color: var(--a-accent);
+}
 .admin-dialog {
   --a-bg: #f4f5f9;
   --a-card: #fff;

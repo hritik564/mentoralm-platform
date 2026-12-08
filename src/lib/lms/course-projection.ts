@@ -1,7 +1,42 @@
 import type { Prisma } from '../../generated/prisma/client';
 import { academicCompletion, assignmentCompletion } from './academic-rules';
 import { learningProjection, itemProgress, type OutlineItem } from './progress';
+import { batchSessionBelongsToSection } from './session-section-mapping';
+function scheduleScope(
+  userId: string,
+  now: Date,
+): Prisma.BatchSessionWhereInput {
+  return {
+    status: { in: ['SCHEDULED', 'HELD'] },
+    batch: {
+      is: {
+        status: 'ACTIVE',
+        memberships: {
+          some: {
+            userId,
+            status: 'ACTIVE',
+            joinedAt: { lte: now },
+            OR: [{ leftAt: null }, { leftAt: { gt: now } }],
+          },
+        },
+      },
+    },
+  };
+}
+const scheduleSelect = {
+  id: true,
+  sectionId: true,
+  courseId: true,
+  startsAt: true,
+  endsAt: true,
+  status: true,
+  batch: { select: { name: true, courseId: true, programId: true } },
+  liveAccess: { select: { publishedAt: true, timezone: true } },
+  recording: { select: { status: true, readyAt: true, publishedAt: true } },
+  item: { select: { type: true, sectionId: true } },
+} satisfies Prisma.BatchSessionSelect;
 export function outlineSelect(userId: string) {
+  const now = new Date();
   return {
     id: true,
     title: true,
@@ -15,8 +50,15 @@ export function outlineSelect(userId: string) {
       where: { published: true },
       orderBy: { position: 'asc' as const },
       select: {
+        id: true,
         title: true,
+        description: true,
         position: true,
+        batchSessions: {
+          where: scheduleScope(userId, now),
+          orderBy: { startsAt: 'asc' as const },
+          select: scheduleSelect,
+        },
         items: {
           where: { published: true },
           orderBy: { position: 'asc' as const },
@@ -78,6 +120,11 @@ export function outlineSelect(userId: string) {
                   select: { completedAt: true, lastAccessedAt: true },
                 },
               },
+            },
+            sessions: {
+              where: scheduleScope(userId, now),
+              orderBy: { startsAt: 'asc' as const },
+              select: scheduleSelect,
             },
           },
         },
@@ -151,7 +198,46 @@ export function projectCourse(record: OutlineRecord) {
           null,
       };
     });
-    return { ...section, items, progress: itemProgress(items) };
+    const relatedSchedules = new Map(
+      [
+        ...section.batchSessions,
+        ...section.items.flatMap((item) => item.sessions),
+      ].map((schedule) => [schedule.id, schedule]),
+    );
+    const schedules = [...relatedSchedules.values()].filter((schedule) =>
+      batchSessionBelongsToSection(section.id, schedule),
+    );
+    const courseSchedules = schedules.filter(
+      (schedule) =>
+        schedule.courseId === record.id &&
+        (schedule.batch.courseId === record.id ||
+          (record.programId !== null &&
+            schedule.batch.programId === record.programId)),
+    );
+    return {
+      id: section.id,
+      title: section.title,
+      description: section.description,
+      position: section.position,
+      schedules: courseSchedules.map((schedule) => ({
+        id: schedule.id,
+        batch: schedule.batch.name,
+        startsAt: schedule.startsAt.toISOString(),
+        endsAt: schedule.endsAt.toISOString(),
+        timezone: schedule.liveAccess?.timezone || 'UTC',
+        status: schedule.status,
+        accessPublished: !!schedule.liveAccess?.publishedAt,
+        recordingPublished:
+          schedule.recording?.status === 'PUBLISHED' &&
+          !!schedule.recording.readyAt &&
+          !!schedule.recording.publishedAt,
+      })),
+      items,
+      hasLiveSession:
+        items.some((item) => item.type === 'LIVE_SESSION') ||
+        courseSchedules.length > 0,
+      progress: itemProgress(items),
+    };
   });
   return {
     id: record.id,

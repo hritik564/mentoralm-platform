@@ -12,8 +12,13 @@ export const approvedOrigins = {
   NEXT_PUBLIC_LMS_ORIGIN: 'https://students.mentoralm.com',
   NEXT_PUBLIC_ADMIN_ORIGIN: 'https://admin.mentoralm.com',
 };
+export function isHostedEnvironment(mode) {
+  return mode === 'production' || mode === 'staging';
+}
 export function platformEnvironment(env = process.env) {
-  if (['local', 'test', 'production'].includes(env.MENTORALM_ENV || ''))
+  if (
+    ['local', 'test', 'staging', 'production'].includes(env.MENTORALM_ENV || '')
+  )
     return env.MENTORALM_ENV;
   if (!env.MENTORALM_ENV && env.NODE_ENV !== 'production') return 'local';
   throw new ConfigurationError(['MENTORALM_ENV']);
@@ -58,6 +63,11 @@ export function validateEnvironment(env = process.env) {
   const mode = platformEnvironment(env),
     failures = [];
   if (mode === 'production') {
+    if (
+      env.MENTORALM_PRIVATE_UPLOADS_ENABLED !== undefined &&
+      !['true', 'false'].includes(env.MENTORALM_PRIVATE_UPLOADS_ENABLED)
+    )
+      failures.push('MENTORALM_PRIVATE_UPLOADS_ENABLED');
     for (const [key, value] of Object.entries(approvedOrigins))
       if (env[key] !== value) failures.push(key);
     if (
@@ -114,6 +124,154 @@ export function validateEnvironment(env = process.env) {
       env.REFERRAL_APP_ORIGIN !== approvedOrigins.NEXT_PUBLIC_SITE_URL
     )
       failures.push('REFERRAL_APP_ORIGIN');
+  } else if (mode === 'staging') {
+    const origin = env.STAGING_PUBLIC_ORIGIN || '';
+    let originUrl;
+    try {
+      originUrl = new URL(origin);
+      if (
+        originUrl.protocol !== 'https:' ||
+        originUrl.username ||
+        originUrl.password ||
+        originUrl.pathname !== '/' ||
+        originUrl.search ||
+        originUrl.hash ||
+        originUrl.hostname !== 'staging.mentoralm.com' ||
+        env.STAGING_PUBLIC_HOST !== originUrl.hostname
+      )
+        throw Error();
+    } catch {
+      failures.push('STAGING_PUBLIC_ORIGIN');
+    }
+    if (env.NODE_ENV !== 'production') failures.push('staging NODE_ENV');
+    if (env.NEXT_PUBLIC_SITE_URL !== origin)
+      failures.push('NEXT_PUBLIC_SITE_URL');
+    if (env.NEXT_PUBLIC_LMS_ORIGIN || env.NEXT_PUBLIC_ADMIN_ORIGIN)
+      failures.push('staging uses same-origin path routing');
+    const publishable = env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || '';
+    let clerkFrontend = '';
+    try {
+      const encoded = publishable.slice('pk_test_'.length);
+      clerkFrontend = atob(encoded).replace(/\$$/, '');
+    } catch {
+      // Report only the configuration category below.
+    }
+    if (
+      !/^pk_test_[A-Za-z0-9_=+-]+$/.test(publishable) ||
+      !/^[a-z0-9.-]+\.accounts\.dev$/i.test(clerkFrontend) ||
+      !env.STAGING_PRODUCTION_CLERK_FRONTEND_API ||
+      !/^[a-z0-9.-]+$/i.test(env.STAGING_PRODUCTION_CLERK_FRONTEND_API) ||
+      clerkFrontend === env.STAGING_PRODUCTION_CLERK_FRONTEND_API.toLowerCase()
+    )
+      failures.push('staging Clerk Development identity');
+    if (!/^sk_test_[A-Za-z0-9]+$/.test(env.CLERK_SECRET_KEY || ''))
+      failures.push('CLERK_SECRET_KEY');
+    if (env.PRODUCTION_DATABASE_NAME || env.MIGRATION_DATABASE_URL)
+      failures.push('Production database configuration forbidden');
+    const stagingDatabase = env.STAGING_DATABASE_NAME || '';
+    try {
+      const db = neonDirectUrl(env.DATABASE_URL, stagingDatabase);
+      if (
+        !/^mentoralm_staging$/.test(stagingDatabase) ||
+        db.hostname !== (env.STAGING_DATABASE_HOST || '').toLowerCase() ||
+        db.hostname ===
+          (env.STAGING_PRODUCTION_DATABASE_HOST || '').toLowerCase()
+      )
+        failures.push('isolated staging Neon database');
+    } catch {
+      failures.push('isolated staging Neon database');
+    }
+    if (
+      !env.STAGING_PRODUCTION_DATABASE_HOST ||
+      !/^[a-z0-9.-]+$/i.test(env.STAGING_PRODUCTION_DATABASE_HOST) ||
+      !env.STAGING_DATABASE_HOST ||
+      !/^[a-z0-9.-]+$/i.test(env.STAGING_DATABASE_HOST)
+    )
+      failures.push('STAGING_PRODUCTION_DATABASE_HOST');
+    if (env.TEST_DATABASE_URL || env.ALLOW_DATABASE_TESTS === '1')
+      failures.push('test database configuration forbidden');
+    if (env.STAGING_SYNTHETIC_DATA_ONLY !== '1')
+      failures.push('STAGING_SYNTHETIC_DATA_ONLY');
+    for (const key of [
+      'PGHOST',
+      'PGPORT',
+      'PGDATABASE',
+      'PGUSER',
+      'PGPASSWORD',
+      'PGOPTIONS',
+      'LMS_FILES_ROOT',
+      'LMS_SUBMISSIONS_ROOT',
+      'RESOURCE_FILES_ROOT',
+      'RAZORPAY_KEY_ID',
+      'RAZORPAY_KEY_SECRET',
+      'RAZORPAY_ACCOUNT_ID',
+      'RAZORPAY_WEBHOOK_SECRET',
+      'RAZORPAY_PREVIOUS_WEBHOOK_SECRET',
+      'MARKETPLACE_OPERATOR_CLERK_ID',
+      'STAGING_MIGRATION_DATABASE_URL',
+    ])
+      if (env[key]) failures.push(`${key} forbidden in staging`);
+    if (
+      (env.CLERK_DEBUG && !['0', 'false'].includes(env.CLERK_DEBUG)) ||
+      (env.NEXT_PUBLIC_CLERK_DEBUG &&
+        !['0', 'false'].includes(env.NEXT_PUBLIC_CLERK_DEBUG)) ||
+      env.NODE_TLS_REJECT_UNAUTHORIZED === '0' ||
+      env.PGSSLMODE === 'disable'
+    )
+      failures.push('unsafe staging debug/TLS override');
+    for (const key of Object.keys(env))
+      if (
+        key.startsWith('PRODUCTION_') &&
+        !['PRODUCTION_DATABASE_HOST_DENYLIST'].includes(key) &&
+        env[key]
+      )
+        failures.push(`${key} forbidden in staging`);
+    if (
+      env.STAGING_REPLIT_HOST &&
+      !/^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]\.replit\.app$/.test(
+        env.STAGING_REPLIT_HOST,
+      )
+    )
+      failures.push('STAGING_REPLIT_HOST');
+    const storageKeys = [
+      env.PRIVATE_STORAGE_PROVIDER,
+      env.PRIVATE_STORAGE_ENDPOINT,
+      env.PRIVATE_STORAGE_REGION,
+      env.PRIVATE_STORAGE_BUCKET,
+      env.PRIVATE_STORAGE_ACCESS_KEY_ID,
+      env.PRIVATE_STORAGE_SECRET_ACCESS_KEY,
+      env.STAGING_STORAGE_HOST,
+      env.STAGING_PRODUCTION_STORAGE_HOST,
+      env.STAGING_STORAGE_BUCKET,
+      env.STAGING_PRODUCTION_STORAGE_BUCKET,
+    ];
+    try {
+      const endpoint = new URL(env.PRIVATE_STORAGE_ENDPOINT || '');
+      if (
+        env.PRIVATE_STORAGE_PROVIDER !== 's3-compatible' ||
+        storageKeys.some((value) => !value) ||
+        endpoint.protocol !== 'https:' ||
+        endpoint.username ||
+        endpoint.password ||
+        endpoint.search ||
+        endpoint.hash ||
+        endpoint.pathname !== '/' ||
+        endpoint.hostname !== (env.STAGING_STORAGE_HOST || '').toLowerCase() ||
+        endpoint.hostname ===
+          (env.STAGING_PRODUCTION_STORAGE_HOST || '').toLowerCase() ||
+        env.PRIVATE_STORAGE_BUCKET !== env.STAGING_STORAGE_BUCKET ||
+        env.PRIVATE_STORAGE_BUCKET === env.STAGING_PRODUCTION_STORAGE_BUCKET ||
+        !/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/i.test(
+          env.PRIVATE_STORAGE_BUCKET || '',
+        ) ||
+        !/^[a-z0-9-]{2,32}$/i.test(env.PRIVATE_STORAGE_REGION || '') ||
+        !env.PRIVATE_STORAGE_ACCESS_KEY_ID ||
+        !env.PRIVATE_STORAGE_SECRET_ACCESS_KEY
+      )
+        throw Error();
+    } catch {
+      failures.push('isolated staging private object storage');
+    }
   } else {
     if (
       env.CLERK_SECRET_KEY?.startsWith('sk_live_') ||
@@ -205,6 +363,70 @@ export function validateEnvironment(env = process.env) {
         failures.push('Upstash configuration');
       }
     }
+    if (
+      env.PRIVATE_STORAGE_PROVIDER ||
+      env.PRIVATE_STORAGE_ENDPOINT ||
+      env.PRIVATE_STORAGE_REGION ||
+      env.PRIVATE_STORAGE_BUCKET ||
+      env.PRIVATE_STORAGE_ACCESS_KEY_ID ||
+      env.PRIVATE_STORAGE_SECRET_ACCESS_KEY ||
+      env.PRODUCTION_STORAGE_HOST ||
+      env.PRODUCTION_STORAGE_BUCKET
+    ) {
+      try {
+        const endpoint = new URL(env.PRIVATE_STORAGE_ENDPOINT || '');
+        if (
+          env.PRIVATE_STORAGE_PROVIDER !== 's3-compatible' ||
+          endpoint.protocol !== 'https:' ||
+          endpoint.username ||
+          endpoint.password ||
+          endpoint.search ||
+          endpoint.hash ||
+          endpoint.pathname !== '/' ||
+          endpoint.hostname !==
+            (env.PRODUCTION_STORAGE_HOST || '').toLowerCase() ||
+          env.PRIVATE_STORAGE_BUCKET !== env.PRODUCTION_STORAGE_BUCKET ||
+          !/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/i.test(
+            env.PRIVATE_STORAGE_BUCKET || '',
+          ) ||
+          !/^[a-z0-9-]{2,32}$/i.test(env.PRIVATE_STORAGE_REGION || '') ||
+          !env.PRIVATE_STORAGE_ACCESS_KEY_ID ||
+          !env.PRIVATE_STORAGE_SECRET_ACCESS_KEY
+        )
+          throw Error();
+      } catch {
+        failures.push('Production private object storage');
+      }
+    }
+  } else if (mode === 'staging') {
+    if (env.RATE_LIMIT_BACKEND !== 'upstash')
+      failures.push('RATE_LIMIT_BACKEND');
+    try {
+      const db = new URL(env.UPSTASH_REDIS_REST_URL || '');
+      if (
+        db.hostname !== (env.STAGING_UPSTASH_REDIS_HOST || '').toLowerCase() ||
+        db.hostname ===
+          (env.STAGING_PRODUCTION_UPSTASH_REDIS_HOST || '').toLowerCase()
+      )
+        throw Error();
+      upstashConfiguration(env);
+    } catch {
+      failures.push('isolated staging Upstash configuration');
+    }
+    if (
+      !env.STAGING_UPSTASH_REDIS_HOST ||
+      !/^[a-z0-9.-]+\.upstash\.io$/i.test(env.STAGING_UPSTASH_REDIS_HOST) ||
+      !env.STAGING_PRODUCTION_UPSTASH_REDIS_HOST ||
+      !/^[a-z0-9.-]+\.upstash\.io$/i.test(
+        env.STAGING_PRODUCTION_UPSTASH_REDIS_HOST,
+      )
+    )
+      failures.push('staging Upstash resource identities');
+    if (
+      env.STAGING_HTTPS_CONFIRMED &&
+      !['0', '1'].includes(env.STAGING_HTTPS_CONFIRMED)
+    )
+      failures.push('STAGING_HTTPS_CONFIRMED');
   } else {
     if (env.RATE_LIMIT_BACKEND && env.RATE_LIMIT_BACKEND !== 'process-local')
       failures.push('RATE_LIMIT_BACKEND');
@@ -213,7 +435,13 @@ export function validateEnvironment(env = process.env) {
       env.UPSTASH_REDIS_REST_TOKEN ||
       env.BETTER_STACK_INGEST_URL ||
       env.BETTER_STACK_SOURCE_TOKEN ||
-      env.REPLIT_BOOTSTRAP_HOST
+      env.REPLIT_BOOTSTRAP_HOST ||
+      env.PRIVATE_STORAGE_PROVIDER ||
+      env.PRIVATE_STORAGE_ENDPOINT ||
+      env.PRIVATE_STORAGE_REGION ||
+      env.PRIVATE_STORAGE_BUCKET ||
+      env.PRIVATE_STORAGE_ACCESS_KEY_ID ||
+      env.PRIVATE_STORAGE_SECRET_ACCESS_KEY
     )
       failures.push(
         'Production provider configuration forbidden in local/test',
@@ -246,7 +474,7 @@ export function upstashConfiguration(env = process.env) {
   const u = new URL(env.UPSTASH_REDIS_REST_URL || '');
   const token = env.UPSTASH_REDIS_REST_TOKEN || '';
   if (
-    env.MENTORALM_ENV !== 'production' ||
+    !isHostedEnvironment(env.MENTORALM_ENV) ||
     (env.RATE_LIMIT_BACKEND && env.RATE_LIMIT_BACKEND !== 'upstash') ||
     u.protocol !== 'https:' ||
     !/^[a-z0-9-]+\.upstash\.io$/.test(u.hostname) ||

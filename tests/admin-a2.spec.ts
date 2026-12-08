@@ -128,11 +128,10 @@ test('Real owner A2 authoring, draft/publish gates, responsive editors, keyboard
       await expect(page.getByRole('dialog')).toHaveCount(0);
     }
     // Create real temporary academic fixtures through the authorized UI/API; no new identity or owner Enrollment.
-    await page.goto('/admin/courses');
+    await page.goto('/admin/programs');
     await expect(
-      page.getByRole('heading', { name: 'Programs & Courses' }),
+      page.getByRole('heading', { name: 'Programs', exact: true }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Programs', exact: true }).click();
     await page
       .getByRole('button', { name: 'Create Program', exact: true })
       .click();
@@ -147,19 +146,16 @@ test('Real owner A2 authoring, draft/publish gates, responsive editors, keyboard
       })
     ).id;
     fixtureTargets.push(programId);
-    await page.getByRole('button', { name: 'Courses', exact: true }).click();
     await page
-      .getByRole('button', { name: 'Create Course', exact: true })
+      .getByRole('button', { name: new RegExp(`${prefix} Program`) })
       .click();
+    await page.getByRole('button', { name: 'Add Course', exact: true }).click();
     await page
       .getByLabel('Course title', { exact: true })
       .fill(`${prefix} Course`);
     await page
       .getByLabel('Description', { exact: true })
       .fill('Practice authoring with temporary review content.');
-    await page
-      .getByRole('combobox', { name: 'Program', exact: true })
-      .selectOption({ label: `${prefix} Program` });
     await page
       .getByRole('button', { name: 'Save changes', exact: true })
       .click();
@@ -173,11 +169,11 @@ test('Real owner A2 authoring, draft/publish gates, responsive editors, keyboard
     ).id;
     fixtureTargets.push(courseId);
     await page
-      .getByRole('button', { name: 'Add Section', exact: true })
+      .getByRole('button', { name: 'Add session', exact: true })
       .click();
     await page.getByLabel('Title', { exact: true }).fill('Foundations');
     await page
-      .getByLabel('Section description')
+      .getByLabel('Session description')
       .fill('Build understanding before practice.');
     await page
       .getByRole('button', { name: 'Save changes', exact: true })
@@ -189,7 +185,7 @@ test('Real owner A2 authoring, draft/publish gates, responsive editors, keyboard
     const sectionRef = builder.sections[0].ref;
     async function addItem(title: string, type: string) {
       await page
-        .getByRole('button', { name: 'Add learning item', exact: true })
+        .getByRole('button', { name: 'Add content', exact: true })
         .click();
       await page.getByLabel('Title', { exact: true }).fill(title);
       await page.getByLabel('Learning item type').selectOption(type);
@@ -332,7 +328,7 @@ test('Real owner A2 authoring, draft/publish gates, responsive editors, keyboard
         },
       ]);
       await refreshTestSession(page);
-      await page.goto(`/admin/courses/${courseRef}`);
+      await page.goto(`/admin/courses/${courseRef}?tab=curriculum`);
       await expect(
         page.getByRole('button', { name: 'Welcome to AI', exact: true }),
       ).toBeVisible();
@@ -389,7 +385,7 @@ test('Real owner A2 authoring, draft/publish gates, responsive editors, keyboard
     }
     // Publish the real configured hierarchy through UI; no Enrollment gets created by publishing.
     await refreshTestSession(page);
-    await page.goto(`/admin/courses/${courseRef}`);
+    await page.goto(`/admin/courses/${courseRef}?tab=curriculum`);
     await page
       .getByRole('button', { name: 'Welcome to AI', exact: true })
       .click();
@@ -405,10 +401,10 @@ test('Real owner A2 authoring, draft/publish gates, responsive editors, keyboard
     ).toBeVisible();
     await close();
     await page
-      .getByRole('button', { name: 'Publish Section', exact: true })
+      .getByRole('button', { name: 'Publish session', exact: true })
       .click();
     await expect(
-      page.getByRole('button', { name: 'Unpublish Section', exact: true }),
+      page.getByRole('button', { name: 'Unpublish session', exact: true }),
     ).toBeVisible();
     await page
       .getByRole('button', { name: 'Publish Course', exact: true })
@@ -462,7 +458,7 @@ test('Real owner A2 authoring, draft/publish gates, responsive editors, keyboard
     for (const width of [1024, 820, 390]) {
       await page.setViewportSize({ width, height: 1000 });
       await refreshTestSession(page);
-      await page.goto(`/admin/courses/${courseRef}`);
+      await page.goto(`/admin/courses/${courseRef}?tab=curriculum`);
       await expect(
         page.getByRole('button', { name: 'Welcome to AI', exact: true }),
       ).toBeVisible();

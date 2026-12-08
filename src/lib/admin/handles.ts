@@ -7,6 +7,9 @@ import {
 } from 'node:crypto';
 import { StudentError } from '../student/errors';
 export type HandleKind =
+  | 'school-invitation'
+  | 'school-application'
+  | 'school-sponsor'
   | 'student'
   | 'batch'
   | 'course'

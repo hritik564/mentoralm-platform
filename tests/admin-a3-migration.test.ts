@@ -104,7 +104,9 @@ test('A3 populated upgrade defaults false without response, enrollment or certif
       user = await db.user.create({
         data: { clerkUserId: 'a3_old', lmsAccessOverride: 'ENABLED' },
       }),
-      x = await academicFixture(db, user.id, 'a3old');
+      x = await academicFixture(db, user.id, 'a3old', {
+        historicalSchema: f.schema,
+      });
     // Explicit scalar baseline; the new optional review relation is not queried before migration.
     const response = await db.academicResponse.create({
       data: {

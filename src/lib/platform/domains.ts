@@ -26,10 +26,18 @@ export function deploymentOrigins(
   website = process.env.NEXT_PUBLIC_SITE_URL,
   lms = process.env.NEXT_PUBLIC_LMS_ORIGIN,
 ) {
+  const staging = process.env.MENTORALM_ENV === 'staging';
   const origins = {
-    website: configuredOrigin(website, platformDomains.website),
+    website: configuredOrigin(
+      website,
+      staging
+        ? process.env.STAGING_PUBLIC_ORIGIN || ''
+        : platformDomains.website,
+    ),
     lms: configuredOrigin(lms, platformDomains.lms),
   };
+  if (staging && (origins.lms || process.env.NEXT_PUBLIC_ADMIN_ORIGIN))
+    throw new Error('Staging uses one isolated application origin.');
   if (origins.lms && (!origins.website || origins.lms === origins.website))
     throw new Error(
       'LMS domain configuration requires distinct approved website and LMS origins.',
@@ -46,6 +54,7 @@ export function deploymentOrigins(
 }
 
 export function deploymentAdminOrigin() {
+  if (process.env.MENTORALM_ENV === 'staging') return null;
   const origin = configuredOrigin(
     process.env.NEXT_PUBLIC_ADMIN_ORIGIN,
     platformDomains.admin,
@@ -58,12 +67,7 @@ export function deploymentAdminOrigin() {
   return origin;
 }
 export function adminHref(path: string) {
-  if (
-    !/^\/admin(?:\/(?:(?:students|batches|courses|marketplace|question-banks|assessments|assignments|attendance|submissions|attempts|certificates|discussions|support|communications|referrals|users|audit|settings|instructors)(?:\/[a-zA-Z0-9_-]{1,500})?|marketplace\/orders(?:\/[A-Za-z0-9_-]{43})?|learning(?:\/(?:classes|recordings))?|people|inbox))?$/.test(
-      path,
-    )
-  )
-    throw Error('Unapproved Admin path.');
+  if (!approvedAdminPath.test(path)) throw Error('Unapproved Admin path.');
   const origin = deploymentAdminOrigin();
   return origin ? `${origin}${path === '/admin' ? '/' : path.slice(6)}` : path;
 }
@@ -74,13 +78,13 @@ export function adminSignInPath(host: string) {
     : '/admin-auth/sign-in';
 }
 export function adminDestination(value: unknown) {
-  return typeof value === 'string' &&
-    /^\/admin(?:\/(?:(?:students|batches|courses|marketplace|question-banks|assessments|assignments|attendance|submissions|attempts|certificates|discussions|support|communications|referrals|users|audit|settings|instructors)(?:\/[a-zA-Z0-9_-]{1,500})?|marketplace\/orders(?:\/[A-Za-z0-9_-]{43})?|learning(?:\/(?:classes|recordings))?|people|inbox))?$/.test(
-      value,
-    )
+  return typeof value === 'string' && approvedAdminPath.test(value)
     ? value
     : '/admin';
 }
+
+const approvedAdminPath =
+  /^\/admin(?:\/(?:(?:courses\/[a-zA-Z0-9_-]{1,500}\/sessions\/[a-zA-Z0-9_-]{1,500}|assignments\/[a-zA-Z0-9_-]{1,500}\/[a-zA-Z0-9_-]{1,500})|(?:students|batches|programs|courses|marketplace|question-banks|assessments|assignments|attendance|submissions|attempts|certificates|discussions|support|communications|referrals|users|audit|settings|instructors)(?:\/[a-zA-Z0-9_-]{1,500})?|marketplace\/orders(?:\/[A-Za-z0-9_-]{43})?|learning(?:\/(?:classes(?:\/[a-zA-Z0-9_-]{1,500})?|recordings))?|people|inbox))?$/;
 
 const pages = [
   'lectures',
@@ -92,12 +96,16 @@ const pages = [
   'certificates',
   'support',
   'profile',
+  'schedule',
+  'more',
+  'assessments',
+  'progress',
 ];
 export function lmsInternalPath(path: string): string | null {
   if (path === '/' || path === '/learn' || path === '/learn/') return '/learn';
   const short = path.startsWith('/learn/') ? path.slice(6) : path;
   return pages.some((page) => short === `/${page}`) ||
-    /^\/courses\/[a-zA-Z0-9_-]{1,100}(?:\/(?:lessons|activities|assignments)\/[a-zA-Z0-9_-]{1,100})?$/.test(
+    /^\/courses\/[a-zA-Z0-9_-]{1,100}(?:\/(?:sessions|lessons|activities|assignments)\/[a-zA-Z0-9_-]{1,100})?$/.test(
       short,
     ) ||
     /^\/discussions\/[a-zA-Z0-9_-]{1,100}$/.test(short) ||

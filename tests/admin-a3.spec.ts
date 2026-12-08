@@ -155,14 +155,19 @@ test('A3 real owner operations, student denial, forms, immutable history, consen
       await context.addCookies([
         { name: 'mentoralm-product-theme', value: theme, url: origin },
       ]);
-      await page.goto('/admin');
+      await page.goto('/admin/learning');
       await expect(
-        page.getByRole('heading', { name: 'Operations queues' }),
+        page.getByRole('heading', { name: 'Learning', exact: true }),
       ).toBeVisible();
       await expect(
-        page.getByText('Pending text reviews', { exact: true }),
+        page.getByRole('heading', { name: 'Needs Attention', exact: true }),
       ).toBeVisible();
-      await capture(`1440-overview-${theme}`);
+      await expect(
+        page.getByText('Assessment responses awaiting review', {
+          exact: true,
+        }),
+      ).toBeVisible();
+      await capture(`1440-learning-overview-${theme}`);
       for (const area of [
         'attendance',
         'submissions',

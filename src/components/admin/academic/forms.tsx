@@ -9,6 +9,7 @@ import {
 import { useAdminData, useAdminMutation } from '../client';
 import { AdminDialog } from '../Primitives';
 import type { Builder, Choices } from './types';
+import { CourseWizard } from './CourseWizard';
 export function Field({
   label,
   children,
@@ -58,7 +59,7 @@ export function TitleEditor({
   kind: 'programs' | 'banks';
   initial?: { ref: string; title: string };
   onClose: () => void;
-  onSaved: (ref: string) => void;
+  onSaved: (ref: string, title?: string) => void;
 }) {
   const mutation = useAdminMutation(() => {});
   return (
@@ -70,12 +71,15 @@ export function TitleEditor({
         className="admin-form"
         onSubmit={async (e) => {
           e.preventDefault();
+          const title = String(
+            new FormData(e.currentTarget).get('title') || '',
+          );
           const r = await mutation.save(
             `academic/${kind}${initial ? `/${initial.ref}` : ''}`,
-            { title: new FormData(e.currentTarget).get('title') },
+            { title },
           );
           if (r?.ref) {
-            onSaved(r.ref);
+            onSaved(r.ref, title);
             onClose();
           }
         }}
@@ -89,8 +93,9 @@ export function TitleEditor({
           />
         </Field>
         <p className="admin-muted">
-          This model has title metadata only. Publication is managed on Courses
-          or Questions.
+          {kind === 'programs'
+            ? 'A Program groups Courses. Each Course has its own curriculum and publication status.'
+            : 'Name this question bank. Publication is managed on individual Questions.'}
         </p>
         <FormActions busy={mutation.busy} notice={mutation.notice} />
       </form>
@@ -99,10 +104,38 @@ export function TitleEditor({
 }
 export function CourseEditor({
   initial,
+  programId,
+  programTitle,
   onClose,
   onSaved,
 }: {
   initial?: Builder;
+  programId?: string;
+  programTitle?: string;
+  onClose: () => void;
+  onSaved: (ref: string) => void;
+}) {
+  return initial ? (
+    <CourseMetadataEditor
+      initial={initial}
+      onClose={onClose}
+      onSaved={onSaved}
+    />
+  ) : (
+    <CourseWizard
+      programId={programId}
+      programTitle={programTitle}
+      onClose={onClose}
+      onSaved={onSaved}
+    />
+  );
+}
+function CourseMetadataEditor({
+  initial,
+  onClose,
+  onSaved,
+}: {
+  initial: Builder;
   onClose: () => void;
   onSaved: (ref: string) => void;
 }) {
@@ -111,12 +144,9 @@ export function CourseEditor({
       `choices/programs?q=${encodeURIComponent(programQuery)}`,
     ),
     mutation = useAdminMutation(() => {}),
-    [program, setProgram] = useState(initial?.programRef || '');
+    [program, setProgram] = useState(initial.programRef || '');
   return (
-    <AdminDialog
-      title={initial ? 'Course metadata' : 'Create Course'}
-      onClose={onClose}
-    >
+    <AdminDialog title="Course metadata" onClose={onClose}>
       <form
         className="admin-form"
         onSubmit={async (e) => {
@@ -131,7 +161,7 @@ export function CourseEditor({
               thumbnailPath: f.get('thumbnail'),
               thumbnailAlt: f.get('alt'),
               publicPath: '/#programs',
-              published: initial?.published || false,
+              published: initial.published,
               academicCompletionEnabled: f.has('completion'),
               certificateEnabled: f.has('certificate'),
               requiredAttendancePercent:
@@ -149,7 +179,7 @@ export function CourseEditor({
             name="title"
             required
             maxLength={160}
-            defaultValue={initial?.title || ''}
+            defaultValue={initial.title}
           />
         </Field>
         <Field label="Description">
@@ -157,34 +187,39 @@ export function CourseEditor({
             name="description"
             required
             maxLength={4000}
-            defaultValue={initial?.description || ''}
+            defaultValue={initial.description}
           />
         </Field>
-        <Field label="Find Program">
-          <input
-            value={programQuery}
-            maxLength={100}
-            placeholder="Search Program title"
-            onChange={(e) => setProgramQuery(e.target.value)}
-          />
-        </Field>
-        <Field label="Program">
-          <select value={program} onChange={(e) => setProgram(e.target.value)}>
-            <option value="">Independent Course</option>
-            {program && !programs.data?.some((p) => p.ref === program) && (
-              <option value={program}>Current selected Program</option>
-            )}
-            {programs.data?.map((p) => (
-              <option key={p.ref} value={p.ref}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <>
+          <Field label="Find Program">
+            <input
+              value={programQuery}
+              maxLength={100}
+              placeholder="Search Program title"
+              onChange={(e) => setProgramQuery(e.target.value)}
+            />
+          </Field>
+          <Field label="Program">
+            <select
+              value={program}
+              onChange={(e) => setProgram(e.target.value)}
+            >
+              <option value="">Independent Course</option>
+              {program && !programs.data?.some((p) => p.ref === program) && (
+                <option value={program}>Current selected Program</option>
+              )}
+              {programs.data?.map((p) => (
+                <option key={p.ref} value={p.ref}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </>
         <Field label="Thumbnail">
           <select
             name="thumbnail"
-            defaultValue={initial?.thumbnailPath || '/images/campus.webp'}
+            defaultValue={initial.thumbnailPath || '/images/campus.webp'}
           >
             {[
               'campus',
@@ -204,14 +239,14 @@ export function CourseEditor({
             name="alt"
             required
             maxLength={160}
-            defaultValue={initial?.thumbnailAlt || 'Learning at MentoraLM'}
+            defaultValue={initial.thumbnailAlt || 'Learning at MentoraLM'}
           />
         </Field>
         <label className="academic-check">
           <input
             name="completion"
             type="checkbox"
-            defaultChecked={initial?.academicCompletionEnabled || false}
+            defaultChecked={initial.academicCompletionEnabled || false}
           />{' '}
           Enable academic completion
         </label>
@@ -219,7 +254,7 @@ export function CourseEditor({
           <input
             name="certificate"
             type="checkbox"
-            defaultChecked={initial?.certificateEnabled || false}
+            defaultChecked={initial.certificateEnabled || false}
           />{' '}
           Enable certificate eligibility
         </label>
@@ -229,7 +264,7 @@ export function CourseEditor({
             type="number"
             min={0}
             max={100}
-            defaultValue={initial?.requiredAttendancePercent ?? ''}
+            defaultValue={initial.requiredAttendancePercent ?? ''}
           />
         </Field>
         <p className="admin-muted">
@@ -244,6 +279,7 @@ export function CourseEditor({
 }
 export function StructureEditor({
   kind,
+  sessionLabels = false,
   courseRef,
   sectionRef,
   initial,
@@ -251,6 +287,7 @@ export function StructureEditor({
   onSaved,
 }: {
   kind: 'section' | 'item';
+  sessionLabels?: boolean;
   courseRef: string;
   sectionRef?: string;
   initial?: {
@@ -267,7 +304,7 @@ export function StructureEditor({
   const mutation = useAdminMutation(onSaved);
   return (
     <AdminDialog
-      title={`${initial ? 'Edit' : 'Add'} ${kind === 'section' ? 'Section' : 'learning item'}`}
+      title={`${initial ? 'Edit' : 'Add'} ${kind === 'section' ? (sessionLabels ? 'session' : 'Section') : sessionLabels ? 'content' : 'learning item'}`}
       onClose={onClose}
     >
       <form
@@ -304,7 +341,11 @@ export function StructureEditor({
           />
         </Field>
         {kind === 'section' ? (
-          <Field label="Section description">
+          <Field
+            label={
+              sessionLabels ? 'Session description' : 'Section description'
+            }
+          >
             <textarea
               name="description"
               maxLength={2000}

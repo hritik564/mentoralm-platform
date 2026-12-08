@@ -1,21 +1,19 @@
+import { redirect } from 'next/navigation';
 import { LmsBoundary } from '@/components/lms/LmsBoundary';
+import { LmsCourseCatalog } from '@/components/lms/LmsCourseCatalog';
 import { getLearningRepository } from '@/lib/lms/services';
-import { LectureList } from '@/components/lms/LectureList';
-import { LmsPageHeader } from '@/components/lms/LmsPrimitives';
-export default function Lectures() {
+
+export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Learn | MentoraLM Learning' };
+
+export default function LearnPage() {
   return (
     <LmsBoundary
-      load={async () => (
-        <>
-          <LmsPageHeader
-            title="Lectures"
-            description="Lessons and learning activities in your enrolled courses."
-          />
-          <LectureList
-            courses={await (await getLearningRepository()).courses()}
-          />
-        </>
-      )}
+      load={async () => {
+        const courses = await (await getLearningRepository()).courses();
+        if (courses.length === 1) redirect(`/learn/courses/${courses[0].id}`);
+        return <LmsCourseCatalog courses={courses} />;
+      }}
     />
   );
 }

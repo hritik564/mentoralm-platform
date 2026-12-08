@@ -4,7 +4,10 @@ import {
   validatePrivateContent,
 } from '../storage/private-files';
 import { StudentError } from './errors';
+import { readPrivateObject } from '../storage/object-storage';
 export async function readResourceFile(storageKey: string | null) {
+  if (storageKey?.startsWith('objects/'))
+    return readPrivateObject(storageKey, 25 * 1024 ** 2);
   const { handle, size } = await openPrivateFile(
     process.env.RESOURCE_FILES_ROOT,
     storageKey,

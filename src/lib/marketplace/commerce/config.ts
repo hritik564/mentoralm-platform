@@ -26,6 +26,7 @@ export function razorpayGateway() {
   const mode = platformEnvironment();
   if (
     mode === 'production' ||
+    mode === 'staging' ||
     !/^rzp_test_[A-Za-z0-9]+$/.test(keyId) ||
     keyId.length > 100 ||
     keySecret.length < 16 ||

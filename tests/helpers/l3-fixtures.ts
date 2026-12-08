@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type {
   PrismaClient,
   QuestionType,
@@ -6,6 +7,7 @@ export async function academicFixture(
   db: PrismaClient,
   userId: string,
   suffix: string,
+  options?: { historicalSchema: string },
 ) {
   const course = await db.course.create({
     data: {
@@ -20,14 +22,28 @@ export async function academicFixture(
     },
   });
   await db.enrollment.create({ data: { courseId: course.id, userId } });
-  const section = await db.section.create({
-    data: {
-      courseId: course.id,
-      title: 'Academic foundations',
-      position: 1,
-      published: true,
-    },
-  });
+  // A current Prisma client supplies the new array default during INSERT.
+  // Historical upgrade fixtures must seed only columns that existed at that baseline.
+  let section: { id: string };
+  if (options) {
+    if (!/^d4_[a-f0-9]{24}$/.test(options.historicalSchema))
+      throw Error('Invalid isolated fixture schema.');
+    section = { id: randomUUID() };
+    await db.$executeRawUnsafe(
+      `INSERT INTO "${options.historicalSchema}"."Section" (id,"courseId",title,position,published) VALUES ($1,$2,'Academic foundations',1,true)`,
+      section.id,
+      course.id,
+    );
+  } else
+    section = await db.section.create({
+      select: { id: true },
+      data: {
+        courseId: course.id,
+        title: 'Academic foundations',
+        position: 1,
+        published: true,
+      },
+    });
   const bank = await db.questionBank.create({
     data: { title: `Foundations ${suffix}` },
   });
@@ -167,6 +183,19 @@ export async function academicFixture(
     },
   });
   const batch = await db.batch.create({
+    select: {
+      id: true,
+      code: true,
+      name: true,
+      programId: true,
+      courseId: true,
+      startsAt: true,
+      endsAt: true,
+      status: true,
+      lmsAccessEnabled: true,
+      createdAt: true,
+      updatedAt: true,
+    },
     data: {
       code: `L3-${suffix.toUpperCase()}`,
       name: `Academic cohort ${suffix}`,

@@ -10,6 +10,7 @@ import {
   type DashboardCourses,
 } from '../dashboard/courses';
 import type { Resource, ResourceRegistry } from '../dashboard/resources';
+import { privateObjectStorageAvailable } from '../storage/object-storage';
 import {
   supportCategories,
   type SupportTicket,
@@ -113,7 +114,10 @@ export async function getResources(): Promise<{
   const targets: Record<string, string> = {};
   const resources: Resource[] = records.map((record) => {
     const deliverable = Boolean(
-      process.env.RESOURCE_FILES_ROOT && record.storageKey,
+      record.storageKey &&
+      (record.storageKey.startsWith('objects/')
+        ? privateObjectStorageAvailable()
+        : process.env.RESOURCE_FILES_ROOT),
     );
     if (deliverable) {
       targets[`preview-${record.id}`] =

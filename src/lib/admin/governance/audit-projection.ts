@@ -31,7 +31,22 @@ auditRegistry.PRODUCTION_FIRST_ADMIN_BOOTSTRAP.label =
 auditRegistry.PRODUCTION_FIRST_GOVERNOR_BOOTSTRAP.label =
   'First production Governor bootstrap';
 register(
-  ['BatchCreated', 'BatchUpdated', 'BatchInstructorChanged'],
+  [
+    'BatchCreated',
+    'BatchUpdated',
+    'BatchInstructorChanged',
+    'SchoolInvitationIssued',
+    'SchoolInvitationRevoked',
+    'SchoolRegistrationClosed',
+    'SchoolSponsorshipVerified',
+    'SchoolSponsorshipRevoked',
+    'SchoolConsentVerified',
+    'SchoolApplicationApproved',
+    'SchoolApplicationRejected',
+    'SchoolRegistrationSubmitted',
+    'SchoolRegistrationClaimed',
+    'SchoolRegistrationRenewed',
+  ],
   'Batches',
   'Batch',
 );

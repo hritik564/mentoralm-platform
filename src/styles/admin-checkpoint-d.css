@@ -1,0 +1,436 @@
+/* Checkpoint D visual alignment. Existing Admin actions and domain rules remain unchanged. */
+.admin-shell {
+  --product-card-radius: 20px;
+  --product-radius: 14px;
+  --product-shadow: 0 10px 28px rgb(18 49 83 / 8%);
+  font-family: var(--product-font);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.admin-shell[data-admin-theme='dark'] {
+  --product-shadow: 0 12px 30px rgb(0 0 0 / 20%);
+}
+
+.admin-shell .admin-content {
+  min-width: 0;
+  width: 100%;
+}
+
+.admin-shell .admin-content h1 {
+  font-size: clamp(30px, 2.15vw, 32px);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  font-weight: 700;
+}
+
+.admin-shell .admin-content h2 {
+  font-size: clamp(22px, 1.6vw, 24px);
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  font-weight: 680;
+}
+
+.admin-shell .admin-content h3 {
+  font-size: 19px;
+  line-height: 1.4;
+  font-weight: 650;
+}
+
+.admin-shell
+  .admin-content
+  :is(p, li, dt, dd, label, th, td, input, select, textarea) {
+  font-size: 16px;
+}
+
+.admin-shell
+  .admin-content
+  :is(.admin-muted, .admin-eyebrow, .learning-context-meta, .academic-eyebrow) {
+  font-size: 14px;
+}
+
+.admin-shell .admin-content .admin-pill {
+  font-size: 13px;
+}
+
+.admin-shell .admin-primary-navigation a,
+.admin-shell .admin-topbar-title {
+  font-size: 14px;
+}
+
+.admin-shell .admin-content :is(input, select, textarea),
+.admin-dialog :is(input, select, textarea) {
+  font-size: 15px;
+}
+
+.admin-shell
+  .admin-content
+  :is(.admin-button, .admin-danger-button, .admin-text-link) {
+  font-size: 15px;
+}
+
+.admin-shell .admin-stacked-sections,
+.admin-shell .course-workspace-sections {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.admin-shell .admin-stacked-section,
+.admin-shell .course-context-stack {
+  min-width: 0;
+  scroll-margin-top: 92px;
+}
+
+.admin-session-management-page {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.admin-session-sequence {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border: 1px solid var(--a-line);
+  border-radius: var(--product-card-radius);
+  background: var(--a-card);
+}
+
+.admin-session-sequence > :first-child,
+.admin-session-sequence > :last-child {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.admin-session-sequence > :last-child {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.admin-shell .admin-content :is(p, li, dt, dd, label, th, td) {
+  line-height: 1.55;
+}
+
+.admin-shell .admin-card,
+.admin-shell .academic-section,
+.admin-shell .program-directory-card,
+.admin-shell .program-directory-toolbar,
+.admin-shell .program-workspace-panel,
+.admin-shell .ops-queue-grid > :is(a, div),
+.admin-shell .marketplace-panel,
+.admin-shell .marketplace-summary-card,
+.admin-shell .learning-session-card {
+  border: 1px solid var(--a-line);
+  border-radius: var(--product-card-radius);
+  background: var(--a-card);
+  box-shadow: var(--product-shadow);
+}
+
+.admin-shell .admin-card,
+.admin-shell .academic-section {
+  padding: clamp(18px, 2vw, 26px);
+}
+
+.admin-shell .admin-card-heading {
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.admin-shell .admin-card-heading :is(h2, h3) {
+  color: var(--a-text);
+}
+
+.admin-shell :is(.program-directory-card, .program-workspace-panel) {
+  overflow: hidden;
+}
+
+.admin-shell .program-directory-card:hover,
+.admin-shell .ops-queue-grid > a:hover {
+  border-color: color-mix(in srgb, var(--a-accent) 38%, var(--a-line));
+  box-shadow: var(--product-shadow);
+}
+
+/* Compatibility adapter: existing Admin controls use these classes and keep their
+   existing handlers, native semantics, and form behavior while sharing ProductButton tokens. */
+.admin-shell :is(.admin-button, .admin-danger-button),
+.admin-dialog :is(.admin-button, .admin-danger-button) {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: var(--product-radius);
+  font: 650 14px/1.25 var(--product-font);
+  text-align: center;
+  text-decoration: none;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    transform 140ms ease;
+}
+
+.admin-shell .admin-button,
+.admin-dialog .admin-button {
+  color: #fff !important;
+  background: linear-gradient(110deg, #1760c6 0%, #087f9e 100%);
+  box-shadow:
+    0 5px 14px rgb(23 96 198 / 22%),
+    inset 0 1px rgb(255 255 255 / 30%);
+}
+
+.admin-shell .admin-button.secondary,
+.admin-dialog .admin-button.secondary {
+  color: #1457aa !important;
+  background: #eaf3ff;
+  border-color: #d4e6fc;
+  box-shadow: none;
+}
+
+.admin-shell .admin-button.quiet,
+.admin-dialog .admin-button.quiet {
+  color: #1457aa !important;
+  background: #eaf3ff;
+  border-color: #d4e6fc;
+  box-shadow: none;
+}
+
+.admin-shell .admin-danger-button,
+.admin-dialog .admin-danger-button {
+  color: #fff !important;
+  background: linear-gradient(110deg, #e75a64, #c9364c);
+  border-color: transparent;
+  box-shadow: 0 5px 14px rgb(199 54 76 / 20%);
+}
+
+.admin-shell :is(.admin-button, .admin-danger-button):hover:not(:disabled),
+.admin-dialog :is(.admin-button, .admin-danger-button):hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: var(--product-shadow);
+}
+
+.admin-shell[data-admin-theme='dark'] .admin-button.secondary,
+.admin-shell[data-admin-theme='dark'] .admin-button.quiet,
+.admin-dialog[data-admin-theme='dark'] .admin-button.secondary,
+.admin-dialog[data-admin-theme='dark'] .admin-button.quiet {
+  color: #b8e8ff !important;
+  background: #203b59;
+  border-color: #385878;
+}
+
+.admin-shell :is(.admin-button, .admin-danger-button):disabled,
+.admin-dialog :is(.admin-button, .admin-danger-button):disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.admin-shell .admin-icon-button {
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--a-line);
+  border-radius: var(--product-radius);
+  background: var(--a-card);
+  color: var(--a-text);
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    transform 140ms ease;
+}
+
+.admin-shell .admin-icon-button:hover {
+  border-color: color-mix(in srgb, var(--a-accent) 42%, var(--a-line));
+  transform: translateY(-1px);
+}
+
+.admin-shell
+  :is(input:not([type='checkbox']):not([type='radio']), select, textarea),
+.admin-dialog
+  :is(input:not([type='checkbox']):not([type='radio']), select, textarea) {
+  min-height: 44px;
+  border-radius: 10px;
+  border-color: var(--a-line);
+  font: 450 14px/1.45 var(--product-font);
+}
+
+.admin-shell textarea,
+.admin-dialog textarea {
+  min-height: 100px;
+  padding-block: 11px;
+}
+
+.admin-shell .admin-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  border-radius: 0 0 var(--product-card-radius) var(--product-card-radius);
+}
+
+.admin-shell table {
+  min-width: 620px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.admin-shell :is(th, td) {
+  padding: 13px 15px;
+  border-color: var(--a-line);
+  vertical-align: middle;
+}
+
+.admin-shell th {
+  color: var(--a-muted);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+
+.admin-shell
+  :is(.academic-toolbar, .admin-filters, .program-directory-toolbar) {
+  gap: 12px;
+  border-radius: 16px;
+}
+
+.admin-shell .ops-queue-grid > :is(a, div) {
+  min-height: 116px;
+  padding: 20px;
+  transition:
+    border-color 140ms ease,
+    transform 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.admin-shell .ops-queue-grid strong {
+  font-size: 28px;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+
+.admin-shell :is(.academic-field > label, .admin-filters label) {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--a-text);
+}
+
+.admin-shell .admin-state,
+.admin-shell [role='alert'] {
+  overflow-wrap: anywhere;
+}
+
+.admin-shell .is-empty {
+  color: #42536a;
+}
+
+.admin-shell[data-admin-theme='dark'] .is-empty {
+  color: var(--a-muted);
+}
+
+.admin-shell .program-edit-action {
+  color: #1558ae;
+}
+
+.admin-shell[data-admin-theme='dark'] .program-edit-action {
+  color: #24d5f3;
+}
+
+.admin-shell .marketplace-admin-context {
+  color: #4b5e76;
+}
+
+.admin-shell[data-admin-theme='dark'] .marketplace-admin-context {
+  color: var(--a-muted);
+}
+
+.admin-shell .marketplace-status-tabs button[aria-pressed='true'] {
+  color: #1558ae;
+}
+
+.admin-shell[data-admin-theme='dark']
+  .marketplace-status-tabs
+  button[aria-pressed='true'] {
+  color: #24d5f3;
+}
+
+.admin-shell :focus-visible,
+.admin-dialog :focus-visible {
+  outline: 3px solid var(--product-focus);
+  outline-offset: 3px;
+}
+
+@media (max-width: 1024px) {
+  .admin-shell .admin-content {
+    padding-inline: clamp(18px, 3vw, 30px);
+  }
+
+  .admin-shell .admin-summary-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .admin-shell .admin-content {
+    padding: 20px 16px 36px;
+  }
+
+  .admin-shell .admin-card,
+  .admin-shell .academic-section {
+    padding: 17px;
+    border-radius: 17px;
+  }
+
+  .admin-shell .admin-summary-metrics {
+    gap: 11px;
+  }
+
+  .admin-shell .admin-summary-metric {
+    min-height: 116px;
+    padding: 14px;
+  }
+
+  .admin-shell .admin-page-heading {
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  .admin-session-sequence {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .admin-session-sequence > :last-child {
+    justify-content: flex-start;
+  }
+
+  .admin-shell :is(.admin-page-heading, .academic-section > header) {
+    min-width: 0;
+  }
+
+  .admin-shell .academic-actions,
+  .admin-shell .program-card-actions {
+    flex-wrap: wrap;
+  }
+
+  .admin-shell .admin-button,
+  .admin-dialog .admin-button {
+    min-height: 42px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-shell *,
+  .admin-dialog * {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

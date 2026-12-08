@@ -47,6 +47,12 @@ enum MessageActor {
 }
 
 model User {
+  schoolInvitations      SchoolRegistrationInvitation[]   @relation("SchoolInvitationCreator")
+  schoolSponsorships     SchoolSponsorshipAuthorization[] @relation("SchoolSponsorApprover")
+  schoolApplications     SchoolRegistrationApplication[]  @relation("SchoolApplicant")
+  schoolConsents         SchoolRegistrationApplication[]  @relation("SchoolConsentVerifier")
+  schoolReviews          SchoolRegistrationApplication[]  @relation("SchoolReviewer")
+
   id                        String                        @id @default(cuid())
   clerkUserId               String                        @unique
   marketplaceLearner        MarketplaceLearnerIdentity?
@@ -113,14 +119,18 @@ model StudentProfile {
 }
 
 model Program {
-  id        String     @id @default(cuid())
-  title     String
-  batches   Batch[]
-  courses   Course[]
-  resources Resource[]
+  id            String     @id @default(cuid())
+  title         String
+  description   String?    @db.Text
+  thumbnailPath String?
+  batches       Batch[]
+  courses       Course[]
+  resources     Resource[]
 }
 
 model Course {
+  schoolInvitations SchoolRegistrationInvitation[]
+
   id                        String                @id @default(cuid())
   title                     String
   description               String
@@ -161,6 +171,8 @@ model CourseView {
 }
 
 model Enrollment {
+  schoolApplications SchoolRegistrationApplication[]
+
   id          String           @id @default(cuid())
   userId      String
   courseId    String
@@ -293,9 +305,16 @@ enum LessonFormat {
 }
 
 model Batch {
+  schoolInvitations  SchoolRegistrationInvitation[]
+  schoolSponsorships SchoolSponsorshipAuthorization[]
+
+  schoolName            String?
+  timezone              String?
+  managementRevision    String?                @db.Uuid
   id                    String                 @id @default(cuid())
   code                  String                 @unique
   name                  String
+  description           String?                @db.Text
   programId             String?
   program               Program?               @relation(fields: [programId], references: [id], onDelete: Restrict)
   courseId              String?
@@ -314,6 +333,7 @@ model Batch {
 
   @@index([programId])
   @@index([courseId])
+  @@index([courseId, status, id])
   @@index([status, startsAt])
 }
 
@@ -349,14 +369,16 @@ model BatchInstructor {
 }
 
 model Section {
-  id          String         @id @default(cuid())
-  courseId    String
-  course      Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  title       String
-  description String?
-  position    Int
-  published   Boolean        @default(false)
-  items       LearningItem[]
+  id            String         @id @default(cuid())
+  courseId      String
+  course        Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title         String
+  description   String?
+  position      Int
+  published     Boolean        @default(false)
+  items         LearningItem[]
+  batchSessions BatchSession[]
+  objectives    String[]       @default([])
 
   @@unique([courseId, position])
 }
@@ -670,27 +692,33 @@ model AssignmentReview {
 }
 
 model BatchSession {
-  id               String             @id @default(cuid())
-  batchId          String
-  batch            Batch              @relation(fields: [batchId], references: [id], onDelete: Restrict)
-  title            String
-  startsAt         DateTime           @db.Timestamptz(6)
-  endsAt           DateTime           @db.Timestamptz(6)
-  courseId         String?
-  course           Course?            @relation(fields: [courseId], references: [id], onDelete: Restrict)
-  itemId           String?
-  item             LearningItem?      @relation(fields: [itemId], references: [id], onDelete: Restrict)
-  status           SessionStatus      @default(SCHEDULED)
-  locationLabel    String?
-  externalTargetId String?
-  attendance       AttendanceRecord[]
+  id                String             @id @default(cuid())
+  batchId           String
+  batch             Batch              @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  title             String
+  startsAt          DateTime           @db.Timestamptz(6)
+  endsAt            DateTime           @db.Timestamptz(6)
+  courseId          String?
+  course            Course?            @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  itemId            String?
+  item              LearningItem?      @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  sectionId         String?
+  curriculumSession Section?           @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  status            SessionStatus      @default(SCHEDULED)
+  completedAt       DateTime?          @db.Timestamptz(6)
+  locationLabel     String?
+  externalTargetId  String?
+  attendance        AttendanceRecord[]
 
   instructorId String?
-  instructor   User?                  @relation("SessionInstructor", fields: [instructorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  instructor   User?                   @relation("SessionInstructor", fields: [instructorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   recording    BatchSessionRecording?
+  liveAccess   BatchSessionLiveAccess?
 
+  @@unique([batchId, sectionId])
   @@index([instructorId])
   @@index([batchId, startsAt])
+  @@index([sectionId])
 }
 
 model AttendanceRecord {
@@ -1333,4 +1361,107 @@ model MarketplaceDelivery {
   @@index([status, lastAttemptAt])
   @@index([enrollmentId])
   @@index([courseId])
+}
+
+// Private meeting access and request provenance; BatchSession stays the schedule authority.
+model BatchSessionLiveAccess {
+  sessionId         String       @id
+  session           BatchSession @relation(fields: [sessionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  requestId         String       @unique @db.Uuid
+  fingerprint       String       @unique
+  providerWebinarId String?      @unique
+  revision          String       @db.Uuid
+  timezone          String
+  meetingUrl        String?
+  publishedAt       DateTime?    @db.Timestamptz(6)
+  createdAt         DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime     @updatedAt @db.Timestamptz(6)
+
+  @@index([publishedAt])
+}
+
+// School registration is a manual academic admission workflow, never commercial ownership.
+model SchoolSponsorshipAuthorization {
+  id                String                          @id @default(cuid())
+  batchId           String
+  batch             Batch                           @relation(fields: [batchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  approvedById      String
+  approvedBy        User                            @relation("SchoolSponsorApprover", fields: [approvedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  externalReference String                          @unique
+  policyVersion     String
+  maxSeats          Int
+  expiresAt         DateTime                        @db.Timestamptz(6)
+  revokedAt         DateTime?                       @db.Timestamptz(6)
+  revision          String                          @default(uuid()) @db.Uuid
+  createdAt         DateTime                        @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime                        @updatedAt @db.Timestamptz(6)
+  applications      SchoolRegistrationApplication[]
+  invitations       SchoolRegistrationInvitation[]
+
+  @@unique([id, batchId])
+  @@index([batchId, expiresAt])
+}
+
+model SchoolRegistrationInvitation {
+  id               String                          @id @default(cuid())
+  batchId          String
+  batch            Batch                           @relation(fields: [batchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  courseId         String
+  course           Course                          @relation(fields: [courseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  creatorId        String
+  creator          User                            @relation("SchoolInvitationCreator", fields: [creatorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  tokenDigest      String                          @unique
+  policyVersion    String
+  sponsorshipId    String?
+  sponsorship      SchoolSponsorshipAuthorization? @relation(fields: [sponsorshipId, batchId], references: [id, batchId], onDelete: Restrict, onUpdate: Restrict)
+  maxRegistrations Int
+  usedCount        Int                             @default(0)
+  expiresAt        DateTime                        @db.Timestamptz(6)
+  revokedAt        DateTime?                       @db.Timestamptz(6)
+  createdAt        DateTime                        @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime                        @updatedAt @db.Timestamptz(6)
+  applications     SchoolRegistrationApplication[]
+
+  @@unique([id, batchId])
+  @@index([batchId, createdAt, id])
+}
+
+model SchoolRegistrationApplication {
+  id                   String                          @id @default(cuid())
+  publicRef            String                          @unique @default(uuid()) @db.Uuid
+  invitationId         String
+  batchId              String
+  invitation           SchoolRegistrationInvitation    @relation(fields: [invitationId, batchId], references: [id, batchId], onDelete: Restrict, onUpdate: Restrict)
+  claimedAt            DateTime?                       @db.Timestamptz(6)
+  browserDigest        String                          @unique
+  userId               String?
+  user                 User?                           @relation("SchoolApplicant", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  state                String                          @default("INVITED")
+  revision             String                          @default(uuid()) @db.Uuid
+  acknowledgedVersion  String?
+  submittedAt          DateTime?                       @db.Timestamptz(6)
+  consentReference     String?
+  consentKind          String?
+  consentVerifiedAt    DateTime?                       @db.Timestamptz(6)
+  consentVerifiedById  String?
+  consentVerifiedBy    User?                           @relation("SchoolConsentVerifier", fields: [consentVerifiedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  consentBoundUserId   String?
+  reviewerId           String?
+  reviewer             User?                           @relation("SchoolReviewer", fields: [reviewerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reviewedAt           DateTime?                       @db.Timestamptz(6)
+  sponsorshipId        String?
+  sponsorship          SchoolSponsorshipAuthorization? @relation(fields: [sponsorshipId, batchId], references: [id, batchId], onDelete: Restrict, onUpdate: Restrict)
+  enrollmentId         String?
+  enrollment           Enrollment?                     @relation(fields: [enrollmentId], references: [id], onDelete: SetNull, onUpdate: Restrict)
+  enrollmentProvenance String?
+  membershipProvenance String?
+  createdAt            DateTime                        @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime                        @updatedAt @db.Timestamptz(6)
+
+  @@unique([batchId, userId])
+  @@index([invitationId, state])
+  @@index([batchId, state, createdAt, id])
+  @@index([userId])
+  @@index([enrollmentId])
+  @@index([sponsorshipId, state])
 }

@@ -14,6 +14,7 @@ import {
   sectionInput,
   itemInput,
   orderInput,
+  courseWorkspaceInput,
 } from './validation';
 import {
   validatePublishedCourse,
@@ -21,6 +22,7 @@ import {
   validatePublishedItem,
 } from './publication';
 import { StudentError } from '../../student/errors';
+import { adminId } from '../handles';
 async function nextPosition(
   tx: TX,
   kind: 'section' | 'item',
@@ -41,18 +43,109 @@ async function nextPosition(
   return next;
 }
 export class AcademicStructure extends AcademicCatalog {
+  async createCourseWorkspace(input: unknown) {
+    const data = parseInput(courseWorkspaceInput, input);
+    if (data.course.published) throw new StudentError('INVALID_INPUT');
+    return this.write('CourseSaved', async (tx) => {
+      if (
+        data.course.programId &&
+        !(await tx.program.findUnique({ where: { id: data.course.programId } }))
+      )
+        throw new StudentError('NOT_FOUND');
+      const course = await tx.course.create({ data: data.course });
+      const sessions: {
+        id: string;
+        pdfs: { id: string; fileName: string }[];
+      }[] = [];
+      for (const [sectionIndex, session] of data.sessions.entries()) {
+        const section = await tx.section.create({
+          data: {
+            courseId: course.id,
+            title: session.title,
+            description: session.description,
+            position: sectionIndex + 1,
+            published: false,
+          },
+        });
+        const pdfs: { id: string; fileName: string }[] = [];
+        for (const [pdfIndex, fileName] of session.pdfs.entries()) {
+          const item = await tx.learningItem.create({
+            data: {
+              sectionId: section.id,
+              title:
+                fileName.replace(/\.pdf$/i, '').slice(0, 160) || 'PDF resource',
+              type: 'RESOURCE',
+              position: pdfIndex + 1,
+              required: false,
+              published: false,
+            },
+          });
+          await tx.learningResource.create({
+            data: {
+              itemId: item.id,
+              description: null,
+              mimeType: 'application/pdf',
+              fileName,
+              downloadAllowed: true,
+            },
+          });
+          pdfs.push({ id: item.id, fileName });
+        }
+        sessions.push({ id: section.id, pdfs });
+      }
+      return {
+        value: { courseId: course.id, sessions },
+        targetId: course.id,
+        details: {
+          created: true,
+          titleChanged: false,
+          metadataChanged: true,
+          publishedBefore: false,
+          publishedAfter: false,
+          curriculumSessions: sessions.length,
+          pdfResources: sessions.reduce(
+            (count, session) => count + session.pdfs.length,
+            0,
+          ),
+          wizard: true,
+        },
+      };
+    });
+  }
   async saveProgram(id: string | null, input: unknown) {
     const c = parseInput(programInput, input);
     return this.write('ProgramSaved', async (tx) => {
+      const { courseRefs = [], ...data } = c;
+      if (id && courseRefs.length) throw new StudentError('CONFLICT');
       const old = id ? await tx.program.findUnique({ where: { id } }) : null;
       if (id && !old) throw new StudentError('NOT_FOUND');
       const row = id
-        ? await tx.program.update({ where: { id }, data: c })
-        : await tx.program.create({ data: c });
+        ? await tx.program.update({ where: { id }, data })
+        : await tx.program.create({ data });
+      if (courseRefs.length) {
+        const courseIds = courseRefs.map((ref) => adminId('course', ref));
+        const eligible = await tx.course.findMany({
+          where: { id: { in: courseIds }, programId: null },
+          select: { id: true },
+        });
+        if (eligible.length !== courseIds.length)
+          throw new StudentError('CONFLICT');
+        const claimed = await tx.course.updateMany({
+          where: { id: { in: courseIds }, programId: null },
+          data: { programId: row.id },
+        });
+        if (claimed.count !== courseIds.length)
+          throw new StudentError('CONFLICT');
+      }
       return {
         value: row.id,
         targetId: row.id,
-        details: { before: old?.title || null, after: row.title },
+        details: {
+          before: old?.title || null,
+          after: row.title,
+          coursesAttached: courseRefs.length,
+          metadataChanged: true,
+        },
       };
     });
   }
@@ -147,6 +240,17 @@ export class AcademicStructure extends AcademicCatalog {
       await sectionContext(tx, courseId, sectionId);
       const old = id ? await itemContext(tx, courseId, sectionId, id) : null;
       if (old && old.type !== c.type) throw new StudentError('CONFLICT');
+      if (c.type === 'QUIZ') {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`session-quiz:${sectionId}`},0))::text`;
+        if (
+          !old &&
+          (await tx.learningItem.findFirst({
+            where: { sectionId, type: 'QUIZ' },
+            select: { id: true },
+          }))
+        )
+          throw new StudentError('CONFLICT');
+      }
       if (
         old &&
         old.required !== c.required &&

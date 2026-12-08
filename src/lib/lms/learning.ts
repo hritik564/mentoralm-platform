@@ -19,6 +19,7 @@ import {
   openPrivateFile,
   validatePrivateContent,
 } from '../storage/private-files';
+import { privateObjectStorageAvailable } from '../storage/object-storage';
 type DB = Prisma.TransactionClient;
 type Actor = { id: string; role: 'STUDENT' | 'ADMIN' | 'INSTRUCTOR' };
 const idPattern = /^[a-zA-Z0-9_-]{1,100}$/;
@@ -186,9 +187,10 @@ export class LearningRepository {
       downloadAllowed: record.downloadAllowed,
     };
   }
-  async resources(courseId?: string) {
+  async resources(courseId?: string, sectionId?: string) {
     await this.entitled();
     if (courseId) validId(courseId);
+    if (sectionId) validId(sectionId);
     const records = await this.db.learningResource.findMany({
       where: {
         item: {
@@ -197,6 +199,7 @@ export class LearningRepository {
           section: {
             published: true,
             ...(courseId ? { courseId } : {}),
+            ...(sectionId ? { id: sectionId } : {}),
             course: courseAccessWhere(this.actor.id),
           },
         },
@@ -204,6 +207,7 @@ export class LearningRepository {
       select: {
         itemId: true,
         description: true,
+        fileName: true,
         mimeType: true,
         downloadAllowed: true,
         storageKey: true,
@@ -212,6 +216,7 @@ export class LearningRepository {
             title: true,
             section: {
               select: {
+                id: true,
                 title: true,
                 course: { select: { id: true, title: true } },
               },
@@ -228,14 +233,21 @@ export class LearningRepository {
     });
     return records.map((r) => ({
       id: r.itemId,
+      sectionId: r.item.section.id,
       title: r.item.title,
       description: r.description,
       courseId: r.item.section.course.id,
       course: r.item.section.course.title,
       section: r.item.section.title,
+      fileName: r.fileName,
       mimeType: r.mimeType,
       downloadAllowed: r.downloadAllowed,
-      available: Boolean(process.env.LMS_FILES_ROOT && r.storageKey),
+      available: Boolean(
+        r.storageKey &&
+        (r.storageKey.startsWith('objects/')
+          ? privateObjectStorageAvailable()
+          : process.env.LMS_FILES_ROOT),
+      ),
     }));
   }
   async resourceMedia(courseId: string, itemId: string) {

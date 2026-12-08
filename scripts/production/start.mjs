@@ -6,7 +6,7 @@ import { validateEnvironment } from '../../src/lib/production/config-runtime.mjs
 import { publicConfigurationHash } from '../../src/lib/production/public-config.mjs';
 try {
   // Production must not import local secrets/fixtures into its startup environment.
-  if (process.env.MENTORALM_ENV === 'production') {
+  if (['production', 'staging'].includes(process.env.MENTORALM_ENV || '')) {
     if (
       [
         '.env.local',

@@ -125,4 +125,34 @@ export const migrationManifest = [
     checksum:
       'cc47eba37a962c018efe8d56d703b54d127dd1b95d34853058745d753f5cc827',
   },
+  {
+    name: '20261203120000_guided_live_classes',
+    checksum:
+      'fefdea44071dbb1f7a656ed32d21aa80a0c16bc2c44d30ad0f48830f891b8d51',
+  },
+  {
+    name: '20261203160000_guided_school_batches',
+    checksum:
+      'be2747bc3fa099cae74da4b268068e5367046426aef603280810b49375cf3d34',
+  },
+  {
+    name: '20261203190000_school_registration',
+    checksum:
+      'aba4000d3ec8ca70b3da709853cacfca4eb15d8e7f1f4bdc1c4c577ea3d061ae',
+  },
+  {
+    name: '20261205120000_webinar_provider_mapping',
+    checksum:
+      '5fd13d38e2fd41229986f397a0a07b7daa9098fd890b019a6424ffadca925638',
+  },
+  {
+    name: '20261207120000_admin2_program_metadata',
+    checksum:
+      '1df067b2226ca96d61aaf4e444e8ef23d4fbc6490a1059277707be68978db35b',
+  },
+  {
+    name: '20261207150000_admin2_phase1_batch_sessions',
+    checksum:
+      '4270d4d72bb16a7d6292cc1572fdb61d5554fd851260943400e0e67f5b22f469',
+  },
 ] as const;

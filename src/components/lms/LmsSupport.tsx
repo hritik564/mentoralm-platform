@@ -19,6 +19,7 @@ import {
   LmsStatusBadge,
 } from './LmsPrimitives';
 import { lmsAccountRequest } from './account-client';
+import { ProductButton } from '@/components/ui/ProductButton';
 function TicketStatus({ ticket }: { ticket: SupportTicket }) {
   const tone =
     ticket.status === 'resolved'
@@ -44,16 +45,15 @@ export function LmsSupport({ tickets }: { tickets: readonly SupportTicket[] }) {
   return (
     <>
       <LmsPageHeader
-        title="Support"
-        description="Ask for help and follow your conversations with MentoraLM."
+        title="Help Center"
+        description="Raise a ticket and follow your support requests."
       >
-        <button
-          type="button"
-          className="lms-action"
+        <ProductButton
           onClick={() => setCreating(true)}
+          startIcon={<span aria-hidden="true">＋</span>}
         >
-          Create ticket +
-        </button>
+          Raise a Ticket
+        </ProductButton>
       </LmsPageHeader>
       {tickets.length ? (
         <ul
@@ -95,8 +95,8 @@ export function LmsSupport({ tickets }: { tickets: readonly SupportTicket[] }) {
         </ul>
       ) : (
         <LmsEmptyState
-          title="No support tickets yet"
-          description="Create a ticket when you need help. Your requests and conversations will appear here."
+          title="No requests yet"
+          description="Your support requests will appear here."
         />
       )}
       {creating && <TicketComposer onClose={() => setCreating(false)} />}
@@ -209,16 +209,12 @@ export function TicketComposer({
         </p>
         <p role="status">{notice}</p>
         <div className="lms-account-actions">
-          <button className="lms-action" type="submit" disabled={busy}>
+          <ProductButton type="submit" loading={busy}>
             {busy ? 'Sending…' : 'Submit ticket'}
-          </button>
-          <button
-            className="lms-secondary-action"
-            type="button"
-            onClick={onClose}
-          >
+          </ProductButton>
+          <ProductButton variant="outline" type="button" onClick={onClose}>
             Cancel
-          </button>
+          </ProductButton>
         </div>
       </form>
     </DashboardDialog>
@@ -293,13 +289,13 @@ export function LmsTicketConversation({ ticket }: { ticket: SupportTicket }) {
               <p className="lms-muted">
                 Do not include passwords or payment details.
               </p>
-              <button
-                className="lms-action"
+              <ProductButton
                 type="submit"
-                disabled={busy || !reply.trim()}
+                loading={busy}
+                disabled={!reply.trim()}
               >
                 {busy ? 'Sending…' : 'Send reply'}
-              </button>
+              </ProductButton>
               <p role="status">{notice}</p>
             </form>
           ) : (

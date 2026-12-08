@@ -1,0 +1,13 @@
+# Copy this deployment overlay into the root .replit of a dedicated staging Repl.
+# Never replace the approved root/Production deployment configuration.
+modules = ["nodejs-22"]
+
+[deployment]
+deploymentTarget = "cloudrun" # Replit Autoscale; scales to zero while idle.
+build = ["sh", "-c", "npm ci --include=dev && npm run build:staging"]
+run = ["sh", "-c", "node scripts/staging/start.mjs"]
+ignorePorts = false
+
+[[ports]]
+localPort = 3000
+externalPort = 80

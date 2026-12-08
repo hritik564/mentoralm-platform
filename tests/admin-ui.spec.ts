@@ -18,12 +18,19 @@ const output = resolve(
 );
 const origin = 'http://127.0.0.1:3191';
 const primaryLabels = [
-  'Overview',
-  'Marketplace',
-  'Learning',
+  'Dashboard',
+  'Programs',
+  'Courses',
+  'Batches',
+  'Live Classes',
+  'Assignments',
+  'Assessments',
   'Students',
-  'People',
-  'Inbox',
+  'Instructors',
+  'Marketplace',
+  'Communications',
+  'Support',
+  'Users & Permissions',
   'Settings',
 ];
 const screenshots: {
@@ -71,6 +78,8 @@ test.beforeAll(async () => {
       'admin-operational.css',
       'admin-workspaces.css',
       'admin-learning.css',
+      'admin-programs.css',
+      'admin-premium.css',
       'admin-marketplace.css',
     ].map((name) => readFile(join(repoRoot, 'src/styles', name), 'utf8')),
   );
@@ -143,6 +152,15 @@ async function setup(
         status: 405,
         contentType: 'application/json',
         body: JSON.stringify({ error: 'Offline fixture is read-only.' }),
+      });
+      return;
+    }
+    if (url.pathname === '/brand/mentoralm-logo.jpeg') {
+      await route.fulfill({
+        contentType: 'image/jpeg',
+        body: await readFile(
+          join(repoRoot, 'public/brand/mentoralm-logo.jpeg'),
+        ),
       });
       return;
     }
@@ -272,7 +290,7 @@ async function capture(
   });
 }
 
-test('seven primary destinations and existing creation/navigation workflows', async ({
+test('grouped Admin navigation and existing creation/navigation workflows', async ({
   page,
 }) => {
   await setup(page);
@@ -280,14 +298,25 @@ test('seven primary destinations and existing creation/navigation workflows', as
   await ready(page);
   await expect(primaryNav(page).getByRole('link')).toHaveText(primaryLabels);
   await expect(primaryNav(page).locator('[aria-current="page"]')).toHaveText(
-    'Overview',
+    'Dashboard',
   );
+  const programsIcon = await primaryNav(page)
+      .getByRole('link', { name: 'Programs', exact: true })
+      .locator('svg path')
+      .getAttribute('d'),
+    coursesIcon = await primaryNav(page)
+      .getByRole('link', { name: 'Courses', exact: true })
+      .locator('svg path')
+      .getAttribute('d');
+  expect(programsIcon).not.toBe(coursesIcon);
+  await expect(
+    page.getByRole('button', { name: 'Open Admin navigation' }),
+  ).toBeHidden();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Morgan');
   for (const [label, href] of [
+    ['Create Program', '/admin/programs?create=program'],
     ['Create Course', '/admin/courses?create=course'],
     ['Create Batch', '/admin/batches?create=batch'],
-    ['Schedule Class', '/admin/learning/classes'],
-    ['Publish Recording', '/admin/learning/recordings'],
   ])
     await expect(
       page
@@ -295,6 +324,50 @@ test('seven primary destinations and existing creation/navigation workflows', as
         .getByRole('link', { name: new RegExp(label, 'i') })
         .first(),
     ).toHaveAttribute('href', href);
+  await expect(
+    page.getByRole('region', { name: 'Quick actions' }).getByRole('link'),
+  ).toHaveText(['Create Program', 'Create Course', 'Create Batch']);
+  await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+  await expect(page.locator('.admin-shell')).toHaveAttribute(
+    'data-sidebar-collapsed',
+    'true',
+  );
+  expect(
+    await page.evaluate(() =>
+      localStorage.getItem('mentoralm-admin-sidebar-collapsed'),
+    ),
+  ).toBe('true');
+  await expect(
+    primaryNav(page).getByRole('link', { name: 'Dashboard' }),
+  ).toHaveAttribute('title', 'Dashboard');
+  await expect(
+    primaryNav(page)
+      .getByRole('link', { name: 'Programs', exact: true })
+      .locator('svg path'),
+  ).toHaveAttribute('d', programsIcon!);
+  await expect(
+    primaryNav(page)
+      .getByRole('link', { name: 'Courses', exact: true })
+      .locator('svg path'),
+  ).toHaveAttribute('d', coursesIcon!);
+  await page.getByRole('button', { name: 'Expand sidebar' }).click();
+  await expect(page.locator('.admin-shell')).toHaveAttribute(
+    'data-sidebar-collapsed',
+    'false',
+  );
+  await page
+    .getByRole('link', { name: /Create Program/i })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/admin\/programs\?create=program$/);
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Program Details' }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.goto('/admin');
+  await ready(page);
   await page
     .getByRole('link', { name: /Create Course/i })
     .first()
@@ -309,14 +382,12 @@ test('seven primary destinations and existing creation/navigation workflows', as
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page).toHaveURL(/\/admin\/courses$/);
-  await page
-    .getByRole('group', { name: 'Detail sections', exact: true })
-    .getByRole('button', { name: 'Programs', exact: true })
-    .click();
-  await page
-    .getByRole('group', { name: 'Detail sections', exact: true })
-    .getByRole('button', { name: 'Courses', exact: true })
-    .click();
+  await expect(
+    page.getByRole('link', {
+      name: 'Open guided Programs workspace →',
+      exact: true,
+    }),
+  ).toHaveAttribute('href', '/admin/programs');
   await ready(page);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   // Same-document navigation preserves the mounted component, matching a
@@ -360,7 +431,7 @@ test('seven primary destinations and existing creation/navigation workflows', as
   await expect(page).toHaveURL(/\/admin\/batches$/);
 });
 
-test('Batch Live Sessions deep links and browser history preserve the selected section', async ({
+test('Batch Live Sessions remain available in the stacked Batch workspace', async ({
   page,
 }) => {
   await setup(page);
@@ -373,84 +444,107 @@ test('Batch Live Sessions deep links and browser history preserve the selected s
       exact: true,
     }),
   ).toBeVisible();
-  const sections = page.getByRole('group', {
-    name: 'Detail sections',
-    exact: true,
-  });
-  const liveSessions = sections.getByRole('button', {
-    name: 'Live Sessions',
-    exact: true,
-  });
-  const overview = sections.getByRole('button', {
-    name: 'Overview',
-    exact: true,
-  });
-  await expect(liveSessions).toHaveAttribute('aria-pressed', 'true');
   await expect(
     page.getByRole('heading', {
       name: 'Introduction to applied AI',
       exact: true,
     }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Batch overview', exact: true }),
   ).toBeVisible();
   await capture(page, '1440-batch-live-sessions-deeplink-light', 'light');
-  await overview.click();
-  await expect(page).toHaveURL(
-    /\/admin\/batches\/fixture_batch_1\?tab=overview$/,
-  );
-  await expect(overview).toHaveAttribute('aria-pressed', 'true');
-  await expect(liveSessions).toHaveAttribute('aria-pressed', 'false');
-  await expect(
-    page.getByRole('heading', { name: 'Batch overview', exact: true }),
-  ).toBeVisible();
-  await page.goBack();
-  await expect(page).toHaveURL(
-    /\/admin\/batches\/fixture_batch_1\?tab=sessions$/,
-  );
-  await expect(liveSessions).toHaveAttribute('aria-pressed', 'true');
-  await expect(overview).toHaveAttribute('aria-pressed', 'false');
-  await expect(
-    page.getByRole('heading', {
-      name: 'Introduction to applied AI',
-      exact: true,
-    }),
-  ).toBeVisible();
-  await page.goForward();
-  await expect(page).toHaveURL(
-    /\/admin\/batches\/fixture_batch_1\?tab=overview$/,
-  );
-  await expect(overview).toHaveAttribute('aria-pressed', 'true');
-  await expect(
-    page.getByRole('heading', { name: 'Batch overview', exact: true }),
-  ).toBeVisible();
   expect(safety.get(page)!.api).toContain('/api/admin/batches/fixture_batch_1');
 });
 
-test('Batch section query values select the matching existing section', async ({
+test('Batch sections remain available when legacy section query values are present', async ({
   page,
 }) => {
   await setup(page);
-  for (const [query, label, heading] of [
-    ['overview', 'Overview', 'Batch overview'],
-    ['students', 'Students', 'Batch students'],
-    ['instructors', 'Instructors', 'Assigned instructors'],
-    ['courses', 'Courses', 'Learning scope'],
-    ['sessions', 'Live Sessions', 'Live Sessions'],
-    ['unrecognized', 'Overview', 'Batch overview'],
-  ]) {
-    await page.goto(`/admin/batches/fixture_batch_1?tab=${query}`);
-    await ready(page);
-    await expect(
-      page
-        .getByRole('group', { name: 'Detail sections', exact: true })
-        .getByRole('button', { name: label, exact: true }),
-    ).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('/admin/batches/fixture_batch_1?tab=sessions');
+  await ready(page);
+  for (const heading of [
+    'Batch overview',
+    'Batch students',
+    'Assigned instructors',
+    'Learning scope',
+    'Live Sessions',
+  ])
     await expect(
       page.getByRole('heading', { name: heading, exact: true }),
     ).toBeVisible();
-  }
+  expect(safety.get(page)!.api).toContain('/api/admin/batches/fixture_batch_1');
 });
 
-test('Learning exposes four primary areas, three creation actions and compact attention', async ({
+test('Programs directory opens the three-step wizard with optional metadata and eligible Courses', async ({
+  page,
+}) => {
+  await setup(page);
+  await page.goto('/admin/programs');
+  await ready(page);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Programs', exact: true }),
+  ).toBeVisible();
+  const card = page.locator('.program-directory-card');
+  await expect(card).toContainText('Career Development');
+  await expect(card).toContainText('1 Course');
+  await expect(
+    card.getByRole('link', { name: 'Manage Program' }),
+  ).toHaveAttribute('href', '/admin/programs/fixture_program_1');
+  await page.getByRole('button', { name: 'Create Program' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Create Program' });
+  await expect(dialog.getByText('STEP 1 OF 3')).toBeVisible();
+  await dialog.getByRole('button', { name: /Continue to Courses/ }).click();
+  await expect(dialog.getByRole('alert')).toContainText(
+    'Enter a Program name to continue.',
+  );
+  await dialog
+    .getByRole('textbox', { name: 'Program name' })
+    .fill('AI for YoungMinds');
+  await dialog
+    .getByRole('textbox', { name: 'Description (optional)' })
+    .fill('A synthetic program description.');
+  await dialog.getByRole('button', { name: /Continue to Courses/ }).click();
+  await expect(dialog.getByText('STEP 2 OF 3')).toBeVisible();
+  await expect(dialog).toContainText('AI Foundations — Basic');
+  await dialog.getByLabel(/AI Foundations — Basic/).check();
+  await dialog.getByRole('button', { name: 'Review Program' }).click();
+  await expect(dialog.getByText('STEP 3 OF 3')).toBeVisible();
+  await expect(dialog).toContainText('AI for YoungMinds');
+  await expect(dialog).toContainText('AI Foundations — Basic');
+  await dialog
+    .getByLabel('I confirm these details and selected Courses.')
+    .check();
+  await expect(
+    dialog.getByRole('button', { name: 'Create Program' }),
+  ).toBeEnabled();
+  expect(safety.get(page)!.mutations).toEqual([]);
+});
+
+test('empty Program review works without Courses and keeps Create Program available', async ({
+  page,
+}) => {
+  await setup(page, { scenario: 'empty' });
+  await page.goto('/admin/programs');
+  await ready(page);
+  await expect(page.getByText('Create your first Program')).toBeVisible();
+  await page.getByRole('button', { name: 'Create Program' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Create Program' });
+  await dialog
+    .getByRole('textbox', { name: 'Program name' })
+    .fill('Empty Program');
+  await dialog.getByRole('button', { name: /Continue to Courses/ }).click();
+  await expect(dialog).toContainText('No unassigned Courses match.');
+  await dialog.getByRole('button', { name: 'Skip for now' }).click();
+  await expect(dialog.getByText('STEP 3 OF 3')).toBeVisible();
+  await expect(dialog).toContainText('0 selected Courses');
+  await expect(
+    dialog.getByRole('button', { name: 'Create Program' }),
+  ).toBeVisible();
+  expect(safety.get(page)!.mutations).toEqual([]);
+});
+
+test('Learning home exposes its primary destinations, creation actions and attention', async ({
   page,
 }) => {
   await setup(page);
@@ -464,7 +558,7 @@ test('Learning exposes four primary areas, three creation actions and compact at
   );
   const areas = page.locator('section[aria-label="Learning areas"]');
   await expect(areas.getByRole('heading', { level: 2 })).toHaveText([
-    'Courses',
+    'Programs',
     'Batches',
     'Live Classes',
     'Recordings',
@@ -487,20 +581,15 @@ test('Learning exposes four primary areas, three creation actions and compact at
   await expect(
     page.locator('#admin-content a[href="/admin/submissions"]').first(),
   ).toBeVisible();
-  for (const path of [
-    '/admin/courses',
-    '/admin/batches',
-    '/admin/learning/classes',
-    '/admin/learning/recordings',
-  ]) {
-    await page.goto(path);
-    await ready(page);
+  for (const [label, href] of [
+    ['Programs', '/admin/programs'],
+    ['Batches', '/admin/batches'],
+    ['Live Classes', '/admin/learning/classes'],
+    ['Recordings', '/admin/learning/recordings'],
+  ])
     await expect(
-      page
-        .getByRole('navigation', { name: 'Learning workspace', exact: true })
-        .getByRole('link'),
-    ).toHaveText(['Courses', 'Batches', 'Live Classes', 'Recordings']);
-  }
+      areas.getByRole('link', { name: new RegExp(label) }),
+    ).toHaveAttribute('href', href);
 });
 
 test('Marketplace is a separate permission-scoped Admin domain on every retained route', async ({
@@ -515,7 +604,7 @@ test('Marketplace is a separate permission-scoped Admin domain on every retained
     await page.goto(path);
     await ready(page);
     await expect(primaryNav(page).getByRole('link')).toHaveText([
-      'Overview',
+      'Dashboard',
       'Marketplace',
     ]);
     await expect(primaryNav(page).locator('[aria-current="page"]')).toHaveText(
@@ -524,11 +613,19 @@ test('Marketplace is a separate permission-scoped Admin domain on every retained
     await expect(
       primaryNav(page).getByRole('link', { name: 'Marketplace', exact: true }),
     ).toHaveAttribute('href', '/admin/marketplace');
-    await expect(
-      page
-        .getByRole('navigation', { name: 'Marketplace workspace', exact: true })
-        .getByRole('link'),
-    ).toHaveText(['Offerings']);
+    if (path === '/admin/marketplace/new')
+      await expect(
+        page.getByRole('heading', { name: /Create|New offering/i }),
+      ).toBeVisible();
+    else {
+      await expect(
+        page.getByRole('heading', {
+          name: 'Existing Admin destination',
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(page.locator('#admin-content')).toContainText(path);
+    }
   }
   expect(safety.get(page)!.api).toEqual([]);
 });
@@ -586,42 +683,25 @@ test('Course sections retain curriculum and scope existing review and certificat
   await setup(page);
   await page.goto('/admin/courses/fixture_course_1');
   await ready(page);
-  const sections = page.getByRole('group', {
-    name: 'Course sections',
-    exact: true,
-  });
-  await expect(sections.getByRole('button')).toHaveText([
-    'Overview',
-    'Curriculum',
-    'Batches',
-    'Classes',
-    'Assignments',
-    'Assessments',
-    'Resources',
-    'Certificates',
-  ]);
-  for (const [key, label, heading] of [
-    ['curriculum', 'Curriculum', 'Getting started'],
-    ['batches', 'Batches', 'Compatible batches'],
-    ['classes', 'Classes', 'Course classes'],
-    ['assignments', 'Assignments', 'Course assignments'],
-    ['assessments', 'Assessments', 'Course assessments'],
-    ['resources', 'Resources', 'Course resources'],
-    ['certificates', 'Certificates', 'Course certificates'],
-    ['overview', 'Overview', 'Course overview'],
-  ]) {
-    await sections.getByRole('button', { name: label, exact: true }).click();
-    await expect(page).toHaveURL(
-      new RegExp(`/admin/courses/fixture_course_1\\?tab=${key}$`),
-    );
-    await expect(
-      sections.getByRole('button', { name: label, exact: true }),
-    ).toHaveAttribute('aria-pressed', 'true');
+  await expect(
+    page.getByRole('region', { name: 'Curriculum guidance', exact: true }),
+  ).toContainText('curriculum sessions');
+  for (const heading of [
+    'Course overview',
+    'Materials & recordings',
+    'Batches for AI Foundations',
+    'Course classes',
+    'Course assignments',
+    'Course assessments',
+    'Course resources',
+    'Marketplace offerings for this Course',
+    'Independent publication gates',
+    'Course certificates',
+  ])
     await expect(
       page.getByRole('heading', { name: heading, exact: true }),
     ).toBeVisible();
-  }
-  for (const [tab, label, path, heading] of [
+  for (const [, label, path, heading] of [
     ['assignments', 'Review submissions', 'submissions', 'Assignment Review'],
     ['assessments', 'Review responses', 'attempts', 'Quiz / Assessment Review'],
     [
@@ -631,8 +711,6 @@ test('Course sections retain curriculum and scope existing review and certificat
       'Certificates',
     ],
   ]) {
-    await page.goto(`/admin/courses/fixture_course_1?tab=${tab}`);
-    await ready(page);
     await page.getByRole('link', { name: label, exact: true }).click();
     await expect(page).toHaveURL(
       new RegExp(`/admin/${path}\\?course=fixture_course_1$`),
@@ -653,23 +731,14 @@ test('Course sections retain curriculum and scope existing review and certificat
         );
       }),
     ).toBe(true);
+    await page.goto('/admin/courses/fixture_course_1');
+    await ready(page);
   }
-  await page.goto('/admin/courses/fixture_course_1?tab=classes');
-  await ready(page);
   await expect(
     page.getByRole('link', { name: 'Course attendance', exact: true }),
   ).toHaveAttribute('href', '/admin/attendance?course=fixture_course_1');
-  await page.goto('/admin/courses/fixture_course_1?tab=batches');
-  await ready(page);
-  await page.getByRole('link', { name: 'Open Batch →', exact: true }).click();
-  await expect(page).toHaveURL(/\/admin\/batches\/fixture_batch_1$/);
-  await ready(page);
   await expect(
-    page.getByRole('heading', {
-      level: 1,
-      name: 'AI Foundations · November',
-      exact: true,
-    }),
+    page.getByRole('button', { name: 'Create Batch', exact: true }),
   ).toBeVisible();
 });
 
@@ -705,24 +774,29 @@ test('Course resource selection reuses the item editor and browser history', asy
   ).toBeVisible();
 });
 
-test('Batch contextual Attendance, Assignments and Recordings reuse existing operations', async ({
+test('Batch contextual Attendance, Assignments and Recordings retain existing destinations', async ({
   page,
 }) => {
   await setup(page);
-  await page.goto('/admin/batches/fixture_batch_1?tab=attendance');
+  await page.goto('/admin/batches/fixture_batch_1?tab=assignments');
   await ready(page);
-  const sections = page.getByRole('group', {
-    name: 'Detail sections',
-    exact: true,
-  });
   await expect(
-    sections.getByRole('button', { name: 'Attendance', exact: true }),
-  ).toHaveAttribute('aria-pressed', 'true');
-  await expect(
-    page.locator('a[href="/admin/attendance/fixture_session_1"]'),
+    page.getByRole('heading', { name: 'Batch assignments', exact: true }),
   ).toBeVisible();
+  await expect(
+    page.getByRole('link', {
+      name: 'Review Course submissions →',
+      exact: true,
+    }),
+  ).toHaveAttribute('href', '/admin/submissions?course=fixture_course_1');
+  await expect(
+    page.getByRole('link', { name: 'Manage Attendance', exact: true }),
+  ).toHaveAttribute('href', '/admin/attendance?batch=fixture_batch_1');
+  await expect(
+    page.getByRole('link', { name: 'Manage Recordings', exact: true }),
+  ).toHaveAttribute('href', '/admin/learning/recordings?batch=fixture_batch_1');
   await page
-    .getByRole('link', { name: 'Open Batch Attendance', exact: true })
+    .getByRole('link', { name: 'Manage Attendance', exact: true })
     .click();
   await ready(page);
   await expect(page).toHaveURL(/\/admin\/attendance\?batch=fixture_batch_1$/);
@@ -738,45 +812,9 @@ test('Batch contextual Attendance, Assignments and Recordings reuse existing ope
       );
     }),
   ).toBe(true);
-  await page.goto('/admin/batches/fixture_batch_1?tab=assignments');
-  await ready(page);
-  await expect(
-    page.getByRole('link', {
-      name: 'Review Course submissions →',
-      exact: true,
-    }),
-  ).toHaveAttribute('href', '/admin/submissions?course=fixture_course_1');
-  await page
-    .getByRole('link', { name: 'Open Course Assignments', exact: true })
-    .click();
-  await ready(page);
-  await expect(page).toHaveURL(
-    /\/admin\/courses\/fixture_course_1\?tab=assignments$/,
-  );
-  await expect(
-    page.getByText('Practical AI assignment', { exact: true }),
-  ).toBeVisible();
-  await page.goto(
-    '/admin/batches/fixture_batch_1?tab=recordings&session=fixture_session_3',
-  );
-  await ready(page);
-  await expect(
-    page
-      .getByRole('group', { name: 'Detail sections', exact: true })
-      .getByRole('button', { name: 'Recordings', exact: true }),
-  ).toHaveAttribute('aria-pressed', 'true');
-  await expect(
-    page.getByRole('heading', { name: 'Ready recording class', exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Publish unavailable', exact: true }),
-  ).toBeDisabled();
-  await expect(
-    page.getByRole('button', { name: 'Upload unavailable', exact: true }),
-  ).toBeDisabled();
 });
 
-test('Live Classes groups existing sessions and opens the same Batch scheduling workflow', async ({
+test('Live Classes tabs separate published scheduling needs and each occurrence while preserving the Batch context', async ({
   page,
 }) => {
   await setup(page);
@@ -787,20 +825,61 @@ test('Live Classes groups existing sessions and opens the same Batch scheduling 
     /\/admin\/learning\/classes\?batch=fixture_batch_1$/,
   );
   await ready(page);
-  for (const name of ['Today', 'Upcoming', 'Past'])
-    await expect(
-      page.getByRole('heading', { name, exact: true }),
-    ).toBeVisible();
-  for (const [group, title] of [
-    ['Today', 'Introduction to applied AI'],
-    ['Upcoming', 'Upcoming AI workshop'],
-    ['Past', 'Ready recording class'],
-  ])
-    await expect(
-      page
-        .getByRole('region', { name: group, exact: true })
-        .getByText(title, { exact: true }),
-    ).toBeVisible();
+  const panel = page.getByRole('tabpanel', { name: 'To Schedule' });
+  await expect(
+    panel.getByRole('heading', { name: 'To Schedule' }),
+  ).toBeVisible();
+  await expect(panel.getByText('Session 2: Decision trees')).toBeVisible();
+  await expect(
+    panel.getByRole('link', { name: 'Schedule class' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Today', exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole('tab', { name: /Today/ }).click();
+  await expect(
+    page.getByRole('heading', { name: 'AI Foundations · November' }),
+  ).toBeVisible();
+  const todayPanel = page.getByRole('tabpanel', { name: 'Today' });
+  await expect(
+    todayPanel.getByText('Introduction to applied AI', { exact: true }),
+  ).toBeVisible();
+  await expect(todayPanel.getByText('Missing Link')).toBeVisible();
+  await expect(
+    todayPanel.getByText('Upcoming AI workshop', { exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole('tab', { name: /Upcoming/ }).click();
+  const upcomingPanel = page.getByRole('tabpanel', { name: 'Upcoming' });
+  await expect(
+    upcomingPanel.getByText('Upcoming AI workshop', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    upcomingPanel.getByText('Introduction to applied AI'),
+  ).toHaveCount(0);
+  await expect(upcomingPanel.getByText('Setup Incomplete')).toBeVisible();
+  await page.getByRole('tab', { name: /Past/ }).click();
+  const pastPanel = page.getByRole('tabpanel', { name: 'Past' });
+  await expect(
+    pastPanel.getByText('Ready recording class', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    pastPanel.getByText('HELD', { exact: true }).first(),
+  ).toBeVisible();
+  await expect(
+    pastPanel.getByText('Published recording class', { exact: true }),
+  ).toBeVisible();
+  const pastTab = page.getByRole('tab', { name: /Past/ });
+  await pastTab.focus();
+  await page.keyboard.press('Home');
+  await expect(page.getByRole('tab', { name: /To Schedule/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(page.getByRole('tabpanel')).toHaveCount(1);
+  await expect(page.getByRole('tabpanel')).toHaveAttribute(
+    'aria-labelledby',
+    'learning-tab-to-schedule',
+  );
   expect(safety.get(page)!.api).toContain('/api/admin/batches/fixture_batch_1');
   const schedule = page
     .locator('#admin-content')
@@ -817,7 +896,9 @@ test('Live Classes groups existing sessions and opens the same Batch scheduling 
   await expect(page).toHaveURL(
     /\/admin\/batches\/fixture_batch_1\?tab=sessions$/,
   );
-  await expect(page.locator('input[type="file"]')).toHaveCount(0);
+  await expect(
+    page.locator('.admin-recording-drop input[type="file"]'),
+  ).toHaveCount(0);
 });
 
 test('Recordings groups actual metadata and preserves unavailable publication controls', async ({
@@ -877,7 +958,7 @@ test('academics-only scope retains Courses without Marketplace and excludes Batc
   await ready(page);
   const areas = page.locator('section[aria-label="Learning areas"]');
   await expect(areas.getByRole('heading', { level: 2 })).toHaveText([
-    'Courses',
+    'Programs',
   ]);
   await expect(areas.getByRole('link', { name: /Marketplace/ })).toHaveCount(0);
   await expect(
@@ -903,6 +984,9 @@ test('academics-only scope retains Courses without Marketplace and excludes Batc
   expect(safety.get(page)!.api).not.toContain(
     '/api/admin/batches/fixture_batch_1',
   );
+  expect(safety.get(page)!.api).not.toContain(
+    '/api/admin/academic/batches/fixture_course_1',
+  );
   for (const path of [
     '/admin/marketplace',
     '/admin/marketplace/new',
@@ -924,7 +1008,7 @@ test('academics-only scope retains Courses without Marketplace and excludes Batc
   ).toBe(false);
 });
 
-test('batches-only scope retains session tools and hides Attendance and Assignment tabs', async ({
+test('batches-only scope retains session tools and hides unrelated Batch operations', async ({
   page,
 }) => {
   await setup(page, { profile: 'batches' });
@@ -940,18 +1024,17 @@ test('batches-only scope retains session tools and hides Attendance and Assignme
   ).toHaveCount(2);
   await page.goto('/admin/batches/fixture_batch_1');
   await ready(page);
-  const sections = page.getByRole('group', {
-    name: 'Detail sections',
-    exact: true,
-  });
   await expect(
-    sections.getByRole('button', { name: 'Attendance', exact: true }),
+    page.getByRole('heading', { name: 'Live Sessions', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Batch assignments', exact: true }),
   ).toHaveCount(0);
   await expect(
-    sections.getByRole('button', { name: 'Assignments', exact: true }),
+    page.getByRole('link', { name: 'Manage Attendance', exact: true }),
   ).toHaveCount(0);
   await expect(
-    sections.getByRole('button', { name: 'Recordings', exact: true }),
+    page.getByRole('link', { name: 'Manage Recordings', exact: true }),
   ).toBeVisible();
   expect(safety.get(page)!.api).not.toContain(
     '/api/admin/academic/courses/fixture_course_1',
@@ -1002,10 +1085,7 @@ for (const [profile, context, choice, action, destination] of [
     await setup(page, { profile });
     await page.goto('/admin/learning');
     await ready(page);
-    await expect(primaryNav(page).getByRole('link')).toHaveText([
-      'Overview',
-      'Learning',
-    ]);
+    await expect(primaryNav(page).getByRole('link')).toHaveText(['Dashboard']);
     await expect(
       page.locator('section[aria-label="Learning areas"]').getByRole('link'),
     ).toHaveCount(0);
@@ -1034,44 +1114,64 @@ for (const [profile, context, choice, action, destination] of [
     ).toBe(false);
   });
 
-test('legacy destinations and descendants keep the correct active workflow', async ({
+test('legacy destinations remain available and primary sidebar routes highlight correctly', async ({
   page,
 }) => {
   await setup(page);
-  const mappings = [
-    ['Marketplace', 'marketplace'],
-    ['Marketplace', 'marketplace/new'],
-    ['Marketplace', 'marketplace/fixture_offering_1'],
-    ['Learning', 'courses'],
-    ['Learning', 'courses/fixture_course_1'],
-    ['Learning', 'batches'],
-    ['Learning', 'batches/fixture_batch_1'],
-    ['Learning', 'attendance'],
-    ['Learning', 'attendance/fixture_session_1'],
-    ['Learning', 'assessments'],
-    ['Learning', 'assignments'],
-    ['Learning', 'submissions/fixture_submission_1'],
-    ['Learning', 'attempts/fixture_attempt_1'],
-    ['Learning', 'question-banks/fixture_bank_1'],
-    ['Learning', 'certificates'],
-    ['Students', 'students'],
-    ['Students', 'students/fixture_student_1'],
-    ['Students', 'referrals'],
-    ['People', 'people'],
-    ['People', 'instructors'],
-    ['People', 'users/fixture_user_1'],
-    ['Inbox', 'inbox'],
-    ['Inbox', 'support/fixture_ticket_1'],
-    ['Inbox', 'discussions'],
-    ['Inbox', 'communications/new'],
-    ['Settings', 'settings'],
-    ['Settings', 'audit'],
+  const routes = [
+    'marketplace',
+    'marketplace/new',
+    'marketplace/fixture_offering_1',
+    'courses',
+    'courses/fixture_course_1',
+    'batches',
+    'batches/fixture_batch_1',
+    'learning/classes',
+    'learning/recordings',
+    'attendance',
+    'attendance/fixture_session_1',
+    'assessments',
+    'assignments',
+    'submissions/fixture_submission_1',
+    'attempts/fixture_attempt_1',
+    'question-banks/fixture_bank_1',
+    'certificates',
+    'students',
+    'students/fixture_student_1',
+    'referrals',
+    'people',
+    'instructors',
+    'users/fixture_user_1',
+    'inbox',
+    'support/fixture_ticket_1',
+    'discussions',
+    'communications/new',
+    'settings',
+    'audit',
   ];
-  for (const [group, path] of mappings) {
+  for (const path of routes) {
+    await page.goto(`/admin/${path}`);
+    await ready(page);
+    await expect(page.locator('#admin-content h1')).toBeVisible();
+  }
+  for (const [label, path] of [
+    ['Marketplace', 'marketplace/new'],
+    ['Courses', 'courses/fixture_course_1'],
+    ['Batches', 'batches/fixture_batch_1'],
+    ['Live Classes', 'learning/classes'],
+    ['Assessments', 'assessments'],
+    ['Assignments', 'assignments'],
+    ['Students', 'students/fixture_student_1'],
+    ['Instructors', 'instructors'],
+    ['Communications', 'communications/new'],
+    ['Support', 'support/fixture_ticket_1'],
+    ['Users & Permissions', 'users/fixture_user_1'],
+    ['Settings', 'settings'],
+  ]) {
     await page.goto(`/admin/${path}`);
     await ready(page);
     await expect(primaryNav(page).locator('[aria-current="page"]')).toHaveText(
-      group,
+      label,
     );
   }
 });
@@ -1095,7 +1195,7 @@ test('workspace destinations retain authorized operational links and Student IDs
       '/admin/inbox',
       ['/admin/support', '/admin/discussions', '/admin/communications'],
     ],
-    ['/admin/settings', ['/admin/audit']],
+    ['/admin/settings', []],
   ] as const) {
     await page.goto(workspace);
     await ready(page);
@@ -1126,9 +1226,26 @@ test('unconfigured recordings and empty Overview remain honest and actionable', 
   await setup(page, { scenario: 'empty' });
   await page.goto('/admin');
   await ready(page);
+  await expect(page.locator('.admin-today')).toContainText(
+    'No live classes scheduled today.',
+  );
+  await expect(page.locator('.admin-today')).not.toContainText(
+    'Your next learning moment starts with a plan.',
+  );
   await expect(page.locator('#admin-content')).toContainText(
     /No live classes scheduled today/i,
   );
+  await expect(page.locator('.admin-learning-glance')).toContainText(
+    'No courses yet.',
+  );
+  await expect(page.locator('.admin-learning-glance')).not.toContainText(
+    'Create a course to shape your next learning experience.',
+  );
+  await expect(
+    page.locator('.admin-learning-glance').getByRole('link', {
+      name: /Create Course/,
+    }),
+  ).toBeVisible();
   await expect(page.getByText('AI Foundations', { exact: true })).toHaveCount(
     0,
   );
@@ -1179,8 +1296,8 @@ test('Support-only admin sees Inbox and does not request unrelated data', async 
   await page.goto('/admin');
   await ready(page);
   await expect(primaryNav(page).getByRole('link')).toHaveText([
-    'Overview',
-    'Inbox',
+    'Dashboard',
+    'Support',
   ]);
   await expect(page.locator('#admin-content')).not.toContainText(
     'AI Foundations',
@@ -1206,22 +1323,22 @@ test('Support-only admin sees Inbox and does not request unrelated data', async 
   await capture(page, '1440-inbox-scoped-light', 'light');
 });
 
-for (const [profile, group, destination] of [
-  ['audit', 'Settings', '/admin/audit'],
+for (const [profile, label, destination] of [
+  ['audit', 'Audit Logs', '/admin/audit'],
   ['referrals', 'Students', '/admin/referrals'],
 ] as const)
-  test(`${profile}-only admin retains access through ${group}`, async ({
+  test(`${profile}-only admin retains access through ${label}`, async ({
     page,
   }) => {
     await setup(page, { profile });
     await page.goto('/admin');
     await ready(page);
     await expect(primaryNav(page).getByRole('link')).toHaveText([
-      'Overview',
-      group,
+      'Dashboard',
+      label,
     ]);
     await primaryNav(page)
-      .getByRole('link', { name: group, exact: true })
+      .getByRole('link', { name: label, exact: true })
       .click();
     await ready(page);
     if (new URL(page.url()).pathname !== destination) {
@@ -1251,6 +1368,9 @@ test('mobile drawer contains focus, restores trigger on Escape, and closes after
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await setup(page);
+  await page.addInitScript(() => {
+    localStorage.setItem('mentoralm-admin-sidebar-collapsed', 'true');
+  });
   await page.goto('/admin');
   await ready(page);
   const trigger = page.getByRole('button', {
@@ -1266,6 +1386,13 @@ test('mobile drawer contains focus, restores trigger on Escape, and closes after
       .getByRole('navigation', { name: 'Admin navigation', exact: true })
       .getByRole('link'),
   ).toHaveText(primaryLabels);
+  await expect(drawer.locator('.admin-nav-group-label').first()).toBeVisible();
+  await expect(
+    drawer
+      .getByRole('navigation', { name: 'Admin navigation', exact: true })
+      .getByRole('link', { name: 'Dashboard' })
+      .locator('span'),
+  ).toBeVisible();
   await expect(drawer.locator(':focus')).toHaveCount(1);
   const controls = drawer.locator('a[href],button:not([disabled])');
   await controls.last().focus();
@@ -1278,9 +1405,9 @@ test('mobile drawer contains focus, restores trigger on Escape, and closes after
   await trigger.click();
   await page
     .getByRole('dialog')
-    .getByRole('link', { name: 'Learning', exact: true })
+    .getByRole('link', { name: 'Courses', exact: true })
     .click();
-  await expect(page).toHaveURL(/\/admin\/learning$/);
+  await expect(page).toHaveURL(/\/admin\/courses$/);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await ready(page);
 });

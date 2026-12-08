@@ -52,7 +52,7 @@ test('all LMS routes require authentication and reject unsafe post-login destina
     const response = await request.get(route, { maxRedirects: 0 });
     expect(response.status()).toBe(307);
     const url = new URL(response.headers().location, 'http://127.0.0.1:3100');
-    expect(url.pathname).toBe('/sign-in');
+    expect(url.pathname).toBe('/lms-auth/sign-in');
     expect(url.origin).toBe('http://127.0.0.1:3100');
   }
   const canonicalPort = await request.get('/', {
@@ -60,16 +60,34 @@ test('all LMS routes require authentication and reject unsafe post-login destina
     maxRedirects: 0,
   });
   expect(canonicalPort.status()).toBe(307);
+  const canonicalLocation = new URL(
+    canonicalPort.headers().location,
+    'https://students.mentoralm.com',
+  );
+  expect(canonicalLocation.origin).toBe('https://students.mentoralm.com');
+  expect(canonicalLocation.pathname).toBe('/sign-in');
+  expect(canonicalLocation.searchParams.get('redirect_url')).toBe('/learn');
   for (const path of ['/', '/lectures', '/courses/unknown']) {
     const response = await request.get(path, {
       headers: { Host: 'students.mentoralm.com' },
       maxRedirects: 0,
     });
     expect(response.status()).toBe(307);
-    expect(
-      new URL(response.headers().location, 'http://127.0.0.1:3100').pathname,
-    ).toBe('/sign-in');
+    const location = new URL(
+      response.headers().location,
+      'https://students.mentoralm.com',
+    );
+    expect(location.origin).toBe('https://students.mentoralm.com');
+    expect(location.pathname).toBe('/sign-in');
+    expect(location.searchParams.get('redirect_url')).toBe(
+      path === '/' ? '/learn' : `/learn${path}`,
+    );
   }
+  const unapprovedHost = await request.get('/', {
+    headers: { Host: 'unapproved.example.test' },
+    maxRedirects: 0,
+  });
+  expect(unapprovedHost.status()).toBe(400);
   expect(
     (await request.get('/sign-in?redirect_url=https://evil.test')).url(),
   ).toContain('/sign-in');
@@ -110,8 +128,11 @@ test('real LMS identity, empty/future states, cohorts, course structure, ownersh
       page.getByRole('heading', { name: 'Learning access unavailable' }),
     ).toBeVisible();
     await expect(
-      page.getByRole('link', { name: 'Contact Support' }),
-    ).toHaveAttribute('href', '/dashboard/support');
+      page.getByRole('button', { name: 'Contact Support' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Go to Mentora Dashboard →' }),
+    ).toHaveAttribute('href', '/dashboard');
     await scan(page);
     await page.screenshot({
       path: `${review}/${info.project.name}-access-unavailable.png`,
@@ -127,9 +148,7 @@ test('real LMS identity, empty/future states, cohorts, course structure, ownersh
       ).toBeVisible();
       await expect(page.locator('body')).not.toContainText(student.studentId!);
     }
-    const deniedRoot = await page
-      .context()
-      .request.get('/', { headers: { Host: 'students.mentoralm.com' } });
+    const deniedRoot = await page.context().request.get('/learn');
     expect(deniedRoot.status()).toBe(200);
     expect(await deniedRoot.text()).toContain('Learning access unavailable');
     await db.user.update({
@@ -154,7 +173,7 @@ test('real LMS identity, empty/future states, cohorts, course structure, ownersh
     });
     await page.goto('/learn/lectures');
     await expect(
-      page.getByText('No enrolled courses with learning access yet.'),
+      page.getByText('0 learning items', { exact: true }),
     ).toBeVisible();
     for (const label of ['Lectures', 'Assignments', 'Resources', 'Discussions'])
       await expect(
@@ -430,9 +449,7 @@ test('real LMS identity, empty/future states, cohorts, course structure, ownersh
     }
     const deniedCourse = await page
       .context()
-      .request.get(`/courses/${course.id}`, {
-        headers: { Host: 'students.mentoralm.com' },
-      });
+      .request.get(`/learn/courses/${course.id}`);
     expect(await deniedCourse.text()).toContain('Learning access unavailable');
     await db.user.update({
       where: { id: student.id },

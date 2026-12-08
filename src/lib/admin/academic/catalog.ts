@@ -2,7 +2,9 @@ import 'server-only';
 import { AcademicCore, courseContext, itemContext } from './core';
 import { adminHandle as h } from '../handles';
 import { StudentError } from '../../student/errors';
+import { privateObjectStorageAvailable } from '../../storage/object-storage';
 import { externalRegistry, approvedExternalLink } from '../../lms/content';
+import { privateUploadsEnabled } from '../../platform/private-uploads';
 function pageParams(q: Record<string, string | undefined>) {
   const page = Number(q.page || 1),
     search = (q.q || '').trim();
@@ -36,18 +38,44 @@ export class AcademicCatalog extends AcademicCore {
       rows: rows.map((r) => ({
         ref: h('program', r.id),
         title: r.title,
+        description: r.description,
+        thumbnailPath: r.thumbnailPath,
         courses: r._count.courses,
       })),
+    };
+  }
+  async program(id: string) {
+    await this.authorize();
+    const row = await this.db.program.findUnique({
+      where: { id },
+      include: { _count: { select: { courses: true } } },
+    });
+    if (!row) throw new StudentError('NOT_FOUND');
+    return {
+      ref: h('program', row.id),
+      title: row.title,
+      description: row.description,
+      thumbnailPath: row.thumbnailPath,
+      courses: row._count.courses,
     };
   }
   async courses(q: Record<string, string | undefined> = {}) {
     await this.authorize();
     const p = pageParams(q);
+    if (
+      (q.unassigned && q.unassigned !== 'true') ||
+      (q.unassigned === 'true' && q.program)
+    )
+      throw new StudentError('INVALID_INPUT');
     if (q.status && !['DRAFT', 'PUBLISHED'].includes(q.status))
       throw new StudentError('INVALID_INPUT');
     const where = {
       title: { contains: p.search, mode: 'insensitive' as const },
-      ...(q.program ? { programId: q.program } : {}),
+      ...(q.unassigned === 'true'
+        ? { programId: null }
+        : q.program
+          ? { programId: q.program }
+          : {}),
       ...(q.status ? { published: q.status === 'PUBLISHED' } : {}),
     };
     const [rows, total] = await Promise.all([
@@ -107,6 +135,14 @@ export class AcademicCatalog extends AcademicCore {
       title: c.title,
       description: c.description,
       programRef: c.programId ? h('program', c.programId) : null,
+      programTitle: c.programId
+        ? (
+            await this.db.program.findUnique({
+              where: { id: c.programId },
+              select: { title: true },
+            })
+          )?.title || null
+        : null,
       thumbnailPath: c.thumbnailPath,
       thumbnailAlt: c.thumbnailAlt,
       publicPath: c.publicPath,
@@ -118,6 +154,7 @@ export class AcademicCatalog extends AcademicCore {
         ref: h('section', s.id),
         title: s.title,
         description: s.description,
+        objectives: s.objectives,
         published: s.published,
         position: s.position,
         items: s.items.map((i) => ({
@@ -162,6 +199,7 @@ export class AcademicCatalog extends AcademicCore {
           orderBy: { startsAt: 'desc' },
           include: {
             batch: { select: { id: true, name: true, code: true } },
+            liveAccess: { select: { timezone: true } },
             recording: { select: { status: true, cleanupRequestedAt: true } },
           },
         }),
@@ -227,6 +265,7 @@ export class AcademicCatalog extends AcademicCore {
         batch: s.batch.name,
         title: s.title,
         startsAt: s.startsAt.toISOString(),
+        timezone: s.liveAccess?.timezone || 'UTC',
         status: s.status,
         recording: s.recording?.cleanupRequestedAt
           ? 'CLEANUP_PENDING'
@@ -235,7 +274,9 @@ export class AcademicCatalog extends AcademicCore {
       externalTargets: Object.keys(externalRegistry().links).filter((k) =>
         approvedExternalLink(k),
       ),
-      mediaAvailable: !!process.env.LMS_FILES_ROOT,
+      mediaAvailable:
+        !!process.env.LMS_FILES_ROOT || privateObjectStorageAvailable(),
+      privateUploadsEnabled: privateUploadsEnabled(),
     };
   }
   async banks(q: Record<string, string | undefined> = {}) {

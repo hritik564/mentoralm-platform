@@ -13,6 +13,7 @@ import {
 import { validatePublishedItem, validTextLesson } from './publication';
 import { approvedExternalLink } from '../../lms/content';
 import { StudentError } from '../../student/errors';
+import { privateUploadsEnabled } from '../../platform/private-uploads';
 import type { Prisma } from '../../../generated/prisma/client';
 export class AcademicAuthoring extends AcademicStructure {
   async saveLesson(
@@ -144,6 +145,11 @@ export class AcademicAuthoring extends AcademicStructure {
     return this.write('AssignmentSaved', async (tx) => {
       const i = await itemContext(tx, courseId, sectionId, itemId);
       if (i.type !== 'ASSIGNMENT') throw new StudentError('INVALID_INPUT');
+      if (
+        !privateUploadsEnabled() &&
+        c.allowedKinds.some((kind) => kind !== 'TEXT')
+      )
+        throw new StudentError('UNAVAILABLE');
       const old = await tx.assignment.findUnique({ where: { itemId } });
       if (
         old &&

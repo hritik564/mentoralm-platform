@@ -154,7 +154,7 @@ export function LmsProfile({
           )}
           <p role="status">{notice}</p>
         </LmsSectionCard>
-        <LmsSectionCard title="Account & security">
+        <LmsSectionCard title="Account & security" id="account-security">
           <p className="lms-muted">
             Manage your contact details, sign-in methods and account security
             through the secure account flow. Available controls depend on your

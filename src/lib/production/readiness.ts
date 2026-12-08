@@ -34,10 +34,29 @@ export function migrationsReady(rows: MigrationRow[], complete = true) {
     expected.every((m) => applied.some((r) => r.migration_name === m.name))
   );
 }
+
+/** Sanitized operator view of the verified committed migration prefix. */
+export function migrationStatus(rows: MigrationRow[]) {
+  const applied = rows
+    .filter((row) => !row.rolled_back_at)
+    .map(({ migration_name, checksum }) => ({
+      name: migration_name,
+      checksum,
+    }));
+  const appliedNames = new Set(applied.map((row) => row.name));
+  return {
+    applied,
+    pending: migrationManifest
+      .filter((migration) => !appliedNames.has(migration.name))
+      .map(({ name, checksum }) => ({ name, checksum })),
+    checksumConsistency: migrationsReady(rows, false),
+  };
+}
 export async function readiness(
   env: Environment,
   probe: () => Promise<boolean>,
   limiterProbe: () => Promise<boolean> = async () => false,
+  storageProbe: () => Promise<boolean> = async () => false,
 ) {
   try {
     const config = validateEnvironment(env);
@@ -48,15 +67,23 @@ export async function readiness(
     )
       return false;
     if (!(await probe())) return false;
-    if (config.mode !== 'production') return true;
+    if (config.mode !== 'production' && config.mode !== 'staging') return true;
     upstashConfiguration(env);
-    return await limiterProbe();
+    if (!(await limiterProbe())) return false;
+    return config.mode === 'staging' ? await storageProbe() : true;
   } catch {
     return false;
   }
 }
 export function providerReadiness(env: Environment = process.env) {
   let distributed = false;
+  const objectStorageConfigured =
+    env.PRIVATE_STORAGE_PROVIDER === 's3-compatible' &&
+    !!env.PRIVATE_STORAGE_ENDPOINT &&
+    !!env.PRIVATE_STORAGE_REGION &&
+    !!env.PRIVATE_STORAGE_BUCKET &&
+    !!env.PRIVATE_STORAGE_ACCESS_KEY_ID &&
+    !!env.PRIVATE_STORAGE_SECRET_ACCESS_KEY;
   try {
     upstashConfiguration(env);
     distributed = true;
@@ -64,7 +91,9 @@ export function providerReadiness(env: Environment = process.env) {
     /* Missing/invalid configuration. */
   }
   return {
-    objectStorage: 'NOT CONFIGURED',
+    objectStorage: objectStorageConfigured
+      ? 'CONFIGURED — AVAILABILITY NOT PROBED'
+      : 'NOT CONFIGURED',
     localFilesystem: 'NOT PRODUCTION READY',
     video: 'NOT CONFIGURED',
     certificateRendering: 'NOT CONFIGURED',

@@ -10,6 +10,11 @@ import {
 import { AdminLists } from '@/components/admin/Lists';
 import { AdminBatchDetail } from '@/components/admin/BatchDetail';
 import { Settings, Users, Audit } from '@/components/admin/governance/Views';
+import { RegistrationFlow } from '@/components/school-registration/RegistrationFlow';
+import type { SchoolRegistration } from '@/lib/school-registration/student';
+import { LiveClassList } from '@/components/lms/LiveClassList';
+import type { LiveClassList as LiveRows } from '@/lib/lms/live-classes';
+import { ProgramsHub } from '@/components/admin/programs/ProgramsHub';
 import { CourseBuilder } from '@/components/admin/academic/Builder';
 import { OperationalList } from '@/components/admin/operational/List';
 import { AcademicWorkspace } from '@/components/admin/academic/Catalog';
@@ -23,6 +28,8 @@ import { FixtureRouter, usePathname } from './runtime';
 
 type Fixture = {
   theme: 'light' | 'dark';
+  liveClasses?: LiveRows;
+  schoolRegistration?: Awaited<ReturnType<SchoolRegistration['read']>>;
   access: { authority: AdminAuthority | null; permissions: AdminPermission[] };
 };
 const element = document.getElementById('fixture-root')!;
@@ -52,9 +59,10 @@ function Surface() {
   if (path === '/admin/users') return <Users />;
   if (path === '/admin/instructors') return <Users instructors />;
   if (path === '/admin/audit') return <Audit />;
+  if (path === '/admin/programs') return <ProgramsHub />;
   if (path === '/admin/courses') return <AcademicWorkspace />;
-  if (path === '/admin/courses/fixture_course_1')
-    return <CourseBuilder courseRef="fixture_course_1" />;
+  if (path.startsWith('/admin/courses/'))
+    return <CourseBuilder courseRef={path.split('/').at(-1)!} />;
   if (path === '/admin/attendance')
     return <OperationalList area="attendance" />;
   if (path === '/admin/submissions')
@@ -75,9 +83,16 @@ function Surface() {
 createRoot(element).render(
   <DashboardTheme initialTheme={fixture.theme}>
     <FixtureRouter>
-      <AdminShell user={account} access={fixture.access}>
-        <Surface />
-      </AdminShell>
+      {location.pathname.startsWith('/school-registration') &&
+      fixture.schoolRegistration ? (
+        <RegistrationFlow initial={fixture.schoolRegistration} />
+      ) : location.pathname.startsWith('/learn/') ? (
+        <LiveClassList classes={fixture.liveClasses || []} />
+      ) : (
+        <AdminShell user={account} access={fixture.access}>
+          <Surface />
+        </AdminShell>
+      )}
     </FixtureRouter>
   </DashboardTheme>,
 );

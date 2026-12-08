@@ -15,6 +15,204 @@ export type AdminDestination = {
   icon: string;
   primary?: boolean;
 };
+export type AdminSidebarItem = {
+  id: string;
+  label: string;
+  href: string;
+  icon: string;
+};
+export type AdminSidebarGroup = {
+  id: string;
+  label?: string;
+  items: AdminSidebarItem[];
+};
+const sidebarGroups: (Omit<AdminSidebarGroup, 'items'> & {
+  items: (AdminSidebarItem & { permission: AdminPermission | null })[];
+})[] = [
+  {
+    id: 'dashboard',
+    items: [
+      {
+        id: 'dashboard',
+        label: 'Dashboard',
+        href: '/admin',
+        icon: 'overview',
+        permission: null,
+      },
+    ],
+  },
+  {
+    id: 'academics',
+    label: 'ACADEMICS',
+    items: [
+      {
+        id: 'programs',
+        label: 'Programs',
+        href: '/admin/programs',
+        icon: 'programs',
+        permission: 'ACADEMICS_MANAGE',
+      },
+      {
+        id: 'courses',
+        label: 'Courses',
+        href: '/admin/courses',
+        icon: 'courses',
+        permission: 'ACADEMICS_MANAGE',
+      },
+      {
+        id: 'batches',
+        label: 'Batches',
+        href: '/admin/batches',
+        icon: 'batches',
+        permission: 'BATCHES_MANAGE',
+      },
+      {
+        id: 'live-classes',
+        label: 'Live Classes',
+        href: '/admin/learning/classes',
+        icon: 'calendar',
+        permission: 'BATCHES_MANAGE',
+      },
+      {
+        id: 'assignments',
+        label: 'Assignments',
+        href: '/admin/assignments',
+        icon: 'document',
+        permission: 'ACADEMICS_MANAGE',
+      },
+      {
+        id: 'assessments',
+        label: 'Assessments',
+        href: '/admin/assessments',
+        icon: 'check',
+        permission: 'ACADEMICS_MANAGE',
+      },
+    ],
+  },
+  {
+    id: 'people',
+    label: 'PEOPLE',
+    items: [
+      {
+        id: 'students',
+        label: 'Students',
+        href: '/admin/students',
+        icon: 'students',
+        permission: 'STUDENTS_MANAGE',
+      },
+      {
+        id: 'instructors',
+        label: 'Instructors',
+        href: '/admin/instructors',
+        icon: 'people',
+        permission: 'BATCHES_MANAGE',
+      },
+    ],
+  },
+  {
+    id: 'operations',
+    label: 'OPERATIONS',
+    items: [
+      {
+        id: 'marketplace',
+        label: 'Marketplace',
+        href: '/admin/marketplace',
+        icon: 'marketplace',
+        permission: 'MARKETPLACE_MANAGE',
+      },
+      {
+        id: 'communications',
+        label: 'Communications',
+        href: '/admin/communications',
+        icon: 'send',
+        permission: 'COMMUNICATIONS_MANAGE',
+      },
+      {
+        id: 'support',
+        label: 'Support',
+        href: '/admin/support',
+        icon: 'inbox',
+        permission: 'SUPPORT_MANAGE',
+      },
+    ],
+  },
+  {
+    id: 'system',
+    label: 'SYSTEM',
+    items: [
+      {
+        id: 'users',
+        label: 'Users & Permissions',
+        href: '/admin/users',
+        icon: 'shield',
+        permission: 'USERS_VIEW',
+      },
+      {
+        id: 'settings',
+        label: 'Settings',
+        href: '/admin/settings',
+        icon: 'settings',
+        permission: 'SETTINGS_VIEW',
+      },
+    ],
+  },
+];
+/** Approved sidebar hierarchy; each entry mirrors an existing server-side permission gate. */
+export function visibleAdminSidebarGroups(
+  permissions: readonly AdminPermission[],
+): AdminSidebarGroup[] {
+  const groups = sidebarGroups.map((group) => ({
+    ...group,
+    items: group.items
+      .filter(
+        (item) => !item.permission || permissions.includes(item.permission),
+      )
+      .map(({ id, label, href, icon }) => ({ id, label, href, icon })),
+  }));
+  const byId = (id: string) => groups.find((group) => group.id === id)!;
+  // Keep the historical narrow-role routes reachable without exposing broader access.
+  if (
+    !permissions.includes('STUDENTS_MANAGE') &&
+    permissions.includes('REFERRALS_VIEW')
+  )
+    byId('people').items.unshift({
+      id: 'students',
+      label: 'Students',
+      href: '/admin/referrals',
+      icon: 'students',
+    });
+  if (
+    !permissions.includes('MARKETPLACE_MANAGE') &&
+    permissions.includes('COMMERCE_VIEW')
+  )
+    byId('operations').items.unshift({
+      id: 'marketplace',
+      label: 'Marketplace',
+      href: '/admin/marketplace/orders',
+      icon: 'marketplace',
+    });
+  if (
+    !permissions.includes('SETTINGS_VIEW') &&
+    permissions.includes('AUDIT_VIEW')
+  )
+    byId('system').items.push({
+      id: 'audit',
+      label: 'Audit Logs',
+      href: '/admin/audit',
+      icon: 'document',
+    });
+  return groups.filter(
+    (group) => group.items.length || group.id === 'dashboard',
+  );
+}
+export function adminSidebarItemIsActive(path: string, href: string) {
+  const current = path.replace(/\/$/, '') || '/';
+  const target = href.replace(/\/$/, '') || '/';
+  return (
+    current === target ||
+    (target !== '/admin' && current.startsWith(`${target}/`))
+  );
+}
 export const adminWorkspaces: {
   id: AdminWorkspaceId;
   label: string;
@@ -60,10 +258,10 @@ export const adminWorkspaces: {
     description: 'Build learning experiences. Keep every cohort moving.',
     destinations: [
       {
-        label: 'Courses',
-        href: '/admin/courses',
+        label: 'Programs',
+        href: '/admin/programs',
         permission: 'ACADEMICS_MANAGE',
-        description: 'Programs, courses and curriculum authoring.',
+        description: 'Create a Program, add Courses and build curriculum.',
         icon: 'courses',
         primary: true,
       },
@@ -283,6 +481,7 @@ export function adminWorkspaceForPath(path: string): AdminWorkspaceId | null {
   const segment = internal.slice(7).split('/')[0];
   const groups: Record<string, AdminWorkspaceId> = {
     learning: 'learning',
+    programs: 'learning',
     courses: 'learning',
     marketplace: 'marketplace',
     batches: 'learning',

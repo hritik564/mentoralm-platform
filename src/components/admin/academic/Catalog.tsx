@@ -1,36 +1,44 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { adminHref } from '@/lib/platform/domains';
-import { useAdminData } from '../client';
+import { adminRequest, useAdminData } from '../client';
 import { State, Table, Pager, Pill, Tabs } from '../Primitives';
 import { useAdminCreateDialog } from '../useCreateDialog';
 import { TitleEditor, CourseEditor, Field } from './forms';
-import type { Programs, Courses, Activities, Banks, Choices } from './types';
-export function AcademicWorkspace() {
+import type { Courses, Activities, Banks, Choices } from './types';
+import type { Builder } from './types';
+export function AcademicWorkspace({
+  initialProgram = '',
+}: {
+  initialProgram?: string;
+}) {
   return (
     <>
       <div className="admin-page-heading">
         <div>
-          <h1>Programs &amp; Courses</h1>
+          <h1>All Courses</h1>
           <p>
             Manage the academic catalog and build the same content students
             learn from.
           </p>
         </div>
       </div>
-      <Tabs labels={['Courses', 'Programs']}>
-        {(tab) => (tab === 'Courses' ? <CourseList /> : <ProgramList />)}
-      </Tabs>
+      <p>
+        <Link className="admin-text-link" href={adminHref('/admin/programs')}>
+          Open guided Programs workspace →
+        </Link>
+      </p>
+      <CourseList initialProgram={initialProgram} />
     </>
   );
 }
-function CourseList() {
+function CourseList({ initialProgram = '' }: { initialProgram?: string }) {
   const [page, setPage] = useState(1),
     [q, setQ] = useState(''),
     [status, setStatus] = useState(''),
-    [program, setProgram] = useState(''),
+    [program, setProgram] = useState(initialProgram),
     [programQuery, setProgramQuery] = useState(''),
     creation = useAdminCreateDialog('course', '/admin/courses'),
     router = useRouter();
@@ -139,99 +147,6 @@ function CourseList() {
     </>
   );
 }
-function ProgramList() {
-  const [page, setPage] = useState(1),
-    [q, setQ] = useState(''),
-    [editor, setEditor] = useState<
-      { ref: string; title: string } | 'new' | null
-    >(null),
-    [selected, setSelected] = useState<string | null>(null);
-  const list = useAdminData<Programs>(
-      `academic/programs?page=${page}&q=${encodeURIComponent(q)}`,
-    ),
-    courses = useAdminData<Courses>(
-      selected ? `academic/courses?program=${selected}` : null,
-    );
-  return (
-    <>
-      <div className="academic-toolbar">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            setQ(String(new FormData(e.currentTarget).get('q') || ''));
-            setPage(1);
-          }}
-        >
-          <Field label="Search Programs">
-            <input name="q" maxLength={100} />
-          </Field>
-          <button className="admin-button secondary">Search</button>
-        </form>
-        <button className="admin-button" onClick={() => setEditor('new')}>
-          Create Program
-        </button>
-      </div>
-      <State {...list} />
-      {list.data && (
-        <section className="admin-card academic-table">
-          <Table headers={['Program', 'Courses', 'Actions']} caption="Programs">
-            {list.data.rows.map((p) => (
-              <tr key={p.ref}>
-                <td>
-                  <button
-                    className="academic-text-button"
-                    onClick={() => setSelected(p.ref)}
-                  >
-                    {p.title}
-                  </button>
-                </td>
-                <td>{p.courses}</td>
-                <td>
-                  <button
-                    className="admin-button secondary"
-                    onClick={() => setEditor(p)}
-                  >
-                    Edit Program
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </Table>
-          {!list.data.rows.length && (
-            <p className="admin-empty">No Programs yet.</p>
-          )}
-          <Pager page={page} total={list.data.total} onPage={setPage} />
-        </section>
-      )}
-      {selected && (
-        <section className="admin-card">
-          <h2>Courses in selected Program</h2>
-          <State {...courses} />
-          {courses.data?.rows.map((c) => (
-            <p key={c.ref}>
-              <Link href={adminHref(`/admin/courses/${c.ref}`)}>{c.title}</Link>{' '}
-              · {c.published ? 'PUBLISHED' : 'DRAFT'}
-            </p>
-          ))}
-          {courses.data && !courses.data.rows.length && (
-            <p>No Courses in this Program.</p>
-          )}
-          <p className="admin-muted">
-            First 20 Courses; use the catalog Program filter for pagination.
-          </p>
-        </section>
-      )}
-      {editor && (
-        <TitleEditor
-          kind="programs"
-          initial={editor === 'new' ? undefined : editor}
-          onClose={() => setEditor(null)}
-          onSaved={() => list.reload()}
-        />
-      )}
-    </>
-  );
-}
 export function AcademicActivities({
   assignments = false,
 }: {
@@ -246,9 +161,9 @@ export function AcademicActivities({
         </div>
       </div>
       {assignments ? (
-        <ActivityList assignments />
+        <SessionAssignmentWorkspace />
       ) : (
-        <Tabs labels={['Activities', 'Question Banks']}>
+        <Tabs variant="stacked" labels={['Activities', 'Question Banks']}>
           {(tab) =>
             tab === 'Activities' ? <ActivityList /> : <QuestionBankList />
           }
@@ -257,6 +172,165 @@ export function AcademicActivities({
     </>
   );
 }
+
+function SessionAssignmentWorkspace() {
+  const [page, setPage] = useState(1);
+  const [refresh, setRefresh] = useState(0);
+  const [state, setState] = useState<{
+    loading: boolean;
+    page: number;
+    error?: string;
+    courses: Builder[];
+    total: number;
+  }>({ loading: true, page: 0, courses: [], total: 0 });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const catalog = await adminRequest<Courses>(
+          `academic/courses?page=${page}`,
+          undefined,
+          controller.signal,
+        );
+        const courses = await Promise.all(
+          catalog.rows.map((row) =>
+            adminRequest<Builder>(
+              `academic/courses/${encodeURIComponent(row.ref)}`,
+              undefined,
+              controller.signal,
+            ),
+          ),
+        );
+        if (!controller.signal.aborted)
+          setState({ loading: false, page, courses, total: catalog.total });
+      } catch (error) {
+        if (!controller.signal.aborted)
+          setState({
+            loading: false,
+            page,
+            courses: [],
+            total: 0,
+            error:
+              error instanceof Error
+                ? error.message
+                : 'Unable to load curriculum Sessions.',
+          });
+      }
+    })();
+    return () => controller.abort();
+  }, [page, refresh]);
+
+  const reload = () => setRefresh((current) => current + 1);
+  const sessions = state.courses.flatMap((course) =>
+    course.sections.map((section) => ({ course, section })),
+  );
+  return (
+    <>
+      <div className="admin-page-heading">
+        <div>
+          <h2>Session assignments</h2>
+          <p>Manage curriculum quizzes from the Session they belong to.</p>
+        </div>
+        <Link
+          className="admin-button secondary"
+          href={adminHref('/admin/submissions')}
+        >
+          Assignment reviews
+        </Link>
+      </div>
+      <State
+        loading={state.loading || state.page !== page}
+        error={state.page === page ? state.error : undefined}
+        reload={reload}
+      />
+      {!state.loading && state.page === page && !state.error && (
+        <>
+          {sessions.length ? (
+            <div className="learning-context-list">
+              {state.courses.map((course) =>
+                course.sections.map((section, index) => {
+                  const quizzes = section.items.filter(
+                    (item) => item.type === 'QUIZ',
+                  );
+                  const quiz = quizzes[0];
+                  const sessionUrl = adminHref(
+                    `/admin/assignments/${course.ref}/${section.ref}`,
+                  );
+                  return (
+                    <section
+                      className="admin-card learning-context-panel"
+                      key={`${course.ref}:${section.ref}`}
+                    >
+                      <div className="learning-context-heading">
+                        <div>
+                          <p className="academic-eyebrow">
+                            {course.programTitle || 'Independent Course'} ·{' '}
+                            {course.title}
+                          </p>
+                          <h3>
+                            Session {index + 1}: {section.title}
+                          </h3>
+                          <div className="learning-context-meta">
+                            <Pill>
+                              {section.published
+                                ? 'SESSION PUBLISHED'
+                                : 'SESSION DRAFT'}
+                            </Pill>
+                            <Pill tone={quiz?.published ? 'good' : 'neutral'}>
+                              {quiz
+                                ? quiz.published
+                                  ? 'QUIZ PUBLISHED'
+                                  : 'QUIZ DRAFT'
+                                : 'NEEDS ASSIGNMENT'}
+                            </Pill>
+                          </div>
+                        </div>
+                        <Link
+                          className="admin-button secondary"
+                          href={sessionUrl}
+                        >
+                          {quiz
+                            ? 'Edit Quiz Assignment'
+                            : 'Create Quiz Assignment'}
+                        </Link>
+                      </div>
+                      {quiz && <p>{quiz.title} · student quiz activity</p>}
+                      {section.items.some(
+                        (item) => item.type === 'ASSIGNMENT',
+                      ) && (
+                        <p className="admin-muted">
+                          This Session also has a separate written/file
+                          submission activity. It is not treated as a quiz.
+                        </p>
+                      )}
+                    </section>
+                  );
+                }),
+              )}
+            </div>
+          ) : (
+            <section className="admin-card admin-empty">
+              <h3>No curriculum Sessions yet</h3>
+              <p>
+                Create curriculum Sessions in Courses before adding Session
+                quizzes.
+              </p>
+              <Link
+                className="admin-button secondary"
+                href={adminHref('/admin/courses')}
+              >
+                Browse Courses
+              </Link>
+            </section>
+          )}
+          <Pager page={page} total={state.total} onPage={setPage} />
+        </>
+      )}
+    </>
+  );
+}
+
 function ActivityList({ assignments = false }: { assignments?: boolean }) {
   const [q, setQ] = useState(''),
     [page, setPage] = useState(1),
@@ -293,9 +367,6 @@ function ActivityList({ assignments = false }: { assignments?: boolean }) {
           )}
           <button className="admin-button secondary">Search</button>
         </form>
-        <Link className="admin-button" href={adminHref('/admin/courses')}>
-          Open Course Builder
-        </Link>
       </div>
       <State {...list} />
       {list.data && (

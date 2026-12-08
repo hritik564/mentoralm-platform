@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { structuredLesson } from '../../lms/content';
+import { programThumbnailPaths } from './program-options';
 export const text = (max = 160) =>
   z
     .string()
@@ -14,7 +15,26 @@ export const text = (max = 160) =>
         ),
     );
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
-export const programInput = z.object({ title: text() }).strict();
+export { programThumbnailPaths } from './program-options';
+export const programInput = z
+  .object({
+    title: text(),
+    description: text(2000).nullable().optional(),
+    thumbnailPath: z.enum(programThumbnailPaths).nullable().optional(),
+    courseRefs: z.array(id).max(50).optional(),
+  })
+  .strict()
+  .superRefine((program, ctx) => {
+    if (
+      program.courseRefs &&
+      new Set(program.courseRefs).size !== program.courseRefs.length
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['courseRefs'],
+        message: 'Courses must be selected only once.',
+      });
+  });
 export const courseInput = z
   .object({
     title: text(),
@@ -35,8 +55,45 @@ export const courseInput = z
     requiredAttendancePercent: z.number().min(0).max(100).nullable(),
   })
   .strict();
+const pdfName = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .refine(
+    (v) => !/[\\/<>]/.test(v) && [...v].every((c) => c.charCodeAt(0) >= 32),
+  );
+export const courseWorkspaceInput = z
+  .object({
+    course: courseInput,
+    sessions: z
+      .array(
+        z
+          .object({
+            title: text(),
+            description: text(2000).nullable(),
+            pdfs: z.array(pdfName).max(10),
+          })
+          .strict(),
+      )
+      .max(50),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    const count = data.sessions.reduce(
+      (n, session) => n + session.pdfs.length,
+      0,
+    );
+    if (count > 500)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['sessions'],
+        message: 'Too many curriculum attachments.',
+      });
+  });
 export const sectionInput = z
   .object({
+    objectives: z.array(text(300)).max(12).optional(),
     title: text(),
     description: text(2000).nullable(),
     published: z.boolean(),

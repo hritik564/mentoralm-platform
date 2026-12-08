@@ -14,6 +14,10 @@ import {
   removeSubmissionFiles,
 } from '../storage/submissions';
 import { courseAccessWhere } from './learning';
+import {
+  fileSubmissionAllowed,
+  privateUploadsEnabled,
+} from '../platform/private-uploads';
 const historySelect = {
   id: true,
   number: true,
@@ -130,6 +134,7 @@ export class Assignments {
       instructions: a.instructions,
       dueAt: a.dueAt?.toISOString() || null,
       allowedKinds: a.allowedKinds,
+      fileSubmissionsEnabled: privateUploadsEnabled(),
       maxFiles: a.maxFiles,
       maxFileBytes: a.maxFileBytes,
       requiresAcceptance: a.requiresAcceptance,
@@ -150,6 +155,7 @@ export class Assignments {
     if (!parsed.success) throw new StudentError('INVALID_INPUT');
     const { kind, text, requestKey } = parsed.data;
     const policy = await this.assignment(this.db, courseId, itemId);
+    if (!fileSubmissionAllowed(kind)) throw new StudentError('UNAVAILABLE');
     if (
       !policy.allowedKinds.includes(kind) ||
       (kind !== 'FILE' && !text?.trim()) ||

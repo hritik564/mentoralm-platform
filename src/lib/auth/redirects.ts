@@ -4,6 +4,7 @@ import {
   lmsInternalPath,
 } from '../platform/domains';
 const destinations = new Set([
+  '/school-registration',
   '/dashboard',
   '/dashboard/courses',
   '/dashboard/programs',

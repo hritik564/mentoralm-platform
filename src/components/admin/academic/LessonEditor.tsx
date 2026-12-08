@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { useAdminMutation } from '../client';
+import { adminRequest, adminUpload, useAdminMutation } from '../client';
 import { Field, FormActions, Notice } from './forms';
 import type { ItemDetail } from './types';
 import { safeLessonContent, type LessonContent } from '@/lib/lms/content';
@@ -284,7 +284,8 @@ export function MediaAttachment({
   onSaved: () => void;
 }) {
   const [busy, setBusy] = useState(false),
-    [notice, setNotice] = useState('');
+    [notice, setNotice] = useState(''),
+    [progress, setProgress] = useState<number | null>(null);
   const record = item.type === 'RESOURCE' ? item.resource : item.lesson,
     format = item.lesson?.format;
   const accept =
@@ -303,26 +304,66 @@ export function MediaAttachment({
           ? `Attached: ${record.fileName} (${record.mimeType})`
           : 'No file attached.'}
       </p>
+      {item.type === 'RESOURCE' && record?.attached && (
+        <div className="academic-actions">
+          <a
+            className="admin-button secondary"
+            href={`/api/admin/${path}/media`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Preview private PDF
+          </a>
+          <button
+            type="button"
+            className="admin-button secondary"
+            disabled={busy || item.published || !item.privateUploadsEnabled}
+            onClick={async () => {
+              if (!confirm('Remove this private PDF from the draft Session?'))
+                return;
+              setBusy(true);
+              setNotice('');
+              try {
+                await adminRequest(`${path}/media/remove`, { confirm: true });
+                setNotice('Private PDF removed and cleanup requested.');
+                onSaved();
+              } catch (error) {
+                setNotice(
+                  error instanceof Error
+                    ? error.message
+                    : 'Unable to remove the PDF.',
+                );
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Remove PDF
+          </button>
+        </div>
+      )}
       <p className="admin-muted">
         Private local storage: PDF/images/text up to 25 MB; lesson video up to
         50 MB. File bytes stay outside PostgreSQL. Production video streaming
         remains infrastructure work.
       </p>
+      {!item.privateUploadsEnabled && (
+        <p role="status">
+          Private uploads are disabled for the core-only launch.
+        </p>
+      )}
       <form
         className="admin-form"
         onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);
           setNotice('');
+          setProgress(0);
           const f = new FormData(e.currentTarget);
           try {
-            const r = await fetch(`/api/admin/${path}/media`, {
-              method: 'POST',
-              body: f,
-            });
-            const result = await r.json();
-            if (!r.ok) throw Error(result.error);
+            await adminUpload(`${path}/media`, f, setProgress);
             setNotice('Private file attached.');
+            setProgress(100);
             onSaved();
           } catch (error) {
             setNotice(
@@ -339,13 +380,29 @@ export function MediaAttachment({
             type="file"
             required
             accept={accept}
-            disabled={item.published || !item.mediaAvailable || busy}
+            disabled={
+              !item.privateUploadsEnabled ||
+              item.published ||
+              !item.mediaAvailable ||
+              busy
+            }
           />
         </Field>
         <Notice message={notice} />
+        {busy && (
+          <label className="academic-upload-progress">
+            <span>Upload progress: {progress ?? 0}%</span>
+            <progress max={100} value={progress ?? 0} />
+          </label>
+        )}
         <button
           className="admin-button secondary"
-          disabled={item.published || !item.mediaAvailable || busy}
+          disabled={
+            !item.privateUploadsEnabled ||
+            item.published ||
+            !item.mediaAvailable ||
+            busy
+          }
         >
           {busy
             ? 'Attaching…'
@@ -353,7 +410,7 @@ export function MediaAttachment({
               ? 'Replace private attachment'
               : 'Attach private file'}
         </button>
-        {!item.mediaAvailable && (
+        {item.privateUploadsEnabled && !item.mediaAvailable && (
           <p>Private storage is not configured. Attachment is unavailable.</p>
         )}
         {item.published && (

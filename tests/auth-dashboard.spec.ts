@@ -8,6 +8,7 @@ import { dashboardDestination } from '../src/lib/auth/redirects';
 
 const destinations = [
   '/dashboard',
+  '/dashboard/programs',
   '/dashboard/courses',
   '/dashboard/resources',
   '/dashboard/support',
@@ -16,6 +17,7 @@ const destinations = [
 ];
 const labels = [
   'Overview',
+  'My Programs',
   'My Courses',
   'Resources',
   'Support',
@@ -50,7 +52,7 @@ test.beforeAll(async () => {
   if (development) await clerkSetup();
 });
 
-test('redirect policy only accepts the six internal dashboard routes', () => {
+test('redirect policy only accepts approved internal dashboard routes', () => {
   for (const path of destinations)
     expect(dashboardDestination(path)).toBe(path);
   for (const path of [
@@ -159,6 +161,15 @@ test('real development signup, login, server-protected shell, public avatar, sup
   await setupClerkTestingToken({ page });
   try {
     console.info('D1: real signup started');
+    // Log only Clerk endpoint path/status for diagnosing provider timing. Never
+    // capture request bodies, response bodies, cookies, headers, or user data.
+    page.on('response', (response) => {
+      const path = new URL(response.url()).pathname;
+      if (/\/v1\/client\/(sign_ups|sessions)|verification_attempts/.test(path))
+        console.info(
+          `D1 Clerk response: ${path.replace(/\/(?:sua|sess)_[A-Za-z0-9]+/g, '/:id')} ${response.status()}`,
+        );
+    });
     await page.goto('/sign-up?redirect_url=/dashboard');
     await expect(page.locator('input[name="emailAddress"]')).toBeVisible();
     for (const [name, value] of [
@@ -180,9 +191,16 @@ test('real development signup, login, server-protected shell, public avatar, sup
       );
     const acceptance = page.locator('input[name="legalAccepted"]');
     if (await acceptance.isVisible()) await acceptance.check();
+    const verificationPrepared = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname.endsWith('/prepare_verification') &&
+        response.ok(),
+      { timeout: 30000 },
+    );
     await page.getByRole('button', { name: /^Continue$/ }).click();
     const code = page.getByRole('textbox', { name: /verification code/i });
     await expect(code).toBeVisible();
+    await verificationPrepared;
     console.info('D1: initial signup verification');
     await code.pressSequentially('424242');
     // Wait for the second verification screen, rather than typing into a changing OTP field.

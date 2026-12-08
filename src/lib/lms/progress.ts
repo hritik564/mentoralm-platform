@@ -11,8 +11,21 @@ export interface OutlineItem {
   lastAccessedAt: string | null;
 }
 export interface OutlineSection {
+  id: string;
   title: string;
+  description: string | null;
   position: number;
+  schedules?: {
+    id: string;
+    batch: string;
+    startsAt: string;
+    endsAt: string;
+    timezone: string;
+    status: string;
+    accessPublished: boolean;
+    recordingPublished: boolean;
+  }[];
+  hasLiveSession: boolean;
   items: OutlineItem[];
 }
 export function itemProgress(items: readonly OutlineItem[]) {
