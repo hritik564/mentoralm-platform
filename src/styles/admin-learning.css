@@ -234,6 +234,11 @@
 .quiz-assignment-builder {
   display: grid;
   gap: 18px;
+  padding: 24px;
+  border: 1px solid var(--a-line);
+  border-radius: 18px;
+  color: var(--a-text);
+  background: var(--a-card);
 }
 .quiz-builder-heading,
 .quiz-question-card-heading {
@@ -333,6 +338,9 @@
   }
   .quiz-question-card {
     padding: 14px;
+  }
+  .quiz-assignment-builder {
+    padding: 16px;
   }
   .quiz-option-row {
     grid-template-columns: 22px minmax(0, 1fr);

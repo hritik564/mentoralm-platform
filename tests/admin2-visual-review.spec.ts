@@ -236,6 +236,13 @@ test('Existing Development Admin Dashboard light and dark visual review', async 
       maskColor: '#ffffff',
       style: 'nextjs-portal { display: none !important; }',
     });
+    await page.screenshot({
+      path: 'docs/screenshots/admin2/final-blocker-resolution/admin-programs-mobile-light.png',
+      fullPage: true,
+      mask: screenshotMasks,
+      maskColor: '#ffffff',
+      style: 'nextjs-portal { display: none !important; }',
+    });
     await page.setViewportSize({ width: 320, height: 780 });
     await page.goto('/admin/programs');
     await scan();
@@ -315,6 +322,163 @@ test('Existing Development Admin Dashboard light and dark visual review', async 
         nav.getByRole('link', { name: route.label, exact: true }),
       ).toBeVisible();
       await scan();
+
+      if (route.href === '/admin/learning/classes') {
+        const batchLinkName = /^View classes/;
+        const batchCount = await page
+          .getByRole('link', { name: batchLinkName })
+          .count();
+        let openedClass = false;
+        for (let index = 0; index < batchCount; index += 1) {
+          if (index > 0) await page.goto(route.href);
+          await page
+            .getByRole('link', { name: batchLinkName })
+            .nth(index)
+            .click();
+          await expect(page.getByText(/^Loading workspace/)).toHaveCount(0, {
+            timeout: 30_000,
+          });
+          await expect(
+            page.getByRole('heading', { name: 'Today', exact: true }),
+          ).toBeVisible();
+          const manageLink = page
+            .getByRole('link', {
+              name: 'Manage class',
+              exact: true,
+            })
+            .first();
+          if (!(await manageLink.count())) continue;
+          await manageLink.click();
+          openedClass = true;
+          await expect(
+            page.getByRole('heading', { name: 'Class details' }),
+          ).toBeVisible();
+          await expect(page.getByText(/^Loading workspace/)).toHaveCount(0, {
+            timeout: 30_000,
+          });
+          await scan();
+          const classMasks = [
+            ...screenshotMasks,
+            page.locator('.live-class-details > div:nth-child(4) dd'),
+            page.locator('.live-class-details > div:nth-child(3) dd'),
+          ];
+          await page.screenshot({
+            path: 'docs/screenshots/admin2/final-blocker-resolution/manage-live-class-desktop-light.png',
+            fullPage: true,
+            mask: classMasks,
+            maskColor: '#ffffff',
+            style: 'nextjs-portal { display: none !important; }',
+          });
+          await context.addCookies([
+            {
+              name: 'mentoralm-product-theme',
+              value: 'dark',
+              url: previewBaseURL,
+            },
+          ]);
+          await page.reload();
+          await expect(page.locator('.admin-shell')).toHaveAttribute(
+            'data-admin-theme',
+            'dark',
+          );
+          await scan();
+          await page.screenshot({
+            path: 'docs/screenshots/admin2/final-blocker-resolution/manage-live-class-desktop-dark.png',
+            fullPage: true,
+            mask: classMasks,
+            maskColor: '#1b293f',
+            style: 'nextjs-portal { display: none !important; }',
+          });
+          await context.addCookies([
+            {
+              name: 'mentoralm-product-theme',
+              value: 'light',
+              url: previewBaseURL,
+            },
+          ]);
+          await page.goto(route.href);
+          break;
+        }
+        expect(openedClass).toBe(true);
+      }
+
+      if (route.href === '/admin/assignments') {
+        const quizLink = page
+          .getByRole('link', { name: /^(Create|Edit) Quiz Assignment$/ })
+          .first();
+        if (await quizLink.count()) {
+          const href = await quizLink.getAttribute('href');
+          expect(href).toBeTruthy();
+          await page.goto(new URL(href!, previewBaseURL).toString());
+          await expect(
+            page.getByRole('heading', { name: 'Session Quiz Assignment' }),
+          ).toBeVisible();
+          await scan();
+          await page.screenshot({
+            path: 'docs/screenshots/admin2/final-blocker-resolution/quiz-builder-desktop-light.png',
+            fullPage: true,
+            mask: screenshotMasks,
+            maskColor: '#ffffff',
+            style: 'nextjs-portal { display: none !important; }',
+          });
+          await context.addCookies([
+            {
+              name: 'mentoralm-product-theme',
+              value: 'dark',
+              url: previewBaseURL,
+            },
+          ]);
+          await page.reload();
+          await expect(page.locator('.admin-shell')).toHaveAttribute(
+            'data-admin-theme',
+            'dark',
+          );
+          await scan();
+          await page.screenshot({
+            path: 'docs/screenshots/admin2/final-blocker-resolution/quiz-builder-desktop-dark.png',
+            fullPage: true,
+            mask: screenshotMasks,
+            maskColor: '#1b293f',
+            style: 'nextjs-portal { display: none !important; }',
+          });
+          await page.setViewportSize({ width: 390, height: 844 });
+          await page.reload();
+          await expect(page.locator('.admin-shell')).toHaveAttribute(
+            'data-admin-theme',
+            'dark',
+          );
+          await scan();
+          await page.screenshot({
+            path: 'docs/screenshots/admin2/final-blocker-resolution/quiz-builder-mobile-dark.png',
+            fullPage: true,
+            mask: screenshotMasks,
+            maskColor: '#1b293f',
+            style: 'nextjs-portal { display: none !important; }',
+          });
+          await context.addCookies([
+            {
+              name: 'mentoralm-product-theme',
+              value: 'light',
+              url: previewBaseURL,
+            },
+          ]);
+          await page.reload();
+          await expect(page.locator('.admin-shell')).toHaveAttribute(
+            'data-admin-theme',
+            'light',
+          );
+          await scan();
+          await page.screenshot({
+            path: 'docs/screenshots/admin2/final-blocker-resolution/quiz-builder-mobile-light.png',
+            fullPage: true,
+            mask: screenshotMasks,
+            maskColor: '#ffffff',
+            style: 'nextjs-portal { display: none !important; }',
+          });
+          await page.setViewportSize({ width: 1440, height: 1000 });
+          await page.goto(route.href);
+        }
+      }
 
       if (
         route.href === '/admin/assignments' ||
@@ -606,6 +770,13 @@ test('Existing Development Admin Dashboard light and dark visual review', async 
       await scan();
       await page.screenshot({
         path: 'docs/screenshots/admin2/checkpoint-d/programs-mobile-dark.png',
+        fullPage: true,
+        mask: screenshotMasks,
+        maskColor: '#1b293f',
+        style: 'nextjs-portal { display: none !important; }',
+      });
+      await page.screenshot({
+        path: 'docs/screenshots/admin2/final-blocker-resolution/admin-navigation-mobile-dark.png',
         fullPage: true,
         mask: screenshotMasks,
         maskColor: '#1b293f',
