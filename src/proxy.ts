@@ -9,7 +9,11 @@ import { securityHeaders } from '@/lib/production/security';
 import { validateEnvironment } from '@/lib/production/config';
 import { log } from '@/lib/production/logging';
 import { isAuthConfigured } from '@/lib/auth/config';
-import { lmsAuthPath, lmsReturn } from '@/lib/auth/lms-entry';
+import {
+  forwardedLmsRouteHeaders,
+  lmsAuthPath,
+  lmsReturn,
+} from '@/lib/auth/lms-entry';
 import { dashboardDestination } from '@/lib/auth/redirects';
 import {
   adminSignInPath,
@@ -51,14 +55,18 @@ const withClerk = clerkMiddleware(
       const session = await auth();
       if (!session.userId) return loginRedirect(request, plan.path);
     }
+    const forwardedHeaders = forwardedLmsRouteHeaders(
+      request.headers,
+      plan.path,
+    );
     if (plan.kind === 'rewrite') {
       const url = request.nextUrl.clone();
       url.pathname = plan.path;
       return NextResponse.rewrite(url, {
-        request: { headers: request.headers },
+        request: { headers: forwardedHeaders },
       });
     }
-    return NextResponse.next({ request: { headers: request.headers } });
+    return NextResponse.next({ request: { headers: forwardedHeaders } });
   },
   { authorizedParties: authorizedSessionParties() },
 );

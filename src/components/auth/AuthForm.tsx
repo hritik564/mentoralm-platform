@@ -2,10 +2,11 @@
 
 import { SignIn, SignUp } from '@clerk/nextjs';
 import { useAuthAvailable } from './AuthProvider';
+import { lmsHref } from '@/lib/platform/domains';
 
 export function AuthForm({
   mode,
-  destination = '/dashboard',
+  destination = lmsHref('/learn'),
   sheet = false,
 }: {
   mode: 'sign-in' | 'sign-up';

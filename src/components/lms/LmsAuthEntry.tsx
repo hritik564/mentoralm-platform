@@ -24,7 +24,7 @@ export async function LmsAuthEntry({
   if (isAuthConfigured()) {
     try {
       if ((await auth()).userId) {
-        await getLmsRepository();
+        if (internal !== '/learn') await getLmsRepository();
         redirect(lmsHref(internal));
       }
     } catch (error) {

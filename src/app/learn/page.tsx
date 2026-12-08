@@ -19,6 +19,9 @@ import { SchoolRegistration } from '@/lib/school-registration/student';
 import { websiteHref } from '@/lib/platform/domains';
 import { LmsHomeHighlights } from '@/components/lms/LmsHomeHighlights';
 import { MobileLmsHome } from '@/components/lms/MobileLmsHome';
+import { entitledStudentWhere } from '@/lib/lms/entitlement';
+import { StudentError } from '@/lib/student/errors';
+import { canEnterStudentLmsHome } from '@/lib/lms/home-access';
 export const dynamic = 'force-dynamic';
 export default async function LmsHome() {
   return (
@@ -26,6 +29,79 @@ export default async function LmsHome() {
       load={async () => {
         const user = await requireStudentIdentity();
         const student = await getCurrentStudent();
+        const database = getDatabase();
+        const account = await database.user.findUnique({
+          where: { id: student.id },
+          select: { role: true, lmsAccessOverride: true },
+        });
+        if (
+          !account ||
+          !canEnterStudentLmsHome({
+            role: account.role,
+            lmsAccessOverride: account.lmsAccessOverride,
+          })
+        )
+          throw new StudentError('FORBIDDEN');
+        const hasLearningAccess = Boolean(
+          await database.user.findFirst({
+            where: entitledStudentWhere(student.id),
+            select: { id: true },
+          }),
+        );
+        if (!hasLearningAccess) {
+          const registrationPending = await new SchoolRegistration(
+            database,
+          ).hasPendingStudentApplication(student.id);
+          return (
+            <>
+              <div className="lms-b-desktop-tablet">
+                <div className="lms-heading">
+                  <div>
+                    <h1>
+                      Welcome
+                      {user.firstName ? `, ${user.firstName}` : ''}.
+                    </h1>
+                    <p>Your learning space is ready.</p>
+                  </div>
+                </div>
+                <section
+                  className="lms-panel lms-home-empty"
+                  aria-labelledby="lms-home-empty-title"
+                >
+                  <h2 id="lms-home-empty-title">No courses yet</h2>
+                  <p>
+                    Courses and classes will appear here when learning access
+                    and enrollment are active.
+                  </p>
+                  <Link
+                    className="lms-action lms-action--secondary"
+                    href={websiteHref('/dashboard/support')}
+                  >
+                    Contact Support →
+                  </Link>
+                </section>
+              </div>
+              <div className="lms-b-mobile-legacy">
+                <MobileLmsHome
+                  courses={[]}
+                  nextClass={null}
+                  tasks={[]}
+                  hasLearningAccess={false}
+                />
+                {registrationPending && (
+                  <aside className="lms-registration-notice" aria-live="polite">
+                    <strong>
+                      Your school registration is awaiting review.
+                    </strong>
+                    <Link href={websiteHref('/school-registration')}>
+                      View registration →
+                    </Link>
+                  </aside>
+                )}
+              </div>
+            </>
+          );
+        }
         const identity = await getLmsIdentity();
         const [courses, classes, registrationPending] = await Promise.all([
           (await getLearningRepository()).courses(),

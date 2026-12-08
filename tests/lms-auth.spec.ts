@@ -170,11 +170,13 @@ test('existing shared account skips entry and preserves course authorization, su
     await expect(
       page.getByRole('heading', { name: 'Course not available' }),
     ).toBeVisible();
-    for (const path of ['/learn/support', '/learn/profile', '/dashboard']) {
+    for (const path of ['/learn/support', '/learn/profile']) {
       await page.goto(path);
       await expect(page).toHaveURL(path);
       await expect(page.locator('h1').first()).toBeVisible();
     }
+    await page.goto('/dashboard');
+    await expect(page).toHaveURL(/\/learn$/);
     await page.goto('/learn');
     await page.getByRole('button', { name: /Open account menu for/ }).click();
     await page.getByRole('button', { name: 'Log out', exact: true }).click();
@@ -219,8 +221,10 @@ test('real Development signup stays unentitled, supports contacting Support and 
     const verify = page.getByRole('button', { name: /verify|continue/i });
     if ((await verify.count()) && (await verify.first().isVisible()))
       await verify.first().click();
+    await expect(page).toHaveURL(/\/learn$/);
+    await expect(page.locator('.lms-shell')).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: 'Learning access unavailable' }),
+      page.getByRole('heading', { name: 'No courses yet' }),
     ).toBeVisible();
     const users = (
       await clerk.users.getUserList({ emailAddress: [email], limit: 2 })
@@ -237,23 +241,13 @@ test('real Development signup stays unentitled, supports contacting Support and 
     expect(
       (await context.request.get('/api/lms/account/profile')).status(),
     ).toBe(403);
-    await page.getByRole('button', { name: 'Contact Support' }).click();
-    await expect(page.getByRole('dialog')).toBeVisible();
-    await page
-      .getByLabel('Subject', { exact: true })
-      .fill('Temporary auth validation');
-    await page
-      .getByLabel('Message', { exact: true })
-      .fill('Please help with my learning access. Test ticket.');
-    await page
-      .getByRole('button', { name: 'Submit ticket', exact: true })
-      .click();
     await expect(
-      page.getByText('Your support ticket has been created.'),
-    ).toBeVisible();
+      page.getByRole('link', { name: 'Contact Support' }).first(),
+    ).toHaveAttribute('href', '/dashboard/support');
     await page.goto('/lms-auth/sign-in');
+    await expect(page).toHaveURL(/\/learn$/);
     await expect(
-      page.getByRole('heading', { name: 'Learning access unavailable' }),
+      page.getByRole('heading', { name: 'No courses yet' }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Log out', exact: true }).click();
     await expect(page).toHaveURL(/\/lms-auth\/sign-in/);

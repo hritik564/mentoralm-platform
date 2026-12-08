@@ -294,11 +294,29 @@ test('authenticated student LMS consolidation across desktop, tablet and mobile'
       page.getByRole('button', { name: 'Notifications unavailable' }),
     ).toBeDisabled();
     await expect(page.locator('.lms-mobile-header__title h1')).not.toBeEmpty();
+    const signedInName = await page.evaluate(() => {
+      const clerk = (
+        window as unknown as {
+          Clerk?: {
+            user?: { fullName?: string | null; username?: string | null };
+          };
+        }
+      ).Clerk;
+      return clerk?.user?.fullName || clerk?.user?.username || null;
+    });
+    expect(signedInName).toBeTruthy();
+    await expect(page.locator('.lms-mobile-header__title h1')).toContainText(
+      signedInName!,
+    );
     await expect(page.locator('.lms-sidebar')).toBeHidden();
     await capture('mobile-home', 'light');
     await capture('mobile-home', 'dark');
 
     await mobileNav.getByRole('link', { name: 'Learn' }).click();
+    await expect(page.locator('.lms-shell')).toHaveAttribute(
+      'data-lms-theme',
+      'dark',
+    );
     await expect(page).toHaveURL(
       new RegExp(`/learn/courses/${course.id}$|/learn/lectures$`),
     );
