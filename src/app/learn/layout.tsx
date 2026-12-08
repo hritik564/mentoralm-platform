@@ -42,6 +42,8 @@ export default async function LmsLayout({
     requestHeaders.get('host') || 'localhost',
   );
   const isStudentHome = requestHeaders.get(lmsResolvedRouteHeader) === '/learn';
+  const isStudentSchedule =
+    requestHeaders.get(lmsResolvedRouteHeader) === '/learn/schedule';
   let identity;
   try {
     identity = await requireStudentIdentity(entry);
@@ -59,7 +61,8 @@ export default async function LmsLayout({
   return (
     <DashboardTheme initialTheme={theme}>
       <LmsShell user={identity}>
-        {isStudentHome ? (
+        {/* Schedule has its own entitlement-filtered projection so unentitled identities can see an empty state. */}
+        {isStudentHome || isStudentSchedule ? (
           children
         ) : (
           <LmsBoundary

@@ -18,6 +18,10 @@ test('authenticated synthetic Development student mobile LMS visual acceptance',
   let signedIn = false;
   const review = 'docs/reviews/mobile-lms-release';
   try {
+    const { clerkSetup, setupClerkTestingToken } =
+      await import('@clerk/testing/playwright');
+    await clerkSetup();
+    await setupClerkTestingToken({ page });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/sign-in');
     await signInTestAccount(page, owner);
@@ -108,10 +112,30 @@ test('authenticated synthetic Development student mobile LMS visual acceptance',
             page.getByRole('heading', { name: 'Sessions' }),
           ).toBeVisible();
         }
-        if (screen.name === 'schedule')
+        if (screen.name === 'schedule') {
+          const upcomingTab = page.getByRole('tab', {
+            name: /Upcoming Sessions/,
+          });
+          const pastTab = page.getByRole('tab', { name: /Past Sessions/ });
+          await expect(upcomingTab).toHaveAttribute('aria-selected', 'true');
           await expect(
-            page.getByText('No upcoming classes are scheduled.'),
+            page.getByRole('heading', { name: 'No sessions scheduled' }),
           ).toBeVisible();
+          await expect(
+            page.getByText('Stay tuned! Your schedule will be posted soon.'),
+          ).toBeVisible();
+          await upcomingTab.focus();
+          await page.keyboard.press('ArrowRight');
+          await expect(pastTab).toHaveAttribute('aria-selected', 'true');
+          await expect(
+            page.getByRole('heading', { name: 'No past sessions yet' }),
+          ).toBeVisible();
+          await expect(
+            page.getByText('Your completed sessions will appear here.'),
+          ).toBeVisible();
+          await page.keyboard.press('ArrowLeft');
+          await expect(upcomingTab).toHaveAttribute('aria-selected', 'true');
+        }
         if (screen.name === 'more')
           await expect(
             page.getByRole('heading', { name: 'Settings & Account' }),
@@ -174,6 +198,30 @@ test('authenticated synthetic Development student mobile LMS visual acceptance',
         .locator('.lms-b-card[aria-labelledby="lms-b-courses-title"]')
         .getByText('Synthetic Mobile Acceptance Course', { exact: true }),
     ).toBeVisible();
+    await mkdir('docs/reviews/student-schedule', { recursive: true });
+    await page.goto('/learn/schedule');
+    for (const theme of ['light', 'dark'] as const) {
+      await page.context().addCookies([
+        {
+          name: 'mentoralm-product-theme',
+          value: theme,
+          url: 'http://localhost:3137',
+        },
+      ]);
+      await page.reload();
+      await expect(page.locator('.lms-shell')).toHaveAttribute(
+        'data-lms-theme',
+        theme,
+      );
+      await expect(
+        page.getByRole('heading', { name: 'No sessions scheduled' }),
+      ).toBeVisible();
+      await page.screenshot({
+        path: `docs/reviews/student-schedule/desktop-${theme}.png`,
+        mask: [page.locator('.lms-account-menu .account-avatar')],
+        maskColor: theme === 'dark' ? '#1b293f' : '#f2f7fc',
+      });
+    }
     await page.setViewportSize({ width: 320, height: 844 });
     await page.goto('/learn');
     expect(

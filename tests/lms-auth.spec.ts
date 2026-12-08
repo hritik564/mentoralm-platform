@@ -113,6 +113,7 @@ test('signed-out entry, safe deep return and responsive themes', async ({
 });
 test('existing shared account skips entry and preserves course authorization, support, profile and logout', async ({
   page,
+  context,
 }) => {
   const owner = process.env.LMS_UI_OWNER;
   if (!owner) throw Error('Explicit seeded Development owner required.');
@@ -300,6 +301,83 @@ test('existing shared account skips entry and preserves course authorization, su
         page.getByRole('heading', { level: 1 }).first(),
       ).toBeVisible();
     }
+    await mkdir('docs/reviews/student-schedule', { recursive: true });
+    await page.goto('/learn/schedule');
+    await expect(
+      page.getByRole('heading', { name: 'Schedule', exact: true }),
+    ).toBeVisible();
+    const upcoming = page.getByRole('tab', { name: /Upcoming Sessions/ });
+    const past = page.getByRole('tab', { name: /Past Sessions/ });
+    await expect(upcoming).toHaveAttribute('aria-selected', 'true');
+    await expect(
+      page.getByRole('heading', { name: 'No sessions scheduled' }),
+    ).toBeVisible();
+    for (const theme of ['light', 'dark'] as const) {
+      await context.addCookies([
+        {
+          name: 'mentoralm-product-theme',
+          value: theme,
+          url: 'http://localhost:3137',
+        },
+      ]);
+      for (const viewport of [
+        { name: 'desktop', width: 1440, height: 1000 },
+        { name: 'mobile', width: 390, height: 844 },
+      ]) {
+        await page.setViewportSize(viewport);
+        await page.reload();
+        await page.addStyleTag({
+          content: 'nextjs-portal { display: none !important; }',
+        });
+        await expect(page.locator('.lms-shell')).toHaveAttribute(
+          'data-lms-theme',
+          theme,
+        );
+        await expect(upcoming).toHaveAttribute('aria-selected', 'true');
+        if (viewport.name === 'mobile') {
+          const mobileNav = page.locator('.lms-mobile-tabs');
+          await expect(mobileNav).toBeVisible();
+          await expect(mobileNav.getByRole('link')).toHaveCount(5);
+          await expect(
+            mobileNav.getByRole('link', { name: 'Schedule' }),
+          ).toHaveAttribute('aria-current', 'page');
+        }
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        ).toBe(true);
+        const axe = await new AxeBuilder({ page }).analyze();
+        expect(axe.violations).toEqual([]);
+        await page.screenshot({
+          path: `docs/reviews/student-schedule/${viewport.name}-${theme}.png`,
+          mask: [page.locator('.lms-account-menu .account-avatar')],
+          maskColor: theme === 'dark' ? '#1b293f' : '#f2f7fc',
+        });
+      }
+      for (const width of [320, 375, 390, 414, 430]) {
+        await page.setViewportSize({ width, height: 844 });
+        expect(
+          await page.evaluate(
+            () =>
+              document.documentElement.scrollWidth <= innerWidth &&
+              document.querySelector('.lms-student-schedule-tabs')!
+                .scrollWidth <=
+                document.querySelector('.lms-student-schedule-tabs')!
+                  .clientWidth,
+          ),
+        ).toBe(true);
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      await upcoming.focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(past).toHaveAttribute('aria-selected', 'true');
+      await expect(
+        page.getByRole('heading', { name: 'No past sessions yet' }),
+      ).toBeVisible();
+      await page.keyboard.press('ArrowLeft');
+      await expect(upcoming).toHaveAttribute('aria-selected', 'true');
+    }
     await page.goto('/dashboard');
     await expect(page).toHaveURL(/\/learn$/);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -347,6 +425,14 @@ test('real Development signup stays unentitled, supports contacting Support and 
     await expect(
       page.getByRole('heading', { name: 'No courses yet' }),
     ).toBeVisible();
+    await page.goto('/learn/schedule');
+    await expect(
+      page.getByRole('heading', { name: 'No sessions scheduled' }),
+    ).toBeVisible();
+    await expect(
+      page.getByText('Stay tuned! Your schedule will be posted soon.'),
+    ).toBeVisible();
+    await page.goto('/learn');
     const users = (
       await clerk.users.getUserList({ emailAddress: [email], limit: 2 })
     ).data;
