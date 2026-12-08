@@ -26,7 +26,7 @@ import {
 } from '@/lib/admin/navigation';
 import type { AccountIdentity } from '../auth/UserAvatar';
 import { adminHref } from '@/lib/platform/domains';
-import { adminPathPermission } from '@/lib/admin/permissions';
+import { adminNavigationPathAllowed } from '@/lib/admin/permissions';
 import type {
   AdminPermission,
   AdminAuthority,
@@ -260,13 +260,9 @@ export function AdminShell({
                     operational areas.
                   </p>
                 </section>
-              ) : adminPathPermission(
+              ) : !adminNavigationPathAllowed(
                   path.startsWith('/admin') ? path : `/admin${path}`,
-                ) &&
-                !access.permissions.includes(
-                  adminPathPermission(
-                    path.startsWith('/admin') ? path : `/admin${path}`,
-                  )!,
+                  access.permissions,
                 ) ? (
                 <section className="admin-card">
                   <h1>Access unavailable</h1>

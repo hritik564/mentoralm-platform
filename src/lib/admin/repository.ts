@@ -10,6 +10,7 @@ import { AdminOperations } from './operations';
 import { adminHandle as handle } from './handles';
 import type { Directory } from './directory';
 import { configuredRecordingStore } from './recordings';
+import { localDayRange } from './learning';
 const studentSelect = {
   id: true,
   clerkUserId: true,
@@ -315,6 +316,20 @@ export class AdminRepository extends AdminOperations {
   async batch(id: string, input: Record<string, string | undefined> = {}) {
     await this.authorize();
     const p = params(input);
+    const sessionGroup = input.sessionGroup;
+    if (
+      sessionGroup &&
+      !['To Schedule', 'Today', 'Upcoming', 'Past'].includes(sessionGroup)
+    )
+      throw new StudentError('INVALID_INPUT');
+    const sessionPage = Number(input.sessionPage || '1');
+    if (
+      !Number.isSafeInteger(sessionPage) ||
+      sessionPage < 1 ||
+      sessionPage > 10000
+    )
+      throw new StudentError('INVALID_INPUT');
+    const sessionSkip = (sessionPage - 1) * 20;
     const b = await this.db.batch.findUnique({
       where: { id },
       include: {
@@ -325,31 +340,109 @@ export class AdminRepository extends AdminOperations {
           include: { instructor: { select: { id: true, clerkUserId: true } } },
           take: 100,
         },
-        sessions: {
-          include: {
-            liveAccess: { select: { timezone: true } },
-            instructor: { select: { clerkUserId: true } },
-            item: { select: { title: true } },
-            curriculumSession: {
-              select: {
-                title: true,
-                items: {
-                  where: { type: 'RESOURCE', published: true },
-                  select: {
-                    published: true,
-                    resource: { select: { storageKey: true } },
-                  },
-                },
-              },
-            },
-            recording: true,
-          },
-          orderBy: { startsAt: 'desc' },
-          take: 50,
-        },
       },
     });
     if (!b) throw new StudentError('NOT_FOUND');
+    const { start: dayStart, end: nextDay } = localDayRange(
+      new Date(),
+      b.timezone || 'UTC',
+    );
+    const sessionWhere: Prisma.BatchSessionWhereInput = !sessionGroup
+      ? { batchId: id }
+      : sessionGroup === 'To Schedule'
+        ? { batchId: id, id: { in: [] } }
+        : sessionGroup === 'Today'
+          ? {
+              batchId: id,
+              status: 'SCHEDULED',
+              startsAt: { gte: dayStart, lt: nextDay },
+            }
+          : sessionGroup === 'Upcoming'
+            ? { batchId: id, status: 'SCHEDULED', startsAt: { gte: nextDay } }
+            : {
+                batchId: id,
+                OR: [
+                  { status: { in: ['HELD', 'CANCELLED'] } },
+                  { status: 'SCHEDULED', startsAt: { lt: dayStart } },
+                ],
+              };
+    const sessions = await this.db.batchSession.findMany({
+      where: sessionWhere,
+      include: {
+        liveAccess: {
+          select: { timezone: true, meetingUrl: true, publishedAt: true },
+        },
+        instructor: { select: { clerkUserId: true } },
+        item: { select: { title: true } },
+        curriculumSession: {
+          select: {
+            title: true,
+            items: {
+              where: { type: 'RESOURCE', published: true },
+              select: {
+                published: true,
+                resource: { select: { storageKey: true } },
+              },
+            },
+          },
+        },
+        recording: true,
+      },
+      orderBy:
+        sessionGroup === 'Past'
+          ? [{ startsAt: 'desc' }, { id: 'asc' }]
+          : [{ startsAt: 'asc' }, { id: 'asc' }],
+      skip: sessionGroup ? sessionSkip : 0,
+      take: sessionGroup ? 20 : 50,
+    });
+    const [todayCount, upcomingCount, pastCount, toSchedule] =
+      await Promise.all([
+        this.db.batchSession.count({
+          where: {
+            batchId: id,
+            status: 'SCHEDULED',
+            startsAt: { gte: dayStart, lt: nextDay },
+          },
+        }),
+        this.db.batchSession.count({
+          where: {
+            batchId: id,
+            status: 'SCHEDULED',
+            startsAt: { gte: nextDay },
+          },
+        }),
+        this.db.batchSession.count({
+          where: {
+            batchId: id,
+            OR: [
+              { status: { in: ['HELD', 'CANCELLED'] } },
+              { status: 'SCHEDULED', startsAt: { lt: dayStart } },
+            ],
+          },
+        }),
+        b.courseId
+          ? this.db.section.findMany({
+              where: {
+                courseId: b.courseId,
+                published: true,
+                batchSessions: {
+                  none: { batchId: id, status: { not: 'CANCELLED' } },
+                },
+              },
+              select: { id: true, title: true, position: true },
+              orderBy: [{ position: 'asc' }, { id: 'asc' }],
+            })
+          : Promise.resolve([]),
+      ]);
+    const sessionCounts = {
+      'To Schedule': toSchedule.length,
+      Today: todayCount,
+      Upcoming: upcomingCount,
+      Past: pastCount,
+    };
+    const sessionTotal = sessionGroup
+      ? sessionCounts[sessionGroup as keyof typeof sessionCounts]
+      : await this.db.batchSession.count({ where: { batchId: id } });
     const [members, memberTotal] = await Promise.all([
       this.db.batchMembership.findMany({
         where: { batchId: id },
@@ -366,7 +459,7 @@ export class AdminRepository extends AdminOperations {
       ...new Set([
         ...members.map((m) => m.student.clerkUserId),
         ...b.instructors.map((i) => i.instructor.clerkUserId),
-        ...b.sessions.flatMap((s) =>
+        ...sessions.flatMap((s) =>
           s.instructor ? [s.instructor.clerkUserId] : [],
         ),
       ]),
@@ -382,6 +475,7 @@ export class AdminRepository extends AdminOperations {
       programRef: b.programId ? handle('program', b.programId) : null,
       scope: b.course?.title || b.program?.title || 'Unscoped',
       timezone: b.timezone,
+      schoolName: b.schoolName,
       starts: b.startsAt?.toISOString() || null,
       ends: b.endsAt?.toISOString() || null,
       access: b.lmsAccessEnabled,
@@ -391,6 +485,14 @@ export class AdminRepository extends AdminOperations {
       },
       page: p.page,
       total: memberTotal,
+      sessionPage,
+      sessionTotal,
+      sessionCounts,
+      scheduleNeeds: toSchedule.map((section) => ({
+        ref: handle('section', section.id),
+        title: section.title,
+        position: section.position,
+      })),
       members: await Promise.all(
         members.map(async (m) => ({
           ref: handle('student', m.userId),
@@ -411,7 +513,7 @@ export class AdminRepository extends AdminOperations {
           'Identity unavailable',
         assigned: i.assignedAt.toISOString(),
       })),
-      sessions: b.sessions.map((s) => ({
+      sessions: sessions.map((s) => ({
         ref: handle('session', s.id),
         title: s.title,
         status: s.status,
@@ -443,6 +545,28 @@ export class AdminRepository extends AdminOperations {
           ? directory.get(s.instructor.clerkUserId)?.name ||
             'Identity unavailable'
           : null,
+        readiness: (() => {
+          const instructorAssigned =
+            !!s.instructorId &&
+            b.instructors.some((row) => row.instructorId === s.instructorId);
+          const meetingLinkPublished =
+            !!s.liveAccess?.meetingUrl && !!s.liveAccess.publishedAt;
+          if (instructorAssigned && meetingLinkPublished)
+            return { status: 'READY' as const, missing: [] as string[] };
+          const missing = [
+            ...(!instructorAssigned ? ['Instructor'] : []),
+            ...(!meetingLinkPublished ? ['Meeting link'] : []),
+          ];
+          return {
+            status:
+              missing.length > 1
+                ? ('SETUP_INCOMPLETE' as const)
+                : missing[0] === 'Instructor'
+                  ? ('MISSING_INSTRUCTOR' as const)
+                  : ('MISSING_LINK' as const),
+            missing,
+          };
+        })(),
         location: s.locationLabel,
         externalTargetId: s.externalTargetId,
         recording: s.recording
@@ -532,9 +656,9 @@ export class AdminRepository extends AdminOperations {
       session.batch.courseId ||
       session.item?.section.course.id ||
       null;
-    const ready =
-      instructorAssigned &&
-      !!(session.liveAccess?.meetingUrl || session.externalTargetId);
+    const meetingLinkPublished =
+      !!session.liveAccess?.meetingUrl && !!session.liveAccess.publishedAt;
+    const ready = instructorAssigned && meetingLinkPublished;
     return {
       ref: handle('session', session.id),
       batchRef: handle('batch', session.batchId),
@@ -563,7 +687,7 @@ export class AdminRepository extends AdminOperations {
       status: session.status,
       completedAt: session.completedAt?.toISOString() || null,
       meetingUrl: session.liveAccess?.meetingUrl || null,
-      meetingLinkPublished: !!session.liveAccess?.publishedAt,
+      meetingLinkPublished,
       manualMeetingReference: session.externalTargetId,
       providerWebinarConfigured: !!session.liveAccess?.providerWebinarId,
       recordingStatus: session.recording?.status || 'NO_RECORDING',
@@ -571,8 +695,7 @@ export class AdminRepository extends AdminOperations {
       attendanceCount: session._count.attendance,
       readiness: ready
         ? 'READY'
-        : !instructorAssigned &&
-            !(session.liveAccess?.meetingUrl || session.externalTargetId)
+        : !instructorAssigned && !meetingLinkPublished
           ? 'SETUP_INCOMPLETE'
           : !instructorAssigned
             ? 'MISSING_INSTRUCTOR'

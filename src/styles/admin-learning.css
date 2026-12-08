@@ -84,6 +84,53 @@
   font-size: 12px;
   white-space: nowrap;
 }
+.learning-category-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.learning-category-tabs > button {
+  min-width: 0;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--a-line);
+  border-radius: 12px;
+  background: var(--a-surface);
+  color: var(--a-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    border-color 140ms,
+    background-color 140ms,
+    color 140ms;
+}
+.learning-category-tabs > button[aria-selected='true'] {
+  border-color: var(--a-accent);
+  background: color-mix(in srgb, var(--a-accent) 10%, var(--a-surface));
+  color: var(--a-accent);
+}
+.learning-category-tabs > button:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--a-accent) 55%, transparent);
+  outline-offset: 2px;
+}
+.learning-tab-count {
+  min-width: 24px;
+  min-height: 24px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--a-accent) 10%, var(--a-surface));
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
 .learning-context-panel > h2 {
   margin-bottom: 12px;
 }
@@ -368,6 +415,15 @@
   }
 }
 @media (max-width: 540px) {
+  .learning-category-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .learning-category-tabs > button {
+    min-height: 44px;
+    padding: 9px 10px;
+    font-size: 12px;
+  }
   .learning-primary-areas {
     gap: 10px;
   }

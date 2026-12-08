@@ -776,11 +776,11 @@ test('Populated 27-migration baseline upgrades to the current manifest without l
     );
     assert.ok(!/^\s*(DROP|DELETE|UPDATE|TRUNCATE)\s/im.test(sql));
     assert.equal(createHash('sha256').update(sql).digest('hex'), m.checksum);
-    const applied = await f.db.$queryRaw<{ migration_name: string }[]>`
-      SELECT migration_name FROM "_prisma_migrations"
+    const applied = await f.db.$queryRawUnsafe<{ migration_name: string }[]>(
+      `SELECT migration_name FROM "${schema}"."_prisma_migrations"
       WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL
-      ORDER BY migration_name
-    `;
+       ORDER BY migration_name`,
+    );
     assert.deepEqual(
       applied.map(({ migration_name }) => migration_name),
       migrationManifest.map(({ name }) => name).sort(),

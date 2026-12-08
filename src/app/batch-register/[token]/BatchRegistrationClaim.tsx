@@ -77,11 +77,9 @@ export function BatchRegistrationClaim({ token }: { token: string }) {
         </p>
         <p>
           Use your own MentoraLM account. Email verification and the Batch
-          eligibility check are required before access is granted.
+          roster match are required before access is granted. Verified email
+          confirms account control only; it is not guardian consent.
         </p>
-        {preview.codeRequired && (
-          <p>This Batch requires its enrollment code after you sign in.</p>
-        )}
         {!preview.available && (
           <p role="status">
             This Batch is not currently accepting new enrollment.
@@ -126,8 +124,8 @@ export function BatchRegistrationClaim({ token }: { token: string }) {
       </p>
       <p>
         Registration requires your signed-in account and a verified primary
-        email. An enrollment code is required only when your invitation asks for
-        one. This invitation is private; do not forward it.
+        email matched to the school-authorized Batch roster. Email verification
+        is not guardian consent. This invitation is private; do not forward it.
       </p>
       {!preview.available || !preview.registrationOpen ? (
         <p role="status">
@@ -167,16 +165,18 @@ export function BatchRegistrationClaim({ token }: { token: string }) {
             }
           }}
         >
-          <label>
-            Enrollment code
-            <input
-              autoComplete="off"
-              maxLength={120}
-              required={preview.codeRequired}
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-            />
-          </label>
+          {preview.codeRequired && (
+            <label>
+              Enrollment code
+              <input
+                autoComplete="off"
+                maxLength={120}
+                required
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+              />
+            </label>
+          )}
           <button className="lms-action" disabled={busy}>
             {busy ? 'Verifying…' : 'Verify and join Batch'}
           </button>
@@ -184,9 +184,10 @@ export function BatchRegistrationClaim({ token }: { token: string }) {
       )}
       {message && <p role="alert">{message}</p>}
       <p className="lms-muted">
-        A forwarded link or shared code cannot replace a verified account, Batch
-        eligibility, or required consent and sponsorship review. This invitation
-        never allows choosing a different Course or Batch.
+        A forwarded link cannot replace the verified email match to the exact
+        school-authorized Batch roster. Email verification is not guardian
+        consent, and this link never allows choosing a different Course or
+        Batch.
       </p>
     </section>
   );

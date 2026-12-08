@@ -2,6 +2,10 @@
 
 **Status:** Read-only preparation only. No roles/ACLs/backups/database contents/migrations were changed or created by this work.
 
+## Current branch verification — 2026-12-08
+
+The preparation notes below describe the earlier 29-migration Development snapshot and are retained as history. On the current `feature/admin2-premium-ui` branch, read-only preflight verified 32 applied migrations in both `mentoralm_dev` (`127.0.0.1:5432`) and the separate `mentoralm_test` (`127.0.0.1:5434`), with 33 source/checksum entries. The only pending source is this branch's additive `20261208120000_school_batch_admission_authorization`. It has been applied only by disposable isolated Test schemas used by domain tests; no persistent Dev or Test migration was executed. The Development runtime role is the non-elevated `mentoralm_dev_app`; the Test migrator is `mentoralm_test_migrator`. `dev:local` remains correctly blocked by the pending Development migration. No Production, staging or recovery target was accessed.
+
 ## Verified Development target
 
 Read-only preflight confirmed the local PostgreSQL 16.15 cluster at `127.0.0.1:5432`, database `mentoralm_dev`, schema `public`. Database OID is `16384`; the independently pinned cluster fingerprint is recorded only in ignored local configuration. The database is approximately 13 MB, with 66 table/partition relations. No data was dumped or copied.

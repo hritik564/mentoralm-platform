@@ -1,4 +1,5 @@
 import type { AdminPermission } from '../../generated/prisma/client';
+import { workspacePermissions } from './navigation';
 export const adminPermissions = [
   'STUDENTS_MANAGE',
   'BATCHES_MANAGE',
@@ -113,4 +114,21 @@ export function adminPathPermission(path: string): AdminPermission | null {
     ...operationalPermissions,
   };
   return map[segment] || null;
+}
+
+/**
+ * Presentation gate for the Admin shell only. The Learning landing page is a
+ * permission-filtered index, so any permission represented in that workspace
+ * may open it; every data endpoint and mutation still authorizes independently.
+ */
+export function adminNavigationPathAllowed(
+  path: string,
+  permissions: readonly AdminPermission[],
+) {
+  if (path === '/admin/learning')
+    return workspacePermissions('learning').some((permission) =>
+      permissions.includes(permission),
+    );
+  const required = adminPathPermission(path);
+  return !required || permissions.includes(required);
 }

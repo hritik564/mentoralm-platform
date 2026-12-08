@@ -11,6 +11,7 @@ import {
 } from '../src/lib/admin/navigation';
 import {
   adminPermissions,
+  adminNavigationPathAllowed,
   adminPathPermission,
 } from '../src/lib/admin/permissions';
 import {
@@ -85,6 +86,22 @@ test('Admin navigation has seven permission-filtered domain groups with permissi
   assert.equal(
     adminPathPermission('/admin/marketplace/new'),
     'MARKETPLACE_MANAGE',
+  );
+  assert.equal(
+    adminNavigationPathAllowed('/admin/learning', ['ACADEMICS_MANAGE']),
+    true,
+  );
+  assert.equal(
+    adminNavigationPathAllowed('/admin/learning', ['BATCHES_MANAGE']),
+    true,
+  );
+  assert.equal(
+    adminNavigationPathAllowed('/admin/learning', ['MARKETPLACE_MANAGE']),
+    false,
+  );
+  assert.equal(
+    adminNavigationPathAllowed('/admin/learning/classes', ['ACADEMICS_MANAGE']),
+    false,
   );
 });
 test('Audit-only and referral-only administrators retain their existing child access', () => {

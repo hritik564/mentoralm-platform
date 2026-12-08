@@ -7,7 +7,9 @@ import {
   AdminBatchEnrollment,
   normalizedEmailDigest,
 } from '../src/lib/admin/batch-enrollment';
-import { adminHandle } from '../src/lib/admin/handles';
+import { adminHandle, adminId } from '../src/lib/admin/handles';
+import { entitledStudentWhere } from '../src/lib/lms/entitlement';
+import { enrollmentAccessWhere } from '../src/lib/lms/enrollment-access';
 import type { Directory } from '../src/lib/admin/directory';
 
 const deny = (promise: Promise<unknown>, code: string) =>
@@ -42,6 +44,7 @@ async function setup() {
       data: {
         code: `ML-${randomBytes(9).toString('hex').toUpperCase()}`,
         name: 'Enrollment Batch A',
+        schoolName: 'Synthetic Learning School',
         courseId: course.id,
         status: 'ACTIVE',
         lmsAccessEnabled: true,
@@ -188,6 +191,15 @@ test('Admin Batch enrollment validates existing users, is idempotent, capacity-a
 test('CSV import stores only keyed email digests and leaves unverified identities pending', async () => {
   const f = await setup();
   try {
+    await f.service().authorizeSchoolBatch(adminHandle('batch', f.batch.id), {
+      representativeName: 'Synthetic School Contact',
+      representativeRole: 'Program Coordinator',
+      externalReference: `AUTH-${randomBytes(8).toString('hex')}`,
+      policyVersion: 'synthetic-school-policy-test-v1',
+      expiresAt: '2027-02-01T00:00:00.000Z',
+      representativeVerified: true,
+      guardianRecordsConfirmed: true,
+    });
     const verified = await f.db.user.create({
       data: { clerkUserId: 'csv_verified_student' },
     });
@@ -250,36 +262,60 @@ test('CSV import stores only keyed email digests and leaves unverified identitie
   }
 });
 
-test('Batch registration checks code/roster eligibility before provisioning and claims idempotently', async () => {
+test('School-managed Batch registration requires verified authorization and exact roster eligibility before provisioning', async () => {
   const f = await setup();
   try {
     const service = f.service();
     const batchRef = adminHandle('batch', f.batch.id);
-    const codeLink = await service.createLink(
+    await deny(
+      service.createLink(batchRef, 'ROSTER_MATCH', '2026-12-31T12:00:00.000Z'),
+      'INVALID_INPUT',
+    );
+    await deny(
+      service.createLink(batchRef, 'ROSTER_MATCH', '2027-01-02T12:00:00.000Z'),
+      'CONFLICT',
+    );
+    await deny(
+      service.createLink(
+        batchRef,
+        'ENROLLMENT_CODE',
+        '2027-01-02T12:00:00.000Z',
+      ),
+      'CONFLICT',
+    );
+    const authorization = await service.authorizeSchoolBatch(batchRef, {
+      representativeName: 'Synthetic School Contact',
+      representativeRole: 'Program Coordinator',
+      externalReference: `AUTH-${randomBytes(8).toString('hex')}`,
+      policyVersion: 'synthetic-school-policy-test-v1',
+      expiresAt: '2027-02-01T00:00:00.000Z',
+      representativeVerified: true,
+      guardianRecordsConfirmed: true,
+    });
+    await deny(
+      service.authorizeSchoolBatch(batchRef, {
+        representativeName: 'Synthetic School Contact',
+        representativeRole: 'Program Coordinator',
+        externalReference: `AUTH-${randomBytes(8).toString('hex')}`,
+        policyVersion: 'synthetic-school-policy-test-v1',
+        expiresAt: '2027-02-01T00:00:00.000Z',
+        representativeVerified: false,
+        guardianRecordsConfirmed: true,
+      }),
+      'INVALID_INPUT',
+    );
+    await service.confirmCsv(batchRef, 'email\nstudent@example.test\n');
+    const link = await service.createLink(
       batchRef,
-      'ENROLLMENT_CODE',
+      'ROSTER_MATCH',
       '2027-01-02T12:00:00.000Z',
     );
-    const token = codeLink.path.split('/').pop()!;
-    await deny(
-      service.claim(token, {
-        clerkUserId: 'clerk_bad_code',
-        email: 'bad@example.test',
-        emailVerified: true,
-        code: 'wrong-code-long-enough',
-      }),
-      'FORBIDDEN',
-    );
-    assert.equal(
-      await f.db.user.count({ where: { clerkUserId: 'clerk_bad_code' } }),
-      0,
-    );
+    const token = link.path.split('/').pop()!;
     await deny(
       service.claim(token, {
         clerkUserId: 'clerk_unverified',
         email: 'student@example.test',
         emailVerified: false,
-        code: codeLink.code!,
       }),
       'FORBIDDEN',
     );
@@ -287,24 +323,54 @@ test('Batch registration checks code/roster eligibility before provisioning and 
       await f.db.user.count({ where: { clerkUserId: 'clerk_unverified' } }),
       0,
     );
+    await deny(
+      service.claim(token, {
+        clerkUserId: 'clerk_wrong_roster',
+        email: 'wrong@example.test',
+        emailVerified: true,
+      }),
+      'NOT_FOUND',
+    );
+    assert.equal(
+      await f.db.user.count({ where: { clerkUserId: 'clerk_wrong_roster' } }),
+      0,
+    );
     const claimed = await service.claim(token, {
-      clerkUserId: 'clerk_valid_code',
+      clerkUserId: 'clerk_valid_roster',
       email: 'student@example.test',
       emailVerified: true,
-      code: codeLink.code!,
     });
     assert.deepEqual(claimed, { enrolled: true, reused: false });
     const user = await f.db.user.findUniqueOrThrow({
-      where: { clerkUserId: 'clerk_valid_code' },
+      where: { clerkUserId: 'clerk_valid_roster' },
     });
     assert.equal(user.role, 'STUDENT');
     assert.match(user.studentId || '', /^ST-/);
+    assert.ok(
+      await f.db.user.findFirst({
+        where: entitledStudentWhere(user.id, new Date('2027-01-01T12:00:00Z')),
+      }),
+      'active Batch membership grants the independent LMS entitlement path',
+    );
+    assert.ok(
+      await f.db.enrollment.findFirst({
+        where: {
+          userId: user.id,
+          courseId: f.course.id,
+          ...enrollmentAccessWhere(),
+        },
+      }),
+      'the exact assigned Course enrollment is authorized',
+    );
+    assert.equal(
+      await f.db.enrollment.count({ where: { userId: user.id } }),
+      1,
+    );
     assert.deepEqual(
       await service.claim(token, {
-        clerkUserId: 'clerk_valid_code',
+        clerkUserId: 'clerk_valid_roster',
         email: 'student@example.test',
         emailVerified: true,
-        code: codeLink.code!,
       }),
       { enrolled: true, reused: true },
     );
@@ -330,9 +396,111 @@ test('Batch registration checks code/roster eligibility before provisioning and 
       0,
     );
 
+    // A roster scoped to another Batch cannot be substituted into this token.
+    await f.db.batch.update({
+      where: { id: otherBatch.id },
+      data: { schoolName: 'Other Synthetic School' },
+    });
+    const otherBatchRef = adminHandle('batch', otherBatch.id);
+    await service.authorizeSchoolBatch(otherBatchRef, {
+      representativeName: 'Other School Contact',
+      representativeRole: 'Coordinator',
+      externalReference: `AUTH-${randomBytes(8).toString('hex')}`,
+      policyVersion: 'synthetic-school-policy-test-v1',
+      expiresAt: '2027-02-01T00:00:00.000Z',
+      representativeVerified: true,
+      guardianRecordsConfirmed: true,
+    });
+    await service.confirmCsv(
+      otherBatchRef,
+      'email\nother-batch@example.test\n',
+    );
+    const otherBatchLink = await service.createLink(
+      otherBatchRef,
+      'ROSTER_MATCH',
+      '2027-01-02T12:00:00.000Z',
+    );
+    await deny(
+      service.claim(otherBatchLink.path.split('/').pop()!, {
+        clerkUserId: 'clerk_cross_batch',
+        email: 'student@example.test',
+        emailVerified: true,
+      }),
+      'NOT_FOUND',
+    );
+    assert.equal(
+      await f.db.user.count({ where: { clerkUserId: 'clerk_cross_batch' } }),
+      0,
+    );
+
+    // Existing disabled identities remain denied and are not rewritten.
+    await service.confirmCsv(batchRef, 'email\ndisabled@example.test\n');
+    const disabled = await f.db.user.create({
+      data: {
+        clerkUserId: 'clerk_disabled_roster',
+        lmsAccessOverride: 'DISABLED',
+      },
+    });
+    f.identities.set('disabled@example.test', {
+      clerkUserId: disabled.clerkUserId,
+      email: 'disabled@example.test',
+      verified: true,
+      active: true,
+    });
+    await service.confirmCsv(batchRef, 'email\ndisabled@example.test\n');
+    const disabledLink = await service.createLink(
+      batchRef,
+      'ROSTER_MATCH',
+      '2027-01-02T12:00:00.000Z',
+    );
+    await deny(
+      service.claim(disabledLink.path.split('/').pop()!, {
+        clerkUserId: disabled.clerkUserId,
+        email: 'disabled@example.test',
+        emailVerified: true,
+      }),
+      'FORBIDDEN',
+    );
+    assert.equal(
+      (await f.db.user.findUniqueOrThrow({ where: { id: disabled.id } }))
+        .lmsAccessOverride,
+      'DISABLED',
+    );
+    assert.equal(
+      await f.db.batchMembership.count({ where: { userId: disabled.id } }),
+      0,
+    );
+
+    // Link expiry is enforced at claim time, not merely at link creation.
+    await service.confirmCsv(batchRef, 'email\nexpired-link@example.test\n');
+    const shortLink = await service.createLink(
+      batchRef,
+      'ROSTER_MATCH',
+      '2027-01-02T12:00:00.000Z',
+    );
+    const afterExpiry = new AdminBatchEnrollment(
+      f.db,
+      f.admin.id,
+      f.directory,
+      () => new Date('2027-01-03T12:00:00.000Z'),
+    );
+    await deny(
+      afterExpiry.claim(shortLink.path.split('/').pop()!, {
+        clerkUserId: 'clerk_expired_link',
+        email: 'expired-link@example.test',
+        emailVerified: true,
+      }),
+      'NOT_FOUND',
+    );
+    assert.equal(
+      await f.db.user.count({ where: { clerkUserId: 'clerk_expired_link' } }),
+      0,
+    );
+
+    await service.confirmCsv(batchRef, 'email\nroster@example.test\n');
     const revoked = await service.createLink(
       batchRef,
-      'ENROLLMENT_CODE',
+      'ROSTER_MATCH',
       '2027-01-02T12:00:00.000Z',
     );
     const revokedToken = revoked.path.split('/').pop()!;
@@ -342,7 +510,6 @@ test('Batch registration checks code/roster eligibility before provisioning and 
         clerkUserId: 'clerk_revoked_link',
         email: 'revoked@example.test',
         emailVerified: true,
-        code: revoked.code!,
       }),
       'NOT_FOUND',
     );
@@ -351,36 +518,125 @@ test('Batch registration checks code/roster eligibility before provisioning and 
       0,
     );
 
-    await service.confirmCsv(batchRef, 'email\nroster@example.test\n');
-    const rosterLink = await service.createLink(
+    assert.equal(authorization.ref.length > 35, true);
+    const revokedAuthorization = await service.authorizeSchoolBatch(batchRef, {
+      representativeName: 'Replacement Contact',
+      representativeRole: 'School Principal',
+      externalReference: `AUTH-${randomBytes(8).toString('hex')}`,
+      policyVersion: 'synthetic-school-policy-test-v1',
+      expiresAt: '2027-02-01T00:00:00.000Z',
+      representativeVerified: true,
+      guardianRecordsConfirmed: true,
+    });
+    assert.ok(revokedAuthorization.ref);
+    await service.confirmCsv(batchRef, 'email\nrevoked-auth@example.test\n');
+    const authorizationLink = await service.createLink(
       batchRef,
       'ROSTER_MATCH',
       '2027-01-02T12:00:00.000Z',
     );
-    const rosterToken = rosterLink.path.split('/').pop()!;
+    const authorizationToken = authorizationLink.path.split('/').pop()!;
+    await service.revokeSchoolBatchAuthorization(
+      batchRef,
+      adminId('school-admission', revokedAuthorization.ref),
+      revokedAuthorization.revision,
+    );
     await deny(
-      service.claim(rosterToken, {
-        clerkUserId: 'clerk_wrong_roster',
-        email: 'wrong@example.test',
+      service.claim(authorizationToken, {
+        clerkUserId: 'clerk_revoked_school_auth',
+        email: 'revoked-auth@example.test',
         emailVerified: true,
       }),
       'NOT_FOUND',
     );
     assert.equal(
-      await f.db.user.count({ where: { clerkUserId: 'clerk_wrong_roster' } }),
-      0,
-    );
-    assert.deepEqual(
-      await service.claim(rosterToken, {
-        clerkUserId: 'clerk_valid_roster',
-        email: 'roster@example.test',
-        emailVerified: true,
+      await f.db.user.count({
+        where: { clerkUserId: 'clerk_revoked_school_auth' },
       }),
-      { enrolled: true, reused: false },
+      0,
     );
     assert.equal(
       await f.db.user.count({ where: { clerkUserId: 'clerk_valid_roster' } }),
       1,
+    );
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test('Existing verified roster students reuse their identity; concurrent claims respect Batch capacity', async () => {
+  const f = await setup();
+  try {
+    const batchRef = adminHandle('batch', f.batch.id);
+    const service = f.service();
+    await service.authorizeSchoolBatch(batchRef, {
+      representativeName: 'Synthetic School Contact',
+      representativeRole: 'Program Coordinator',
+      externalReference: `AUTH-${randomBytes(8).toString('hex')}`,
+      policyVersion: 'synthetic-school-policy-test-v1',
+      expiresAt: '2027-02-01T00:00:00.000Z',
+      representativeVerified: true,
+      guardianRecordsConfirmed: true,
+    });
+    const existing = await f.db.user.create({
+      data: {
+        clerkUserId: 'clerk_existing_rostered_student',
+      },
+    });
+    f.identities.set('existing@example.test', {
+      clerkUserId: existing.clerkUserId,
+      email: 'existing@example.test',
+      verified: true,
+      active: true,
+    });
+    const rosterCsv =
+      'email\nexisting@example.test\nnew-a@example.test\nnew-b@example.test\n';
+    await service.confirmCsv(batchRef, rosterCsv);
+    const link = await service.createLink(
+      batchRef,
+      'ROSTER_MATCH',
+      '2027-01-02T12:00:00.000Z',
+    );
+    const token = link.path.split('/').pop()!;
+    assert.deepEqual(
+      await service.claim(token, {
+        clerkUserId: existing.clerkUserId,
+        email: 'existing@example.test',
+        emailVerified: true,
+      }),
+      { enrolled: true, reused: true },
+    );
+    assert.equal(
+      await f.db.user.count({ where: { clerkUserId: existing.clerkUserId } }),
+      1,
+    );
+
+    await f.db.batch.update({
+      where: { id: f.batch.id },
+      data: { seatLimit: 2 },
+    });
+    const outcomes = await Promise.allSettled([
+      service.claim(token, {
+        clerkUserId: 'clerk_capacity_a',
+        email: 'new-a@example.test',
+        emailVerified: true,
+      }),
+      service.claim(token, {
+        clerkUserId: 'clerk_capacity_b',
+        email: 'new-b@example.test',
+        emailVerified: true,
+      }),
+    ]);
+    assert.equal(
+      outcomes.filter((result) => result.status === 'fulfilled').length,
+      1,
+    );
+    for (const result of outcomes)
+      if (result.status === 'rejected')
+        assert.equal((result.reason as { code?: string }).code, 'CONFLICT');
+    assert.equal(
+      await f.db.batchMembership.count({ where: { batchId: f.batch.id } }),
+      2,
     );
   } finally {
     await f.cleanup();
@@ -410,11 +666,93 @@ test('Admin Batch enrollment requires both Batch and Student management permissi
         ]),
       'FORBIDDEN',
     );
+    await deny(
+      f
+        .service(restricted.id)
+        .authorizeSchoolBatch(adminHandle('batch', f.batch.id), {
+          representativeName: 'Synthetic Contact',
+          representativeRole: 'Coordinator',
+          externalReference: `AUTH-${randomBytes(8).toString('hex')}`,
+          policyVersion: 'synthetic-school-policy-test-v1',
+          expiresAt: '2027-02-01T00:00:00.000Z',
+          representativeVerified: true,
+          guardianRecordsConfirmed: true,
+        }),
+      'FORBIDDEN',
+    );
     assert.equal(
       await f.db.batchMembership.count({ where: { userId: student.id } }),
       0,
     );
   } finally {
+    await f.cleanup();
+  }
+});
+
+test('School-managed admission remains closed in Production and staging at every service boundary', async () => {
+  const f = await setup();
+  const originalEnv = process.env.MENTORALM_ENV;
+  const originalNodeEnv = process.env.NODE_ENV;
+  try {
+    const service = f.service();
+    const batchRef = adminHandle('batch', f.batch.id);
+    const authorization = {
+      representativeName: 'Synthetic Contact',
+      representativeRole: 'Coordinator',
+      externalReference: `AUTH-${randomBytes(8).toString('hex')}`,
+      policyVersion: 'synthetic-school-policy-test-v1',
+      expiresAt: '2027-02-01T00:00:00.000Z',
+      representativeVerified: true,
+      guardianRecordsConfirmed: true,
+    };
+    for (const [mentoralmEnv, nodeEnv] of [
+      ['production', 'production'],
+      ['staging', 'development'],
+      ['local', 'production'],
+    ]) {
+      process.env.MENTORALM_ENV = mentoralmEnv;
+      Reflect.set(process.env, 'NODE_ENV', nodeEnv);
+      await deny(
+        service.authorizeSchoolBatch(batchRef, authorization),
+        'UNAVAILABLE',
+      );
+      await deny(
+        service.previewCsv(batchRef, 'email\nstudent@example.test\n'),
+        'UNAVAILABLE',
+      );
+      await deny(
+        service.confirmCsv(batchRef, 'email\nstudent@example.test\n'),
+        'UNAVAILABLE',
+      );
+      await deny(
+        service.createLink(
+          batchRef,
+          'ROSTER_MATCH',
+          '2027-01-02T12:00:00.000Z',
+        ),
+        'UNAVAILABLE',
+      );
+      await deny(
+        service.claim('A'.repeat(43), {
+          clerkUserId: 'clerk_hosted_denied',
+          email: 'student@example.test',
+          emailVerified: true,
+        }),
+        'UNAVAILABLE',
+      );
+    }
+    assert.equal(await f.db.schoolBatchAdmissionAuthorization.count(), 0);
+    assert.equal(await f.db.batchRosterEntry.count(), 0);
+    assert.equal(
+      await f.db.user.count({ where: { clerkUserId: 'clerk_hosted_denied' } }),
+      0,
+    );
+  } finally {
+    if (originalEnv === undefined) delete process.env.MENTORALM_ENV;
+    else process.env.MENTORALM_ENV = originalEnv;
+    if (originalNodeEnv === undefined)
+      Reflect.deleteProperty(process.env, 'NODE_ENV');
+    else Reflect.set(process.env, 'NODE_ENV', originalNodeEnv);
     await f.cleanup();
   }
 });

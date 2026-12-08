@@ -44,13 +44,7 @@ Database test access is always explicit and separate. Use the project's focused 
 
 ## Rehearsal baseline and present state
 
-The reusable Test cluster's previously approved rehearsal established 32 successful migrations: the verified 29-migration historical prefix followed by exactly the three approved Admin 2.0 migrations. Its source and checksums are checked against the repository manifest at every preflight. A read-only Development preflight at `127.0.0.1:5432` confirmed 29 successful migrations and these three pending entries:
-
-- `20261207120000_admin2_program_metadata`
-- `20261207150000_admin2_phase1_batch_sessions`
-- `20261207170000_admin2_phase1_batch_enrollment`
-
-No Development migration is authorized by this workflow. Therefore `npm run dev:local` correctly remains stopped until those migrations are separately reviewed and authorized. The current worktree’s `.env.local` does not include `DATABASE_URL`; configure Development through the approved local secret workflow before startup. The read-only diagnostic observed that the existing `hritikgupta` role has superuser/create-role/create-database attributes; this workflow did not alter it. Avoid persisting that role as an application runtime credential. A dedicated non-elevated Development runtime role remains advisable and would need separate authorization to provision.
+The reusable Test cluster's previous approved rehearsal established 32 successful migrations: the verified 29-migration historical prefix followed by exactly the three approved Admin 2.0 migrations. This Live Classes/school-admission branch adds source for one further additive migration. A read-only preflight on 2026-12-08 found 32 applied migrations and 33 verified sources in both `mentoralm_dev` at `127.0.0.1:5432` and `mentoralm_test` at `127.0.0.1:5434`; the only pending source is `20261208120000_school_batch_admission_authorization`. No persistent Development or Test migration was run for this change. The local Development role is the non-elevated `mentoralm_dev_app`; Test uses the non-elevated `mentoralm_test_migrator`. Preflight confirmed distinct database OIDs and cluster fingerprints. The schema migration is exercised only in disposable per-test schemas. `npm run dev:local` correctly remains stopped until that pending migration is separately reviewed and authorized.
 
 ## Troubleshooting
 

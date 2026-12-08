@@ -254,6 +254,21 @@ async function handler(
               draft.expiresAt,
             ),
           );
+        if (subref === 'authorize-school')
+          return privateJson(
+            await batchEnrollment.authorizeSchoolBatch(batchRef, draft),
+          );
+        if (subref === 'revoke-school-authorization') {
+          if (typeof draft.authorizationRef !== 'string')
+            throw new StudentError('INVALID_INPUT');
+          return privateJson(
+            await batchEnrollment.revokeSchoolBatchAuthorization(
+              batchRef,
+              adminId('school-admission', draft.authorizationRef),
+              draft.revision,
+            ),
+          );
+        }
         if (subref === 'revoke-link')
           return privateJson(await batchEnrollment.revokeLink(batchRef));
         throw new StudentError('NOT_FOUND');

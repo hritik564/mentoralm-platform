@@ -55,6 +55,7 @@ model User {
   batchRegistrationLinks BatchRegistrationLink[]          @relation("BatchRegistrationLinkCreator")
   batchRosterImports     BatchRosterEntry[]               @relation("BatchRosterImporter")
   batchRosterEntries     BatchRosterEntry[]
+  schoolBatchAuthorizations SchoolBatchAdmissionAuthorization[] @relation("SchoolBatchAuthorizationVerifier")
 
   id                        String                        @id @default(cuid())
   clerkUserId               String                        @unique
@@ -310,6 +311,7 @@ enum LessonFormat {
 model Batch {
   schoolInvitations  SchoolRegistrationInvitation[]
   schoolSponsorships SchoolSponsorshipAuthorization[]
+  schoolAdmissionAuthorizations SchoolBatchAdmissionAuthorization[]
 
   schoolName            String?
   timezone              String?
@@ -358,6 +360,8 @@ model BatchRegistrationLink {
   id          String                @id @default(cuid())
   batchId     String                @unique
   batch       Batch                 @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  schoolAuthorizationId String?
+  schoolAuthorization   SchoolBatchAdmissionAuthorization? @relation(fields: [schoolAuthorizationId, batchId], references: [id, batchId], onDelete: Restrict, onUpdate: Restrict)
   mode        BatchRegistrationMode
   tokenDigest String                @unique
   codeDigest  String?
@@ -376,6 +380,8 @@ model BatchRosterEntry {
   id           String            @id @default(cuid())
   batchId      String
   batch        Batch             @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  schoolAuthorizationId String?
+  schoolAuthorization   SchoolBatchAdmissionAuthorization? @relation(fields: [schoolAuthorizationId, batchId], references: [id, batchId], onDelete: Restrict, onUpdate: Restrict)
   emailDigest  String
   status       BatchRosterStatus @default(PENDING_CLAIM)
   userId       String?
@@ -390,6 +396,33 @@ model BatchRosterEntry {
   @@unique([batchId, emailDigest])
   @@unique([batchId, userId])
   @@index([batchId, status, createdAt])
+}
+
+// School-managed admission records a staff verification and external guardian-record reference;
+// guardian documents and identities are deliberately kept outside MentoraLM.
+model SchoolBatchAdmissionAuthorization {
+  id                         String                  @id @default(cuid())
+  batchId                    String
+  batch                      Batch                   @relation(fields: [batchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  schoolName                 String
+  representativeName         String
+  representativeRole         String
+  externalReference          String                  @unique
+  policyVersion              String
+  representativeVerifiedAt   DateTime                @db.Timestamptz(6)
+  guardianRecordsConfirmedAt DateTime                @db.Timestamptz(6)
+  verifiedById               String
+  verifiedBy                 User                    @relation("SchoolBatchAuthorizationVerifier", fields: [verifiedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  expiresAt                  DateTime                @db.Timestamptz(6)
+  revokedAt                  DateTime?               @db.Timestamptz(6)
+  revision                   String                  @default(uuid()) @db.Uuid
+  createdAt                  DateTime                @default(now()) @db.Timestamptz(6)
+  updatedAt                  DateTime                @updatedAt @db.Timestamptz(6)
+  registrationLinks          BatchRegistrationLink[]
+  rosterEntries              BatchRosterEntry[]
+
+  @@unique([id, batchId])
+  @@index([batchId, expiresAt, revokedAt])
 }
 
 model BatchMembership {

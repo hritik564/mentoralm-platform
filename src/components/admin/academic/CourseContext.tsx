@@ -74,7 +74,18 @@ export function CourseContext({
         </div>
       </section>
     );
-  if (section === 'batches') return <CourseBatches course={course} />;
+  if (section === 'batches')
+    return permissions.includes('BATCHES_MANAGE') ? (
+      <CourseBatches course={course} />
+    ) : (
+      <section className="admin-card learning-context-panel">
+        <h2>Batch management access required</h2>
+        <p>
+          Batch delivery and enrollment are managed by administrators with Batch
+          permissions.
+        </p>
+      </section>
+    );
   if (section === 'marketplace')
     return permissions.includes('MARKETPLACE_MANAGE') ? (
       <CourseMarketplacePanel course={course} />

@@ -160,4 +160,9 @@ export const migrationManifest = [
     checksum:
       'd30642e641cf11da2da8f8d93d79b57001e58b476d6b70106735f9b1b5361fb8',
   },
+  {
+    name: '20261208120000_school_batch_admission_authorization',
+    checksum:
+      '8fbc55426bdc73c945e3f72f8c4e27034a0f470de827ee090bb2c88c484a2a53',
+  },
 ] as const;
