@@ -5,12 +5,14 @@ export async function adminRequest<T>(
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
-  const bodyLimit = /\/enrollment\/csv-(preview|confirm)$/.test(path)
-    ? 65536
-    : 16384;
+  const bodyLimit =
+    /\/enrollment\/csv-(preview|confirm)$/.test(path) ||
+    path.startsWith('quiz-builder/')
+      ? 65536
+      : 16384;
   if (
     body !== undefined &&
-    path.startsWith('academic/') &&
+    (path.startsWith('academic/') || path.startsWith('quiz-builder/')) &&
     new Blob([JSON.stringify(body)]).size > bodyLimit
   )
     throw Error(

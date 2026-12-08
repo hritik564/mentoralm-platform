@@ -463,6 +463,123 @@ export class AdminRepository extends AdminOperations {
       })),
     };
   }
+  /** Exact, non-paginated Live Class projection for its dedicated Admin page. */
+  async liveClass(id: string) {
+    await this.authorize('BATCHES_MANAGE');
+    const session = await this.db.batchSession.findUnique({
+      where: { id },
+      include: {
+        batch: {
+          select: {
+            id: true,
+            name: true,
+            code: true,
+            timezone: true,
+            courseId: true,
+            course: { select: { title: true } },
+            instructors: { select: { instructorId: true } },
+          },
+        },
+        course: { select: { title: true } },
+        curriculumSession: { select: { id: true, title: true } },
+        item: {
+          select: {
+            id: true,
+            title: true,
+            sectionId: true,
+            section: {
+              select: {
+                id: true,
+                title: true,
+                course: { select: { id: true, title: true } },
+              },
+            },
+          },
+        },
+        instructor: { select: { id: true, clerkUserId: true } },
+        liveAccess: {
+          select: {
+            timezone: true,
+            meetingUrl: true,
+            publishedAt: true,
+            providerWebinarId: true,
+          },
+        },
+        recording: { select: { status: true, publishedAt: true } },
+        _count: { select: { attendance: true } },
+      },
+    });
+    if (!session) throw new StudentError('NOT_FOUND');
+    const instructorAssigned =
+      !!session.instructorId &&
+      session.batch.instructors.some(
+        (row) => row.instructorId === session.instructorId,
+      );
+    let instructorName: string | null = null;
+    if (session.instructor) {
+      try {
+        instructorName =
+          (await this.directory.lookup([session.instructor.clerkUserId])).get(
+            session.instructor.clerkUserId,
+          )?.name || null;
+      } catch {
+        instructorName = null;
+      }
+    }
+    const sectionId = session.sectionId || session.item?.sectionId || null;
+    const courseId =
+      session.courseId ||
+      session.batch.courseId ||
+      session.item?.section.course.id ||
+      null;
+    const ready =
+      instructorAssigned &&
+      !!(session.liveAccess?.meetingUrl || session.externalTargetId);
+    return {
+      ref: handle('session', session.id),
+      batchRef: handle('batch', session.batchId),
+      batchName: session.batch.name,
+      batchCode: session.batch.code,
+      courseRef: courseId ? handle('course', courseId) : null,
+      courseTitle:
+        session.course?.title ||
+        session.batch.course?.title ||
+        session.item?.section.course.title ||
+        null,
+      sectionRef: sectionId ? handle('section', sectionId) : null,
+      sectionTitle:
+        session.curriculumSession?.title || session.item?.section.title || null,
+      itemRef: session.itemId ? handle('item', session.itemId) : null,
+      itemTitle: session.item?.title || null,
+      title: session.title,
+      instructorRef: session.instructorId
+        ? handle('instructor', session.instructorId)
+        : null,
+      instructorName,
+      instructorAssigned,
+      startsAt: session.startsAt.toISOString(),
+      endsAt: session.endsAt.toISOString(),
+      timezone: session.liveAccess?.timezone || session.batch.timezone || 'UTC',
+      status: session.status,
+      completedAt: session.completedAt?.toISOString() || null,
+      meetingUrl: session.liveAccess?.meetingUrl || null,
+      meetingLinkPublished: !!session.liveAccess?.publishedAt,
+      manualMeetingReference: session.externalTargetId,
+      providerWebinarConfigured: !!session.liveAccess?.providerWebinarId,
+      recordingStatus: session.recording?.status || 'NO_RECORDING',
+      recordingPublished: !!session.recording?.publishedAt,
+      attendanceCount: session._count.attendance,
+      readiness: ready
+        ? 'READY'
+        : !instructorAssigned &&
+            !(session.liveAccess?.meetingUrl || session.externalTargetId)
+          ? 'SETUP_INCOMPLETE'
+          : !instructorAssigned
+            ? 'MISSING_INSTRUCTOR'
+            : 'MISSING_LINK',
+      guided: !!session.liveAccess,
+    };
+  }
   async choices(
     kind: 'courses' | 'programs' | 'instructors' | 'items' | 'batches',
     q = '',

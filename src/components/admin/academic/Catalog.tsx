@@ -254,7 +254,9 @@ function SessionAssignmentWorkspace() {
                     (item) => item.type === 'QUIZ',
                   );
                   const quiz = quizzes[0];
-                  const sessionUrl = `${adminHref(`/admin/courses/${course.ref}`)}?${new URLSearchParams({ session: section.ref, sessionTab: 'Teaching Content', ...(quiz ? { section: section.ref, item: quiz.ref } : {}) })}`;
+                  const sessionUrl = adminHref(
+                    `/admin/assignments/${course.ref}/${section.ref}`,
+                  );
                   return (
                     <section
                       className="admin-card learning-context-panel"
@@ -288,7 +290,9 @@ function SessionAssignmentWorkspace() {
                           className="admin-button secondary"
                           href={sessionUrl}
                         >
-                          {quiz ? 'Edit Assignment' : 'Create Assignment'}
+                          {quiz
+                            ? 'Edit Quiz Assignment'
+                            : 'Create Quiz Assignment'}
                         </Link>
                       </div>
                       {quiz && <p>{quiz.title} · student quiz activity</p>}

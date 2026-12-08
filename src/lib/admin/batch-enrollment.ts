@@ -622,6 +622,51 @@ export class AdminBatchEnrollment {
     return { mode: link.mode };
   }
 
+  /** Token-authorized read-only summary for the branded student join page. */
+  async registrationPreview(tokenValue: string, now = this.now()) {
+    const tokenDigest = registrationTokenDigest(tokenValue);
+    const link = await this.db.batchRegistrationLink.findFirst({
+      where: { tokenDigest, revokedAt: null, expiresAt: { gt: now } },
+      select: {
+        mode: true,
+        expiresAt: true,
+        batch: {
+          select: {
+            name: true,
+            code: true,
+            status: true,
+            lmsAccessEnabled: true,
+            startsAt: true,
+            endsAt: true,
+            seatLimit: true,
+            course: { select: { title: true, published: true } },
+            _count: {
+              select: { memberships: { where: { status: 'ACTIVE' } } },
+            },
+          },
+        },
+      },
+    });
+    const course = link?.batch.course;
+    if (!link || !course) throw new StudentError('NOT_FOUND');
+    const batch = link.batch;
+    const available =
+      batch.status === 'ACTIVE' &&
+      batch.lmsAccessEnabled &&
+      course.published &&
+      (!batch.startsAt || batch.startsAt <= now) &&
+      (!batch.endsAt || batch.endsAt > now) &&
+      (batch.seatLimit === null || batch._count.memberships < batch.seatLimit);
+    return {
+      batchName: batch.name,
+      courseTitle: course.title,
+      eligibilityMode: link.mode,
+      codeRequired: link.mode === 'ENROLLMENT_CODE',
+      expiresAt: link.expiresAt.toISOString(),
+      available,
+    };
+  }
+
   async claim(
     tokenValue: string,
     input: {

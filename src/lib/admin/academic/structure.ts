@@ -240,6 +240,17 @@ export class AcademicStructure extends AcademicCatalog {
       await sectionContext(tx, courseId, sectionId);
       const old = id ? await itemContext(tx, courseId, sectionId, id) : null;
       if (old && old.type !== c.type) throw new StudentError('CONFLICT');
+      if (c.type === 'QUIZ') {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`session-quiz:${sectionId}`},0))::text`;
+        if (
+          !old &&
+          (await tx.learningItem.findFirst({
+            where: { sectionId, type: 'QUIZ' },
+            select: { id: true },
+          }))
+        )
+          throw new StudentError('CONFLICT');
+      }
       if (
         old &&
         old.required !== c.required &&

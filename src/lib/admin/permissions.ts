@@ -79,6 +79,7 @@ const writes: Record<string, AdminPermission> = Object.fromEntries([
     'CertificateAdminRESTORE',
     'CertificateAdminREVOKE',
   ].map((a) => [a, 'CERTIFICATES_MANAGE']),
+  ['BatchSessionCancelled', 'BATCHES_MANAGE'],
   ['DiscussionLockChanged', 'DISCUSSIONS_MANAGE'],
   ['SupportAdminAction', 'SUPPORT_MANAGE'],
 ]);
@@ -96,6 +97,7 @@ export function adminPathPermission(path: string): AdminPermission | null {
   const segment = path.replace(/^\/admin\/?/, '').split('/')[0];
   if (!segment) return null;
   const map: Record<string, AdminPermission> = {
+    learning: 'BATCHES_MANAGE',
     students: 'STUDENTS_MANAGE',
     batches: 'BATCHES_MANAGE',
     programs: 'ACADEMICS_MANAGE',

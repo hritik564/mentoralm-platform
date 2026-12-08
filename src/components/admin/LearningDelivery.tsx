@@ -320,9 +320,15 @@ function SelectedBatch({
                         </div>
                         <Link
                           className="admin-button secondary"
-                          href={`${adminHref(`/admin/batches/${batch.ref}`)}?${new URLSearchParams({ tab: recordings ? 'recordings' : 'sessions', session: session.ref })}`}
+                          href={
+                            recordings
+                              ? `${adminHref(`/admin/batches/${batch.ref}`)}?${new URLSearchParams({ tab: 'recordings', session: session.ref })}`
+                              : adminHref(
+                                  `/admin/learning/classes/${session.ref}`,
+                                )
+                          }
                         >
-                          {recordings ? 'Manage recording' : 'Open Class'}
+                          {recordings ? 'Manage recording' : 'Manage class'}
                         </Link>
                       </li>
                     ))}
