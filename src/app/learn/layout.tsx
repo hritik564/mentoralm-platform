@@ -16,7 +16,7 @@ import '@/styles/lms-mobile.css';
 import '@/styles/lms-consolidated.css';
 import { LmsAuthFrame } from '@/components/lms/LmsAuthFrame';
 import { LmsAccessUnavailable } from '@/components/lms/LmsAccessUnavailable';
-import { lmsAuthReturn } from '@/lib/auth/lms-entry';
+import { lmsAuthReturn, lmsResolvedRouteHeader } from '@/lib/auth/lms-entry';
 import { LmsBoundary } from '@/components/lms/LmsBoundary';
 import { getLmsRepository } from '@/lib/lms/services';
 export const dynamic = 'force-dynamic';
@@ -35,11 +35,15 @@ export default async function LmsLayout({
     undefined,
     'dark',
   );
+  const requestHeaders = await headers();
   const entry = lmsAuthReturn(
     'sign-in',
     '/learn',
-    (await headers()).get('host') || 'localhost',
+    requestHeaders.get('host') || 'localhost',
   );
+  const isStudentHome = requestHeaders.get(lmsResolvedRouteHeader) === '/learn';
+  const isStudentSchedule =
+    requestHeaders.get(lmsResolvedRouteHeader) === '/learn/schedule';
   let identity;
   try {
     identity = await requireStudentIdentity(entry);
@@ -57,12 +61,17 @@ export default async function LmsLayout({
   return (
     <DashboardTheme initialTheme={theme}>
       <LmsShell user={identity}>
-        <LmsBoundary
-          load={async () => {
-            await getLmsRepository();
-            return children;
-          }}
-        />
+        {/* Schedule has its own entitlement-filtered projection so unentitled identities can see an empty state. */}
+        {isStudentHome || isStudentSchedule ? (
+          children
+        ) : (
+          <LmsBoundary
+            load={async () => {
+              await getLmsRepository();
+              return children;
+            }}
+          />
+        )}
       </LmsShell>
     </DashboardTheme>
   );

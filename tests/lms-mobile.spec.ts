@@ -25,7 +25,7 @@ test('authenticated student LMS consolidation across desktop, tablet and mobile'
     ),
   });
   let signedIn = false;
-  const screenshots = 'docs/screenshots/admin2/student-lms-consolidation';
+  const screenshots = 'docs/reviews/mobile-student-lms-correction';
   const goto = async (path: string) => {
     await page.goto(path);
     await page
@@ -88,6 +88,9 @@ test('authenticated student LMS consolidation across desktop, tablet and mobile'
       mask: [
         page.locator('.lms-account-menu .account-avatar'),
         page.locator('.lms-mobile-greeting h1'),
+        page.locator('.lms-mobile-header__title h1'),
+        page.locator('.lms-mobile-profile-card strong'),
+        page.locator('.lms-mobile-profile-card small'),
         page.locator('.lms-identity'),
         page.locator('.lms-support-list'),
       ],
@@ -258,55 +261,125 @@ test('authenticated student LMS consolidation across desktop, tablet and mobile'
     ).toBeVisible();
     await expect(page.locator('.lms-workspace')).toHaveCSS('min-width', '0px');
 
-    // Mobile drawer is modal, keyboard dismissible and returns focus to its trigger.
+    // Mobile shell uses the five approved destinations and no branded/drawer header.
     await page.setViewportSize({ width: 390, height: 844 });
-    const menuButton = page.getByRole('button', { name: 'Open navigation' });
-    await menuButton.click();
-    const navDialog = page.getByRole('dialog', { name: 'Student navigation' });
-    await expect(navDialog).toBeVisible();
-    await navDialog
-      .getByRole('navigation', { name: 'Learning' })
-      .getByRole('link', { name: 'Learn' })
-      .click();
+    await goto('/learn');
+    const mobileNav = page.getByRole('navigation', {
+      name: 'Student navigation',
+    });
+    await expect(mobileNav.getByRole('link')).toHaveCount(5);
+    for (const [label, href] of [
+      ['Home', '/learn'],
+      ['Learn', '/learn/lectures'],
+      ['Schedule', '/learn/schedule'],
+      ['Help', '/learn/support'],
+      ['More', '/learn/more'],
+    ]) {
+      const link = mobileNav.getByRole('link', { name: label });
+      await expect(link).toHaveAttribute(
+        'href',
+        new RegExp(`${href.replaceAll('/', '\\/')}$`),
+      );
+    }
+    await expect(mobileNav.getByRole('link', { name: 'Home' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(page.locator('.lms-mobile-header')).toBeVisible();
+    await expect(page.locator('.lms-mobile-header .brand')).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Open navigation' }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Notifications unavailable' }),
+    ).toBeDisabled();
+    await expect(page.locator('.lms-mobile-header__title h1')).not.toBeEmpty();
+    const signedInName = await page.evaluate(() => {
+      const clerk = (
+        window as unknown as {
+          Clerk?: {
+            user?: { fullName?: string | null; username?: string | null };
+          };
+        }
+      ).Clerk;
+      return clerk?.user?.fullName || clerk?.user?.username || null;
+    });
+    expect(signedInName).toBeTruthy();
+    await expect(page.locator('.lms-mobile-header__title h1')).toContainText(
+      signedInName!,
+    );
+    await expect(page.locator('.lms-sidebar')).toBeHidden();
+    await capture('mobile-home', 'light');
+    await capture('mobile-home', 'dark');
+
+    await mobileNav.getByRole('link', { name: 'Learn' }).click();
+    await expect(page.locator('.lms-shell')).toHaveAttribute(
+      'data-lms-theme',
+      'dark',
+    );
     await expect(page).toHaveURL(
       new RegExp(`/learn/courses/${course.id}$|/learn/lectures$`),
     );
-    await expect(page.locator('.lms-mobile-tabs')).toHaveCount(0);
-    await expect(page.locator('.lms-sidebar')).toBeHidden();
-    await expect(page.locator('.lms-topbar .account-trigger')).toBeVisible();
+    await expect(
+      mobileNav.getByRole('link', { name: 'Learn' }),
+    ).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('.lms-mobile-header h1')).toHaveText('Learn');
     await capture('mobile-learn', 'light');
     await capture('mobile-learn', 'dark');
 
-    await menuButton.click();
-    await expect(navDialog).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(navDialog).toBeHidden();
-    await expect(menuButton).toBeFocused();
-    await menuButton.click();
-    await navDialog
-      .getByRole('navigation', { name: 'Support and account' })
-      .getByRole('link', { name: 'Settings' })
-      .click();
+    await mobileNav.getByRole('link', { name: 'Schedule' }).click();
+    await expect(page).toHaveURL(/\/learn\/schedule$/);
     await expect(
-      page.getByRole('heading', { name: 'Settings & Account' }),
-    ).toBeVisible();
-    await page.getByRole('button', { name: /Open account menu/ }).click();
-    const accountNav = page.getByRole('navigation', {
-      name: 'Account navigation',
+      mobileNav.getByRole('link', { name: 'Schedule' }),
+    ).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('.lms-mobile-header h1')).toHaveText('Schedule');
+    await capture('mobile-schedule', 'light');
+    await capture('mobile-schedule', 'dark');
+
+    await mobileNav.getByRole('link', { name: 'Help' }).click();
+    await expect(page).toHaveURL(/\/learn\/support$/);
+    await expect(mobileNav.getByRole('link', { name: 'Help' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(page.locator('.lms-mobile-header h1')).toHaveText('Help');
+    await capture('mobile-help', 'light');
+    await capture('mobile-help', 'dark');
+
+    await mobileNav.getByRole('link', { name: 'More' }).click();
+    await expect(page).toHaveURL(/\/learn\/more$/);
+    await expect(mobileNav.getByRole('link', { name: 'More' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(page.getByText('Settings & Account')).toBeVisible();
+    const moreLinks = page.getByRole('navigation', {
+      name: 'More learning destinations',
     });
-    await expect(
-      accountNav.getByRole('link', { name: 'Profile' }),
-    ).toBeVisible();
-    await expect(
-      accountNav.getByRole('button', { name: /log out/i }),
-    ).toHaveCount(0);
-    await page.keyboard.press('Escape');
-    await capture('mobile-navigation', 'light');
-    await capture('mobile-navigation', 'dark');
+    for (const label of [
+      'Assignments',
+      'Assessments',
+      'My Progress',
+      'Resources',
+      'Profile',
+      'Settings',
+    ])
+      await expect(
+        moreLinks.getByRole('link', { name: new RegExp(label) }),
+      ).toBeVisible();
+    await capture('mobile-more', 'light');
+    await capture('mobile-more', 'dark');
 
     // Learn and course routes remain responsive at the requested breakpoints.
-    for (const width of [320, 375, 390, 430]) {
+    for (const width of [320, 375, 390, 414, 430]) {
       await page.setViewportSize({ width, height: 844 });
+      await goto('/learn');
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        `Home overflow at ${width}px`,
+      ).toBe(true);
       await goto(`/learn/courses/${course.id}`);
       const overflow = await page.evaluate(() => ({
         viewport: innerWidth,
@@ -399,6 +472,7 @@ test('authenticated student LMS consolidation across desktop, tablet and mobile'
     }
     await page.setViewportSize({ width: 390, height: 844 });
     await goto(`/learn/courses/${course.id}/sessions/${section.id}`);
+    await expect(page.locator('.lms-mobile-tabs')).toHaveCount(0);
     await capture('mobile-session', 'light');
     await capture('mobile-session', 'dark');
     await page.getByRole('link', { name: 'Open Help Center' }).click();

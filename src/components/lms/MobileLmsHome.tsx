@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { LearningCourse } from '@/lib/lms/learning';
 import type { LiveClassList as Classes } from '@/lib/lms/live-classes';
-import { learningItemHref, lmsHref } from '@/lib/platform/domains';
+import { learningItemHref, lmsHref, websiteHref } from '@/lib/platform/domains';
 import { ProductButton } from '@/components/ui/ProductButton';
 import { ProductIconTile } from '@/components/ui/ProductIconTile';
 import { LmsIcon } from './LmsPrimitives';
@@ -17,15 +17,15 @@ type Task = {
 };
 
 export function MobileLmsHome({
-  firstName,
   courses,
   nextClass,
   tasks,
+  hasLearningAccess = true,
 }: {
-  firstName?: string | null;
   courses: LearningCourse[];
   nextClass: Classes[number] | null;
   tasks: Task[];
+  hasLearningAccess?: boolean;
 }) {
   const continueCourse = courses.find((course) => course.progress.nextItem);
   const nextItem = continueCourse?.progress.nextItem;
@@ -34,12 +34,6 @@ export function MobileLmsHome({
   );
   return (
     <div className="lms-mobile-home">
-      <header className="lms-mobile-greeting">
-        <span className="lms-eyebrow">Your learning space</span>
-        <h1>Welcome{firstName ? `, ${firstName}` : ''}</h1>
-        <p>Pick up where you left off.</p>
-      </header>
-
       <section
         className="lms-mobile-card lms-mobile-continue"
         aria-labelledby="mobile-continue-title"
@@ -82,10 +76,14 @@ export function MobileLmsHome({
           <div className="lms-mobile-inline-empty">
             <p>No course activity is available yet.</p>
             <ProductButton
-              href={lmsHref('/learn/lectures')}
+              href={
+                hasLearningAccess
+                  ? lmsHref('/learn/lectures')
+                  : websiteHref('/dashboard/support')
+              }
               variant="secondary"
             >
-              Explore courses
+              {hasLearningAccess ? 'Explore courses' : 'Contact Support'}
             </ProductButton>
           </div>
         )}
@@ -201,11 +199,15 @@ export function MobileLmsHome({
           </p>
         )}
         <ProductButton
-          href={lmsHref('/learn/lectures')}
+          href={
+            hasLearningAccess
+              ? lmsHref('/learn/lectures')
+              : websiteHref('/dashboard/support')
+          }
           variant="outline"
           endIcon={<span aria-hidden="true">→</span>}
         >
-          All courses
+          {hasLearningAccess ? 'All courses' : 'Contact Support'}
         </ProductButton>
       </section>
     </div>

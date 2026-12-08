@@ -14,13 +14,9 @@ export function MobileSchedule({ classes }: { classes: Classes }) {
   const next = upcoming[0];
   const displayed = tab === 'upcoming' ? upcoming : completed;
   return (
-    <section
-      className="lms-mobile-schedule"
-      aria-labelledby="mobile-schedule-title"
-    >
+    <section className="lms-mobile-schedule" aria-label="Class schedule">
       <header className="lms-mobile-greeting">
         <span className="lms-eyebrow">Your classes</span>
-        <h1 id="mobile-schedule-title">Schedule</h1>
         <p>Upcoming and completed classes for your Batches.</p>
       </header>
       <section

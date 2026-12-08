@@ -3,6 +3,58 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { LiveClassList as Classes } from '@/lib/lms/live-classes';
 import { ProductButton } from '@/components/ui/ProductButton';
+
+type LiveClass = Classes[number];
+
+export function LiveClassJoinAction({ item }: { item: LiveClass }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  async function join() {
+    setBusy(true);
+    setMessage('');
+    try {
+      const response = await fetch(
+        `/api/lms/live-classes/${encodeURIComponent(item.id)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+          cache: 'no-store',
+        },
+      );
+      const data = await response.json();
+      if (!response.ok)
+        throw Error(data.error || 'Class access is unavailable.');
+      window.location.assign(data.url);
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : 'Class access is unavailable.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="lms-live-join-action">
+      <ProductButton
+        size="small"
+        disabled={busy || !item.canJoin || item.state === 'Completed'}
+        loading={busy}
+        onClick={join}
+      >
+        {item.canJoin
+          ? 'Join Live Class'
+          : item.state === 'Completed'
+            ? 'Class ended'
+            : 'Join opens soon'}
+      </ProductButton>
+      <p role="status" aria-live="polite">
+        {message}
+      </p>
+    </div>
+  );
+}
+
 export function LiveClassList({
   classes,
   featured = false,
@@ -11,29 +63,6 @@ export function LiveClassList({
   featured?: boolean;
 }) {
   const router = useRouter();
-  const [message, setMessage] = useState(''),
-    [busy, setBusy] = useState(false);
-  async function join(id: string) {
-    setBusy(true);
-    setMessage('');
-    try {
-      const r = await fetch(`/api/lms/live-classes/${id}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: '{}',
-        cache: 'no-store',
-      });
-      const data = await r.json();
-      if (!r.ok) throw Error(data.error || 'Class access is unavailable.');
-      window.location.assign(data.url);
-    } catch (e) {
-      setMessage(
-        e instanceof Error ? e.message : 'Class access is unavailable.',
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
   const upcoming = classes.filter((item) => item.state !== 'Completed');
   const today = upcoming.filter((item) => item.today);
   const later = upcoming.filter((item) => !item.today);
@@ -72,18 +101,7 @@ export function LiveClassList({
               </p>
             </div>
             <span className="lms-status">{c.state}</span>
-            <ProductButton
-              size="small"
-              disabled={busy || !c.canJoin}
-              loading={busy}
-              onClick={() => join(c.id)}
-            >
-              {c.canJoin
-                ? 'Join Live Class'
-                : c.state === 'Completed'
-                  ? 'Class ended'
-                  : 'Join window not open'}
-            </ProductButton>
+            <LiveClassJoinAction item={c} />
           </li>
         ))}
       </ul>
@@ -111,9 +129,6 @@ export function LiveClassList({
           </p>
         </>
       )}
-      <p role="status" aria-live="polite">
-        {message}
-      </p>
       {!classes.length ? (
         <p>No published live classes for your eligible Batches.</p>
       ) : featured ? (

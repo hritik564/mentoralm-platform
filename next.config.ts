@@ -4,9 +4,6 @@ import { validateEnvironment } from './src/lib/production/config';
 import { securityHeaders } from './src/lib/production/security';
 validateEnvironment();
 const nextConfig: NextConfig = {
-  ...(process.env.NODE_ENV === 'development'
-    ? { allowedDevOrigins: ['127.0.0.1'] }
-    : {}),
   distDir: process.env.MENTORALM_NEXT_DIST_DIR || '.next',
   images: {
     unoptimized: true,

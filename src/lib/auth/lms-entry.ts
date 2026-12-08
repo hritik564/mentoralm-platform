@@ -4,6 +4,17 @@ import {
   trustedRequestOrigin,
   platformDomains,
 } from '../platform/domains';
+export const lmsResolvedRouteHeader = 'x-mentoralm-resolved-route';
+
+/** The proxy overwrites this value; caller-provided routing hints are discarded. */
+export function forwardedLmsRouteHeaders(source: Headers, path: string) {
+  const forwarded = new Headers(source);
+  forwarded.delete(lmsResolvedRouteHeader);
+  const internal = lmsInternalPath(path);
+  if (internal) forwarded.set(lmsResolvedRouteHeader, internal);
+  return forwarded;
+}
+
 export function isLmsHost(host: string) {
   const origin = trustedRequestOrigin(host);
   return origin === (deploymentOrigins().lms || platformDomains.lms);

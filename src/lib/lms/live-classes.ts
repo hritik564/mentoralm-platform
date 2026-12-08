@@ -29,6 +29,15 @@ export class LiveClasses {
     private now = () => new Date(),
     private directory?: Directory,
   ) {}
+  /** Schedule may show an empty state to any authenticated student, even without LMS entitlement. */
+  async listForSchedule(recordingProvider: string | null) {
+    const entitled = await this.db.user.findFirst({
+      where: entitledStudentWhere(this.userId),
+      select: { id: true },
+    });
+    if (!entitled) return [];
+    return this.listRows(recordingProvider);
+  }
   private where() {
     const now = this.now();
     return {
@@ -85,6 +94,9 @@ export class LiveClasses {
       }))
     )
       throw new StudentError('FORBIDDEN');
+    return this.listRows(null);
+  }
+  private async listRows(recordingProvider: string | null) {
     const now = this.now();
     const select = {
       id: true,
@@ -106,6 +118,15 @@ export class LiveClasses {
       },
       curriculumSession: { select: { id: true, title: true, courseId: true } },
       liveAccess: { select: { timezone: true } },
+      recording: {
+        select: {
+          status: true,
+          readyAt: true,
+          cleanupRequestedAt: true,
+          assetRef: true,
+          storageProvider: true,
+        },
+      },
     } as const;
     // Upcoming classes must not be displaced by a long history of completed classes.
     const [upcoming, recent] = await Promise.all([
@@ -176,6 +197,13 @@ export class LiveClasses {
       canJoin:
         s.status === 'SCHEDULED' &&
         joinWindow(s.startsAt, s.endsAt, now, configuredJoinMinutes()),
+      recordingAvailable:
+        recordingProvider !== null &&
+        s.recording?.status === 'PUBLISHED' &&
+        s.recording.readyAt !== null &&
+        s.recording.cleanupRequestedAt === null &&
+        !!s.recording.assetRef &&
+        s.recording.storageProvider === recordingProvider,
     }));
   }
   async join(id: string) {

@@ -169,6 +169,180 @@
   margin: 0 auto;
   padding: 30px clamp(20px, 3vw, 48px) 52px;
 }
+.lms-consolidated .lms-student-schedule {
+  display: grid;
+  gap: 24px;
+  width: min(100%, 1120px);
+  margin: 0 auto;
+}
+.lms-student-schedule-tabs {
+  display: flex;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px;
+  border: 1px solid var(--lms-border);
+  border-radius: 16px;
+  background: var(--lms-raised);
+}
+.lms-student-schedule-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  color: var(--lms-muted);
+  background: transparent;
+  font: 650 14px/1.3 var(--product-font);
+  cursor: pointer;
+}
+.lms-student-schedule-tabs button[aria-selected='true'] {
+  color: var(--lms-text);
+  background: var(--lms-panel);
+  box-shadow: var(--product-shadow);
+}
+.lms-student-schedule-tabs button:focus-visible,
+.lms-student-schedule-panel:focus-visible {
+  outline: 3px solid var(--lms-accent-ink);
+  outline-offset: 3px;
+}
+.lms-student-schedule-tabs button span {
+  display: grid;
+  min-width: 22px;
+  height: 22px;
+  place-items: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--lms-accent-soft);
+  color: var(--lms-accent-ink);
+  font-size: 12px;
+}
+.lms-student-schedule-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.lms-student-session-card {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  min-width: 0;
+  padding: clamp(20px, 3vw, 28px);
+  border: 1px solid var(--lms-border);
+  border-radius: var(--product-card-radius, 22px);
+  background: var(--lms-panel);
+  box-shadow: var(--product-shadow);
+}
+.lms-student-session-card__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lms-student-session-card__course {
+  min-width: 0;
+  color: var(--lms-accent-ink);
+  font-size: 13px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.lms-student-session-state {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border: 1px solid var(--lms-border);
+  border-radius: 999px;
+  color: var(--lms-muted);
+  background: var(--lms-raised);
+  font-size: 12px;
+  font-weight: 700;
+}
+.lms-student-session-state--live,
+.lms-student-session-state--completed {
+  border-color: var(--lms-success-border, var(--lms-border));
+  color: var(--lms-success-ink, var(--lms-accent-ink));
+  background: var(--lms-success-soft, var(--lms-accent-soft));
+}
+.lms-student-session-card h2 {
+  color: var(--lms-text);
+  font-size: clamp(19px, 2vw, 23px);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.lms-student-session-details {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+.lms-student-session-details > div {
+  display: grid;
+  grid-template-columns: minmax(84px, 0.35fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.lms-student-session-details dt {
+  color: var(--lms-muted);
+  font-size: 13px;
+}
+.lms-student-session-details dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--lms-text);
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.lms-student-session-card__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-height: 40px;
+}
+.lms-student-join-status {
+  color: var(--lms-muted);
+  font-size: 13px;
+}
+.lms-live-join-action > p:empty {
+  display: none;
+}
+.lms-live-join-action > p {
+  margin-top: 6px;
+  color: var(--lms-danger-ink, #ef8a9e);
+  font-size: 13px;
+}
+.lms-student-schedule-empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 12px;
+  min-height: 360px;
+  padding: 36px 20px;
+  border: 1px dashed var(--lms-border);
+  border-radius: var(--product-card-radius, 22px);
+  background: color-mix(in srgb, var(--lms-panel) 72%, transparent);
+  text-align: center;
+}
+.lms-student-schedule-empty__icon {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  border-radius: 16px;
+  color: var(--lms-accent-ink);
+  background: var(--lms-accent-soft);
+  font-size: 27px;
+}
+.lms-student-schedule-empty h2 {
+  color: var(--lms-text);
+  font-size: 22px;
+}
+.lms-student-schedule-empty p {
+  max-width: 34ch;
+  color: var(--lms-muted);
+}
 .lms-consolidated .lms-footer {
   width: 100%;
   max-width: 1560px;
@@ -176,7 +350,8 @@
   padding: 16px clamp(20px, 3vw, 48px) max(18px, env(safe-area-inset-bottom));
 }
 .lms-menu-trigger,
-.lms-mobile-brand {
+.lms-mobile-brand,
+.lms-mobile-header {
   display: none;
 }
 .lms-nav-dialog {
@@ -562,6 +737,9 @@
   background: var(--lms-surface);
 }
 @media (max-width: 900px) {
+  .lms-student-schedule-grid {
+    grid-template-columns: 1fr;
+  }
   .lms-consolidated .lms-content {
     padding-inline: 22px;
   }
@@ -594,6 +772,45 @@
   }
 }
 @media (max-width: 700px) {
+  .lms-consolidated .lms-student-schedule > .lms-heading {
+    display: none;
+  }
+  .lms-consolidated .lms-student-schedule {
+    gap: 18px;
+  }
+  .lms-student-schedule-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+  .lms-student-schedule-tabs button {
+    min-width: 0;
+    gap: 4px;
+    padding-inline: 4px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .lms-student-schedule-tabs button span {
+    min-width: 20px;
+    height: 20px;
+    padding-inline: 4px;
+  }
+  .lms-student-session-card {
+    gap: 16px;
+    padding: 18px;
+  }
+  .lms-student-session-details > div {
+    grid-template-columns: 82px minmax(0, 1fr);
+    gap: 8px;
+  }
+  .lms-student-session-card__actions {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .lms-student-schedule-empty {
+    min-height: 280px;
+    padding: 28px 18px;
+  }
   .lms-consolidated {
     display: block;
     padding-bottom: env(safe-area-inset-bottom);
@@ -602,6 +819,7 @@
     display: none;
   }
   .lms-consolidated .lms-topbar {
+    display: none;
     min-height: 62px;
     gap: 12px;
     padding: 8px 12px;
@@ -670,6 +888,12 @@
   }
   .lms-progress-attention li {
     align-items: flex-start;
+  }
+}
+@media (max-width: 350px) {
+  .lms-student-schedule-tabs button {
+    gap: 3px;
+    font-size: 11px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

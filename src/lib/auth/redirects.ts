@@ -14,7 +14,11 @@ const destinations = new Set([
   '/dashboard/profile',
   '/learn',
   '/learn/lectures',
+  '/learn/schedule',
   '/learn/assignments',
+  '/learn/assessments',
+  '/learn/progress',
+  '/learn/more',
   '/learn/resources',
   '/learn/discussions',
   '/learn/chat',
@@ -49,11 +53,21 @@ export function dashboardDestination(value: unknown): string {
       /^\/learn\/discussions\/[a-zA-Z0-9_-]{1,100}$/.test(value) ||
       /^\/learn\/support\/[a-zA-Z0-9_-]{1,100}$/.test(value) ||
       /^\/learn\/certificates\/[a-zA-Z0-9_-]{1,100}$/.test(value) ||
-      /^\/learn\/courses\/[a-zA-Z0-9_-]{1,100}(?:\/(?:lessons|activities|assignments)\/[a-zA-Z0-9_-]{1,100})?$/.test(
+      /^\/learn\/courses\/[a-zA-Z0-9_-]{1,100}(?:\/(?:sessions|lessons|activities|assignments)\/[a-zA-Z0-9_-]{1,100})?$/.test(
         value,
       ))
     ? value.startsWith('/learn')
       ? lmsHref(value, origins)
       : value
     : '/dashboard';
+}
+
+/** Public website account entry defaults to the student learning home. */
+export function publicAuthDestination(value: unknown): string {
+  return dashboardDestination(value) === '/dashboard' &&
+    (value === undefined ||
+      typeof value !== 'string' ||
+      !destinations.has(value))
+    ? lmsHref('/learn')
+    : dashboardDestination(value);
 }

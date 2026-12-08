@@ -1,4 +1,4 @@
-modules = ["nodejs-22", "python-base-3.13"]
+modules = ["nodejs-22"]
 
 # Autoscale production runtime. Use independent Neon DATABASE_URL only.
 # Replit may inject PG* variables even when its managed database is not used;
@@ -13,31 +13,3 @@ deploymentTarget = "cloudrun"
 [[ports]]
 localPort = 3000
 externalPort = 80
-
-[[ports]]
-localPort = 5000
-externalPort = 5000
-
-[workflows]
-runButton = "Project"
-
-[[workflows.workflow]]
-name = "Project"
-mode = "parallel"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "Start application"
-
-[[workflows.workflow]]
-name = "Start application"
-author = "agent"
-
-[workflows.workflow.metadata]
-outputType = "webview"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "env -u PGHOST -u PGPORT -u PGDATABASE -u PGUSER -u PGPASSWORD -u PGOPTIONS -u DATABASE_URL -u MIGRATION_DATABASE_URL -u PRODUCTION_READONLY_DATABASE_URL -u PRODUCTION_DATABASE_NAME -u CLERK_SECRET_KEY -u NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY -u UPSTASH_REDIS_REST_URL -u UPSTASH_REDIS_REST_TOKEN -u RATE_LIMIT_BACKEND -u SESSION_SECRET -u PRODUCTION_HTTPS_CONFIRMED -u REPLIT_BOOTSTRAP_HOST -u NEXT_PUBLIC_SITE_URL -u NEXT_PUBLIC_LMS_ORIGIN -u NEXT_PUBLIC_ADMIN_ORIGIN MENTORALM_ENV=local NODE_ENV=development ./node_modules/.bin/next dev --hostname 0.0.0.0 --port 5000"
-waitForPort = 5000

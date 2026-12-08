@@ -424,8 +424,36 @@ test('Guided session scheduling/publication and student authorization', async (t
         assert.equal(rows.length, 1);
         assert.equal(rows[0].id, first);
         assert.equal(rows[0].timezone, 'Asia/Kolkata');
+        assert.equal(rows[0].state, 'Upcoming');
         assert.equal(rows[0].canJoin, true);
+        assert.equal(rows[0].recordingAvailable, false);
         assert.ok(!JSON.stringify(rows).includes('webinar.gg'));
+        await db.batchSessionRecording.create({
+          data: {
+            sessionId: first,
+            storageProvider: 'test-private-store',
+            assetRef: 'opaque-test-asset',
+            status: 'PUBLISHED',
+            readyAt: new Date('2030-01-01T10:00Z'),
+            publishedAt: new Date('2030-01-01T10:05Z'),
+          },
+        });
+        const publishedRecording = await new LiveClasses(
+          db,
+          student.id,
+          joinNow,
+        ).listForSchedule('test-private-store');
+        assert.equal(publishedRecording[0].recordingAvailable, true);
+        assert.ok(
+          !JSON.stringify(publishedRecording).includes('opaque-test-asset'),
+        );
+        const otherProvider = await new LiveClasses(
+          db,
+          student.id,
+          joinNow,
+        ).listForSchedule('different-store');
+        assert.equal(otherProvider[0].recordingAvailable, false);
+        await db.batchSessionRecording.delete({ where: { sessionId: first } });
         assert.equal(
           (await learner.join(first)).url,
           'https://webinar.gg/join/private-a',
@@ -433,6 +461,32 @@ test('Guided session scheduling/publication and student authorization', async (t
         await assert.rejects(learner.join(second), { code: 'NOT_FOUND' });
         assert.equal(await db.attendanceRecord.count(), 0);
         assert.equal(await db.lessonState.count(), 0);
+        const early = await new LiveClasses(
+          db,
+          student.id,
+          () => new Date('2030-01-01T10:00Z'),
+        ).list();
+        assert.equal(early[0].state, 'Upcoming');
+        assert.equal(early[0].canJoin, false);
+        const live = await new LiveClasses(
+          db,
+          student.id,
+          () => new Date('2030-01-01T10:30Z'),
+        ).list();
+        assert.equal(live[0].state, 'Live');
+        assert.equal(live[0].canJoin, true);
+      },
+    );
+    await t.test(
+      'Schedule allows an empty projection without entitlement but private class access remains denied',
+      async () => {
+        const noAccess = await db.user.create({
+          data: { clerkUserId: 'guided_no_schedule_entitlement' },
+        });
+        const learner = new LiveClasses(db, noAccess.id, joinNow);
+        assert.deepEqual(await learner.listForSchedule(null), []);
+        await assert.rejects(learner.list(), { code: 'FORBIDDEN' });
+        await assert.rejects(learner.join(first), { code: 'NOT_FOUND' });
       },
     );
     await t.test(
@@ -513,6 +567,7 @@ test('Guided session scheduling/publication and student authorization', async (t
           () => new Date('2030-01-01T11:30Z'),
         );
         assert.equal((await ended.list())[0].state, 'Completed');
+        assert.equal((await ended.list())[0].canJoin, false);
         await assert.rejects(ended.join(first), { code: 'FORBIDDEN' });
         await r.saveSection(c, section, {
           title: 'Introduction',

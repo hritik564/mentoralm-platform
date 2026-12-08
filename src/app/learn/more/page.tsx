@@ -10,14 +10,19 @@ import { lmsHref, websiteHref } from '@/lib/platform/domains';
 export const metadata = { title: 'More | MentoraLM Learning' };
 
 const links = [
+  { label: 'Assignments', href: '/learn/assignments', icon: 'assignment' },
+  { label: 'Assessments', href: '/learn/assessments', icon: 'quiz' },
+  { label: 'My Progress', href: '/learn/progress', icon: 'attendance' },
+  { label: 'Resources', href: '/learn/resources', icon: 'resource' },
+  { label: 'Profile', href: '/learn/profile', icon: 'user' },
   {
     label: 'Settings',
-    href: '/learn/profile#account-security',
+    href: '/learn/profile',
     icon: 'settings',
   },
   {
     label: 'Privacy & Security',
-    href: '/learn/profile#account-security',
+    href: '/learn/profile',
     icon: 'security',
   },
 ] as const;
@@ -31,7 +36,7 @@ export default function MorePage() {
           <div className="lms-mobile-more">
             <header className="lms-mobile-greeting">
               <span className="lms-eyebrow">Your account</span>
-              <h1>Settings &amp; Account</h1>
+              <h2>Settings &amp; Account</h2>
             </header>
             <Link
               className="lms-mobile-profile-card"
@@ -49,8 +54,11 @@ export default function MorePage() {
               aria-labelledby="mobile-settings-account"
             >
               <h2 id="mobile-settings-account">Account settings</h2>
-              <nav className="lms-mobile-more-list">
-                {links.slice(3).map((item) => (
+              <nav
+                className="lms-mobile-more-list"
+                aria-label="More learning destinations"
+              >
+                {links.map((item) => (
                   <Link
                     key={item.label}
                     href={`${lmsHref(item.href)}${item.label === 'Privacy & Security' ? '#account-security' : ''}`}

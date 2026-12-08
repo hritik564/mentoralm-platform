@@ -8,8 +8,12 @@ import { getStudentCourses, getResources } from '@/lib/student/services';
 import { DashboardDataBoundary } from '@/components/dashboard/DashboardDataBoundary';
 import '@/styles/dashboard-courses.css';
 import { DashboardOverview } from '@/components/dashboard/DashboardOverview';
+import { redirect } from 'next/navigation';
+import { lmsHref } from '@/lib/platform/domains';
 export default async function OverviewPage() {
   const user = await requireStudentIdentity();
+  if ((await getCurrentStudent()).role === 'STUDENT')
+    redirect(lmsHref('/learn'));
   return (
     <>
       <DashboardDataBoundary

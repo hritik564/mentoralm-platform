@@ -170,7 +170,7 @@ test('real development signup, login, server-protected shell, public avatar, sup
           `D1 Clerk response: ${path.replace(/\/(?:sua|sess)_[A-Za-z0-9]+/g, '/:id')} ${response.status()}`,
         );
     });
-    await page.goto('/sign-up?redirect_url=/dashboard');
+    await page.goto('/sign-up');
     await expect(page.locator('input[name="emailAddress"]')).toBeVisible();
     for (const [name, value] of [
       ['firstName', 'D1'],
@@ -211,10 +211,10 @@ test('real development signup, login, server-protected shell, public avatar, sup
     await expect
       .poll(
         async () =>
-          page.url().includes('/dashboard') || (await phoneHeading.isVisible()),
+          page.url().includes('/learn') || (await phoneHeading.isVisible()),
       )
       .toBe(true);
-    if (!page.url().includes('/dashboard')) {
+    if (!page.url().includes('/learn')) {
       const resend = page.getByRole('button', { name: /Resend/i });
       await expect(resend).toBeEnabled({ timeout: 40000 });
       await Promise.all([
@@ -228,18 +228,35 @@ test('real development signup, login, server-protected shell, public avatar, sup
       await code.fill('');
       await code.pressSequentially('424242');
     }
-    await page.waitForURL('**/dashboard');
-    console.info('D1: signup reached protected dashboard');
+    await page.waitForURL('**/learn');
+    console.info('D1: signup reached LMS Home');
+    await expect(page.locator('.lms-shell')).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: /Welcome back/ }),
+      page.getByRole('heading', { name: 'No courses yet' }),
     ).toBeVisible();
     await noOverflow(page);
-    await scan(page, '.dashboard-shell');
+    await scan(page, '.lms-shell');
     await page.screenshot({
-      path: `${review}/dashboard-${info.project.name}.png`,
+      path: `${review}/lms-home-after-signup-${info.project.name}.png`,
       fullPage: true,
     });
     const mobile = info.project.name === 'd1-mobile';
+    await page.goto('/dashboard');
+    await page.waitForURL('**/learn');
+    await expect(
+      page.getByRole('heading', { name: 'No courses yet' }),
+    ).toBeVisible();
+    await page.goto('/dashboard/programs');
+    await page.waitForURL('**/dashboard/programs');
+    await expect(page.locator('.dashboard-shell')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'My Programs', exact: true }),
+    ).toBeVisible();
+    await scan(page, '.dashboard-shell');
+    await page.screenshot({
+      path: `${review}/dashboard-programs-${info.project.name}.png`,
+      fullPage: true,
+    });
     if (mobile) {
       await page
         .getByRole('button', { name: 'Open dashboard navigation' })
@@ -267,7 +284,7 @@ test('real development signup, login, server-protected shell, public avatar, sup
       .filter({ visible: true });
     expect(await nav.getByRole('link').allTextContents()).toEqual(labels);
     await expect(nav.getByText('Settings', { exact: true })).toHaveCount(0);
-    for (let i = 1; i < destinations.length; i++) {
+    for (let i = 2; i < destinations.length; i++) {
       await nav.getByRole('link', { name: labels[i], exact: true }).click();
       await page.waitForURL(`**${destinations[i]}`);
       await expect(
@@ -282,6 +299,13 @@ test('real development signup, login, server-protected shell, public avatar, sup
         nav.getByRole('link', { name: labels[i], exact: true }),
       ).toHaveAttribute('aria-current', 'page');
     }
+    await nav.getByRole('link', { name: 'Overview', exact: true }).click();
+    await page.waitForURL('**/learn');
+    await expect(
+      page.getByRole('heading', { name: 'No courses yet' }),
+    ).toBeVisible();
+    await page.goto('/dashboard/programs');
+    await page.waitForURL('**/dashboard/programs');
     if (mobile) {
       await page.keyboard.press('Escape');
       await expect(
@@ -356,8 +380,8 @@ test('real development signup, login, server-protected shell, public avatar, sup
     await passwordInput.fill(password);
     await page.getByRole('button', { name: /^Continue$/ }).click();
     if (await code.isVisible()) await code.pressSequentially('424242');
-    await page.waitForURL('**/dashboard');
-    console.info('D1: password login verified');
+    await page.waitForURL('**/learn');
+    console.info('D1: password login reached LMS Home');
     await page.goto('/');
     if (mobile)
       await page
