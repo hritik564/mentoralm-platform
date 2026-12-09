@@ -99,6 +99,7 @@
   background: var(--lms-accent-soft);
   color: var(--lms-accent-ink);
 }
+.lms-consolidated[data-sidebar-collapsed='true'] .lms-sidebar__brand,
 .lms-consolidated[data-sidebar-collapsed='true']
   .lms-sidebar__brand
   .brand__wordmark,
@@ -117,6 +118,18 @@
 .lms-consolidated[data-sidebar-collapsed='true'] .lms-side-nav > button {
   justify-content: center;
   padding: 0;
+}
+.lms-side-nav > a svg,
+.lms-side-nav > button svg,
+.lms-mobile-tabs a svg {
+  flex: 0 0 20px;
+  transition:
+    color 160ms ease,
+    transform 160ms ease;
+}
+.lms-side-nav > a:hover svg,
+.lms-side-nav > button:hover svg {
+  transform: translateY(-1px);
 }
 .lms-sidebar__collapse {
   display: flex;
@@ -748,6 +761,7 @@
     width: 78px;
     padding-inline: 10px;
   }
+  .lms-consolidated[data-sidebar-collapsed='true'] .lms-sidebar__brand,
   .lms-consolidated[data-sidebar-collapsed='true']
     .lms-sidebar__brand
     .brand__wordmark,

@@ -7,7 +7,7 @@ import type {
   getAuthorizedCourses,
   getCourseStructure,
 } from '@/lib/lms/services';
-import type { LmsBatch } from '@/lib/lms/batches';
+import { batchEligibility, type LmsBatch } from '@/lib/lms/batches';
 type Identity = Awaited<ReturnType<typeof getLmsIdentity>>;
 type Courses = Awaited<ReturnType<typeof getAuthorizedCourses>>;
 export function LmsIdentity({
@@ -34,9 +34,14 @@ export function LmsIdentity({
             <span>{identity.currentBatch.code}</span>
           </>
         ) : (
-          <strong>
-            {identity.batches.length ? 'No active batch' : 'Batch not assigned'}
-          </strong>
+          <>
+            <strong>
+              {identity.batches.length
+                ? 'No current eligible Batch'
+                : 'No Batch assigned'}
+            </strong>
+            <small>{identity.currentBatchMessage}</small>
+          </>
         )}
       </div>
     </section>
@@ -77,28 +82,35 @@ export function CourseList({ courses }: { courses: Courses }) {
 export function BatchList({ batches }: { batches: LmsBatch[] }) {
   return batches.length ? (
     <ul className="lms-list lms-batches">
-      {batches.map((batch) => (
-        <li key={batch.code}>
-          <div>
-            <h3>{batch.name}</h3>
-            <p>
-              {batch.code}
-              {batch.scope ? ` · ${batch.scope}` : ''}
-            </p>
-            <span>
-              {batch.instructors} instructor{batch.instructors === 1 ? '' : 's'}{' '}
-              assigned
-            </span>
-          </div>
-          <LmsStatusBadge
-            status={
-              batch.membershipStatus === 'INACTIVE'
-                ? 'Inactive membership'
-                : batch.status
-            }
-          />
-        </li>
-      ))}
+      {batches.map((batch) => {
+        const eligibility = batchEligibility(batch);
+        return (
+          <li key={batch.code}>
+            <div>
+              <h3>{batch.name}</h3>
+              <p>
+                {batch.code}
+                {batch.scope ? ` · ${batch.scope}` : ''}
+              </p>
+              <span>
+                {batch.instructors} instructor
+                {batch.instructors === 1 ? '' : 's'} assigned
+              </span>
+              <div className="lms-batch-state-grid">
+                <span className="lms-batch-state">
+                  <small>Batch status</small>
+                  <LmsStatusBadge status={batch.status} />
+                </span>
+                <span className="lms-batch-state">
+                  <small>Your eligibility</small>
+                  <LmsStatusBadge status={eligibility.state} />
+                </span>
+              </div>
+              <p className="lms-batch-eligibility">{eligibility.explanation}</p>
+            </div>
+          </li>
+        );
+      })}
     </ul>
   ) : (
     <p className="lms-empty">

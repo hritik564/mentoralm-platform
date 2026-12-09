@@ -44,11 +44,14 @@ export class LmsRepository {
       orderBy: { batch: { code: 'asc' } },
       take: 100,
     });
-    return memberships.map(({ batch, status }) => ({
+    return memberships.map(({ batch, status, joinedAt, leftAt }) => ({
       name: batch.name,
       code: batch.code,
       status: batch.status,
       membershipStatus: status,
+      lmsAccessEnabled: batch.lmsAccessEnabled,
+      joinedAt: joinedAt.toISOString(),
+      leftAt: leftAt?.toISOString() || null,
       startsAt: batch.startsAt?.toISOString() || null,
       endsAt: batch.endsAt?.toISOString() || null,
       scope: batch.program?.title || batch.course?.title || null,

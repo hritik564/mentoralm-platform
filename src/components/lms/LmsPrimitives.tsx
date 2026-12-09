@@ -3,11 +3,12 @@ import { ProductCardHeading } from '@/components/ui/ProductCardHeading';
 import { ProductIconTile } from '@/components/ui/ProductIconTile';
 export function LmsIcon({ name = 'learn' }: { name?: string }) {
   const paths: Record<string, string> = {
-    home: 'M3 10 12 3l9 7v10h-6v-7H9v7H3Z',
+    home: 'm3 10 9-7 9 7M5 9v11h14V9M9 20v-6h6v6',
     learn:
-      'M12 5v16M12 5C8 2 4 3 2 4v15c4-2 7-1 10 2 3-3 6-4 10-2V4c-4-2-7-1-10 1Z',
+      'M12 7v14M3 5.5A2.5 2.5 0 0 1 5.5 3H12v18H5.5A2.5 2.5 0 0 0 3 23ZM21 5.5A2.5 2.5 0 0 0 18.5 3H12v18h6.5a2.5 2.5 0 0 1 2.5 2Z',
     chat: 'M21 11a9 9 0 0 1-9 9H4l-2 2v-11a9 9 0 1 1 19 0Z',
-    support: 'M3 14v-3a9 9 0 0 1 18 0v7l-4 3h-5M3 12h4v7H3ZM17 12h4v7h-4Z',
+    support:
+      'M3 14v-3a9 9 0 0 1 18 0v4a4 4 0 0 1-4 4h-2M3 13h4v7H5a2 2 0 0 1-2-2ZM17 13h4v5a2 2 0 0 1-2 2h-2Z',
     lesson: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM10 7l7 5-7 5Z',
     assignment: 'M5 3h14v18H5ZM9 7h6M9 11h6M9 15h4',
     video:
@@ -24,7 +25,7 @@ export function LmsIcon({ name = 'learn' }: { name?: string }) {
     more: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
     notification: 'M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4',
     settings:
-      'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 2.9-.2-.1a1.7 1.7 0 0 0-1.8.3l-.1.1h-3.4l-.1-.2a1.7 1.7 0 0 0-1.5-1.1 1.7 1.7 0 0 0-1.5 1.1l-.1.2H6l-.1-.2a1.7 1.7 0 0 0-1.7-.9l-.2.1-1.7-2.9.1-.2a1.7 1.7 0 0 0 .1-1.9l-.1-.2v-3.4l.2-.1a1.7 1.7 0 0 0 .9-1.7l-.1-.2 1.7-2.9.2.1a1.7 1.7 0 0 0 1.9-.1l.2-.1h3.4l.1.2a1.7 1.7 0 0 0 1.7.9l.2-.1 2.9 1.7-.1.2a1.7 1.7 0 0 0 .1 1.9l.1.2v3.4Z',
+      'M12.22 2h-.44a2 2 0 0 0-2 1.72l-.14.96a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.8-.46a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.8.46a2 2 0 0 1 1 1.73v.5a2 2 0 0 1-1 1.73l-.8.46a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.8-.46a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73l.14.96A2 2 0 0 0 11.78 22h.44a2 2 0 0 0 2-1.72l.14-.96a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.8.46a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.8-.46a2 2 0 0 1-1-1.73v-.5a2 2 0 0 1 1-1.73l.8-.46a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.8.46a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73l-.14-.96A2 2 0 0 0 12.22 2Z M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z',
     user: 'M20 21a8 8 0 0 0-16 0M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z',
     logout: 'M10 17l5-5-5-5M15 12H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7',
     security: 'M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11ZM9 12l2 2 4-5',
@@ -36,7 +37,7 @@ export function LmsIcon({ name = 'learn' }: { name?: string }) {
       height="20"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.6"
+      strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -46,11 +47,24 @@ export function LmsIcon({ name = 'learn' }: { name?: string }) {
   );
 }
 export function LmsStatusBadge({ status }: { status: string }) {
-  const label =
-    status === 'NOT_SUBMITTED'
-      ? 'Pending'
-      : status.replaceAll('_', ' ').toLowerCase();
   const key = status.toUpperCase().replaceAll(' ', '_');
+  const labels: Record<string, string> = {
+    NOT_SUBMITTED: 'Pending',
+    ELIGIBLE_NOW: 'Eligible now',
+    MEMBERSHIP_INACTIVE: 'Inactive membership',
+    MEMBERSHIP_NOT_STARTED: 'Membership not started',
+    MEMBERSHIP_ENDED: 'Membership ended',
+    BATCH_NOT_ACTIVE: 'Batch not active',
+    LMS_ACCESS_DISABLED: 'LMS access disabled',
+    BATCH_NOT_STARTED: 'Batch not started',
+    BATCH_ENDED: 'Batch ended',
+    DATES_UNAVAILABLE: 'Dates unavailable',
+    ACTIVE: 'Active',
+    PLANNED: 'Planned',
+    COMPLETED: 'Completed',
+    ARCHIVED: 'Archived',
+  };
+  const label = labels[key] || status.replaceAll('_', ' ').toLowerCase();
   const tones: Record<string, string> = {
     COMPLETED: 'success',
     SUBMITTED: 'success',
@@ -69,6 +83,17 @@ export function LmsStatusBadge({ status }: { status: string }) {
     SUSPENDED: 'warning',
     UPCOMING: 'warning',
     IN_PROGRESS: 'warning',
+    ELIGIBLE_NOW: 'success',
+    MEMBERSHIP_INACTIVE: 'danger',
+    MEMBERSHIP_NOT_STARTED: 'warning',
+    MEMBERSHIP_ENDED: 'neutral',
+    BATCH_NOT_ACTIVE: 'warning',
+    LMS_ACCESS_DISABLED: 'warning',
+    BATCH_NOT_STARTED: 'warning',
+    BATCH_ENDED: 'neutral',
+    DATES_UNAVAILABLE: 'danger',
+    PLANNED: 'warning',
+    ARCHIVED: 'neutral',
   };
   const tone = tones[key] || 'neutral';
   return <span className={`lms-status lms-status--${tone}`}>{label}</span>;

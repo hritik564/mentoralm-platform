@@ -33,6 +33,9 @@ test('current batch uses active statuses/dates with deterministic tie-breaks', (
     code: 'AAA-26',
     status: 'ACTIVE',
     membershipStatus: 'ACTIVE',
+    lmsAccessEnabled: true,
+    joinedAt: '2026-01-01T00:00:00Z',
+    leftAt: null,
     startsAt: '2026-01-01T00:00:00Z',
     endsAt: null,
     scope: null,
@@ -253,6 +256,7 @@ test(
           code: 'CIG-2026-OCT-A',
           name: 'October cohort',
           status: 'ACTIVE',
+          lmsAccessEnabled: true,
           programId: program.id,
           startsAt: new Date('2026-01-01'),
         },
@@ -271,7 +275,11 @@ test(
         async () => {
           await db.batchMembership.createMany({
             data: [
-              { userId: A.id, batchId: batch.id },
+              {
+                userId: A.id,
+                batchId: batch.id,
+                joinedAt: new Date('2026-01-01'),
+              },
               { userId: A.id, batchId: otherBatch.id },
             ],
           });
@@ -463,7 +471,7 @@ test(
           assert.equal(
             (await db.batch.findUniqueOrThrow({ where: { id: batch.id } }))
               .lmsAccessEnabled,
-            false,
+            true,
           );
         },
       );

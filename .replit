@@ -1,4 +1,4 @@
-modules = ["nodejs-22"]
+modules = ["nodejs-22", "python-base-3.13"]
 
 # Autoscale production runtime. Use independent Neon DATABASE_URL only.
 # Replit may inject PG* variables even when its managed database is not used;
@@ -13,7 +13,3 @@ deploymentTarget = "cloudrun"
 [[ports]]
 localPort = 3000
 externalPort = 80
-
-[[ports]]
-localPort = 5000
-externalPort = 5000

@@ -213,13 +213,20 @@ export function LmsShell({
             />
           </div>
         </header>
-        <header className="lms-mobile-header">
-          <div className="lms-mobile-header__title">
+        <header
+          className={`lms-mobile-header${mobileTitle === 'home' ? ' lms-mobile-header--home' : ''}`}
+        >
+          <div
+            className={`lms-mobile-header__title${mobileTitle === 'home' ? ' lms-mobile-header__title--home' : ''}`}
+          >
             {mobileTitle === 'home' ? (
               <>
                 <span>Welcome</span>
                 <h1>
-                  {user.name || 'Student'} <span aria-hidden="true">👋</span>
+                  <span className="lms-mobile-header__student-name">
+                    {user.name || 'Student'}
+                  </span>{' '}
+                  <span aria-hidden="true">👋</span>
                 </h1>
               </>
             ) : (

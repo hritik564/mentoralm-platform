@@ -97,11 +97,16 @@ export function LmsProfile({
               [
                 'Current Batch',
                 identity.currentBatch?.name ||
-                  (identity.batches.length
-                    ? 'No active batch'
-                    : 'Batch not assigned'),
+                  identity.currentBatchMessage ||
+                  'No current eligible Batch',
               ],
-              ['Batch code', identity.currentBatch?.code || 'Not assigned'],
+              [
+                'Batch code',
+                identity.currentBatch?.code ||
+                  (identity.batches.length
+                    ? 'Not currently eligible'
+                    : 'Not assigned'),
+              ],
             ]}
           />
           <h3>Your available courses</h3>

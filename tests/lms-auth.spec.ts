@@ -8,12 +8,10 @@ import { signInTestAccount, signOutTestAccount } from './helpers/clerk-session';
 loadEnvConfig(process.cwd(), true);
 
 async function waitForClerkWidget(page: import('@playwright/test').Page) {
-  await page.waitForFunction(
-    () =>
-      !!(window as unknown as { Clerk?: { loaded: boolean } }).Clerk?.loaded,
-    null,
-    { timeout: 30_000 },
-  );
+  // Assert the user-facing Clerk control instead of relying on its internal global.
+  await expect(page.getByLabel('Email address')).toBeVisible({
+    timeout: 30_000,
+  });
 }
 
 test('signed-out entry, safe deep return and responsive themes', async ({
@@ -50,8 +48,8 @@ test('signed-out entry, safe deep return and responsive themes', async ({
   ).toBeVisible();
   await waitForClerkWidget(page);
   await expect(page.getByLabel('Email address')).toBeVisible();
-  await mkdir('docs/reviews/lms-auth', { recursive: true });
-  for (const theme of ['light', 'dark']) {
+  await mkdir('docs/reviews/lms-auth-final', { recursive: true });
+  for (const theme of ['light', 'dark'] as const) {
     await context.addCookies([
       {
         name: 'mentoralm-product-theme',
@@ -59,35 +57,86 @@ test('signed-out entry, safe deep return and responsive themes', async ({
         url: 'http://localhost:3137',
       },
     ]);
-    for (const width of [1440, 820, 390]) {
-      await page.setViewportSize({ width, height: 1000 });
-      const html = await (
-        await context.request.get('/lms-auth/sign-in')
-      ).text();
-      expect(html).toContain(`data-lms-theme="${theme}"`);
-      await page.goto('/lms-auth/sign-in');
-      await waitForClerkWidget(page);
-      await expect(page.getByLabel('Email address')).toBeVisible();
-      await expect(page.locator('.lms-shell')).toHaveAttribute(
-        'data-lms-theme',
-        theme,
-      );
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth,
-        ),
-      ).toBe(true);
-      await page.getByLabel('Email address').focus();
-      await expect(page.getByLabel('Email address')).toBeFocused();
-      await page.keyboard.press('Tab');
-      expect(
-        await page.evaluate(() => document.activeElement?.tagName),
-      ).not.toBe('BODY');
-      const axe = await new AxeBuilder({ page }).analyze();
-      expect(axe.violations).toEqual([]);
-      await page.screenshot({
-        path: `docs/reviews/lms-auth/${theme}-${width}.png`,
+    for (const mode of ['sign-in', 'sign-up'] as const) {
+      await page.setViewportSize({ width: 320, height: 900 });
+      await page.goto(`/lms-auth/${mode}`);
+      await page.addStyleTag({
+        content: 'nextjs-portal { display: none !important; }',
       });
+      await waitForClerkWidget(page);
+      for (const width of [320, 360, 375, 390, 414, 430, 1280, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(page.locator('.lms-shell')).toHaveAttribute(
+          'data-lms-theme',
+          theme,
+        );
+        await expect(
+          page.getByRole('link', { name: 'MentoraLM home' }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole('heading', { name: /Ready to shape your future\?/ }),
+        ).toBeVisible();
+        await expect(page.locator('.lms-auth-emphasis svg')).toHaveCount(1);
+        await expect(page.getByLabel('Email address')).toBeVisible();
+        await expect(
+          page.getByRole('button', { name: /Google/ }),
+        ).toBeVisible();
+        expect(
+          await page.evaluate((expectedTheme) => {
+            const images = Array.from(
+              document.querySelectorAll<HTMLImageElement>(
+                '.lms-auth-wordmark img',
+              ),
+            );
+            const image = images.find((candidate) => candidate.offsetWidth > 0);
+            const panel =
+              document.querySelector<HTMLElement>('.lms-auth-panel');
+            const rect = panel?.getBoundingClientRect();
+            const brand =
+              document.querySelector<HTMLElement>('.lms-auth-wordmark');
+            return {
+              noHorizontalOverflow:
+                document.documentElement.scrollWidth <= innerWidth,
+              logoUsesApprovedAsset:
+                images.length === 2 &&
+                !!image &&
+                image.src.endsWith(
+                  expectedTheme === 'light'
+                    ? '/brand/mentoralm-logo-horizontal-full-transparent-light.png'
+                    : '/brand/mentoralm-logo-horizontal-full-transparent.png',
+                ) &&
+                (expectedTheme === 'light'
+                  ? image.naturalWidth === 2173 && image.naturalHeight === 724
+                  : image.naturalWidth === 2178 && image.naturalHeight === 722),
+              logoBackground: brand && getComputedStyle(brand).backgroundColor,
+              panelInsideViewport:
+                !!rect && rect.left >= 0 && rect.right <= innerWidth,
+            };
+          }, theme),
+        ).toMatchObject({
+          noHorizontalOverflow: true,
+          logoUsesApprovedAsset: true,
+          logoBackground: 'rgba(0, 0, 0, 0)',
+          panelInsideViewport: true,
+        });
+        if ([320, 390, 1440].includes(width)) {
+          const axe = await new AxeBuilder({ page }).analyze();
+          expect(axe.violations).toEqual([]);
+        }
+        if ([375, 390].includes(width) || width === 1440) {
+          const breakpoint = width < 600 ? `mobile-${width}` : 'desktop';
+          await page.screenshot({
+            path: `docs/reviews/lms-auth-final/${breakpoint}-${mode}-${theme}.png`,
+            fullPage: true,
+          });
+        }
+        await page.getByLabel('Email address').focus();
+        await expect(page.getByLabel('Email address')).toBeFocused();
+        await page.keyboard.press('Tab');
+        expect(
+          await page.evaluate(() => document.activeElement?.tagName),
+        ).not.toBe('BODY');
+      }
     }
   }
   await page.getByRole('button', { name: 'Dark mode', exact: true }).click();
@@ -192,7 +241,7 @@ test('existing shared account skips entry and preserves course authorization, su
     });
     await clerkSetup();
     await setupClerkTestingToken({ page });
-    await page.goto('/sign-in');
+    await page.goto('/lms-auth/sign-in?redirect_url=%2Flearn');
     try {
       await signInTestAccount(page, users[0].id);
     } catch (error) {
@@ -272,11 +321,11 @@ test('existing shared account skips entry and preserves course authorization, su
         clerkResponses: browserDiagnostics.clerkResponses,
       })}`,
     );
-    await page.goto('/sign-in');
+    await page.goto('/lms-auth/sign-in');
     await expect(page).toHaveURL('/learn');
     await expect(page.locator('.lms-shell')).toBeVisible();
     await page.goto(
-      `/sign-in?redirect_url=${encodeURIComponent(`/learn/courses/${course.courseId}`)}`,
+      `/lms-auth/sign-in?redirect_url=${encodeURIComponent(`/learn/courses/${course.courseId}`)}`,
     );
     await expect(page).toHaveURL(`/learn/courses/${course.courseId}`);
     await expect(page.locator('.lms-shell')).toBeVisible();
@@ -302,6 +351,45 @@ test('existing shared account skips entry and preserves course authorization, su
       ).toBeVisible();
     }
     await mkdir('docs/reviews/student-schedule', { recursive: true });
+    await mkdir('docs/reviews/lms-auth-final', { recursive: true });
+    for (const theme of ['light', 'dark'] as const) {
+      await context.addCookies([
+        {
+          name: 'mentoralm-product-theme',
+          value: theme,
+          url: 'http://localhost:3137',
+        },
+      ]);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto('/learn');
+      await expect(page.locator('.lms-mobile-home')).toBeVisible();
+      await expect(page.locator('.lms-mobile-header--home')).toBeVisible();
+      await page.addStyleTag({
+        content: 'nextjs-portal { display: none !important; }',
+      });
+      await page.screenshot({
+        path: `docs/reviews/lms-auth-final/authenticated-home-${theme}.png`,
+        maskColor: theme === 'dark' ? '#17243a' : '#edf3fa',
+        mask: [
+          page.locator('.lms-account-menu .account-avatar'),
+          page.locator('.lms-mobile-header__student-name'),
+        ],
+      });
+      await page.goto('/learn/more');
+      await expect(page.locator('.lms-mobile-profile-card')).toBeVisible();
+      await page.addStyleTag({
+        content: 'nextjs-portal { display: none !important; }',
+      });
+      await page.screenshot({
+        path: `docs/reviews/lms-auth-final/authenticated-more-${theme}.png`,
+        maskColor: theme === 'dark' ? '#17243a' : '#edf3fa',
+        mask: [
+          page.locator('.lms-mobile-profile-card .account-avatar'),
+          page.locator('.lms-mobile-profile-card strong'),
+          page.locator('.lms-mobile-profile-card small'),
+        ],
+      });
+    }
     await page.goto('/learn/schedule');
     await expect(
       page.getByRole('heading', { name: 'Schedule', exact: true }),
@@ -404,7 +492,7 @@ test('real Development signup stays unentitled, supports contacting Support and 
   try {
     await clerkSetup();
     await setupClerkTestingToken({ page });
-    await page.goto('/sign-up');
+    await page.goto('/lms-auth/sign-up');
     await waitForClerkWidget(page);
     await page.getByLabel('Email address').fill(email);
     await page

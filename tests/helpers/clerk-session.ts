@@ -23,24 +23,38 @@ export async function signInTestAccount(page: Page, userId: string) {
       { timeout: 20_000 },
     );
   } catch {
-    const state = await page.evaluate(() => {
-      const clerk = (
-        window as unknown as {
-          Clerk?: {
-            loaded?: boolean;
-            client?: { signIn?: { create?: unknown } };
-          };
-        }
-      ).Clerk;
-      return {
-        globalPresent: !!clerk,
-        loaded: clerk?.loaded ?? false,
-        clientPresent: !!clerk?.client,
-        signInCreate: typeof clerk?.client?.signIn?.create,
-      };
-    });
+    const state = await page
+      .evaluate(() => {
+        const clerk = (
+          window as unknown as {
+            Clerk?: {
+              loaded?: boolean;
+              client?: { signIn?: { create?: unknown } };
+            };
+          }
+        ).Clerk;
+        return {
+          globalPresent: !!clerk,
+          loaded: clerk?.loaded ?? false,
+          clientPresent: !!clerk?.client,
+          signInCreate: typeof clerk?.client?.signIn?.create,
+        };
+      })
+      .catch(() => ({
+        globalPresent: false,
+        loaded: false,
+        clientPresent: false,
+        signInCreate: 'unavailable during navigation',
+      }));
+    const pathname = (() => {
+      try {
+        return new URL(page.url()).pathname;
+      } catch {
+        return 'unavailable';
+      }
+    })();
     throw Error(
-      `Clerk browser client did not initialize: ${JSON.stringify(state)}.`,
+      `Clerk browser client did not initialize at ${pathname}: ${JSON.stringify(state)}.`,
     );
   }
   const clerk = createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY }),
