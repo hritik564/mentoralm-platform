@@ -7,8 +7,10 @@ import { migrationManifest } from './migrations';
 export interface MigrationRow {
   migration_name: string;
   checksum: string;
+  started_at?: unknown;
   finished_at: unknown;
   rolled_back_at: unknown;
+  applied_steps_count?: number;
 }
 export function migrationsReady(rows: MigrationRow[], complete = true) {
   const applied = rows.filter((r) => !r.rolled_back_at);

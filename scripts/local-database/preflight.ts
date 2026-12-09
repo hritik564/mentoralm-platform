@@ -125,10 +125,12 @@ async function main() {
     const ledgerResult = await client.query<{
       migration_name: string;
       checksum: string;
+      started_at: unknown;
       finished_at: unknown;
       rolled_back_at: unknown;
+      applied_steps_count: number;
     }>(
-      'SELECT migration_name, checksum, finished_at, rolled_back_at FROM public."_prisma_migrations" ORDER BY migration_name',
+      'SELECT migration_name, checksum, started_at, finished_at, rolled_back_at, applied_steps_count FROM public."_prisma_migrations" ORDER BY started_at, migration_name',
     );
     const pending = inspectMigrationLedger(
       ledgerResult.rows,

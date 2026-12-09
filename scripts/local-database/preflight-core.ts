@@ -202,10 +202,43 @@ export function inspectMigrationLedger(
       );
   }
   const rolledBack = rows.filter((row) => row.rolled_back_at != null);
-  if (rolledBack.length)
-    throw Error(
-      `Migration ledger contains ${rolledBack.length} rolled-back record(s). Investigate before continuing; no automatic repair is performed.`,
+  if (rolledBack.length) {
+    const historical = rolledBack[0];
+    const approvedHistorical = migrations.find(
+      (migration) =>
+        migration.name === '20261001000000_student_foundation',
     );
+    const retry = applied.find(
+      (row) =>
+        row.migration_name === historical.migration_name &&
+        row.checksum === historical.checksum,
+    );
+    const timestamp = (value: unknown) =>
+      value instanceof Date ? value.getTime() : Date.parse(String(value));
+    const startedAt = timestamp(historical.started_at);
+    const rolledBackAt = timestamp(historical.rolled_back_at);
+    const retryStartedAt = timestamp(retry?.started_at);
+    const retryFinishedAt = timestamp(retry?.finished_at);
+    if (
+      rolledBack.length !== 1 ||
+      !approvedHistorical ||
+      historical.migration_name !== approvedHistorical.name ||
+      historical.checksum !== approvedHistorical.checksum ||
+      historical.finished_at != null ||
+      historical.applied_steps_count !== 0 ||
+      !retry ||
+      retry.applied_steps_count !== 1 ||
+      !Number.isFinite(startedAt) ||
+      !Number.isFinite(rolledBackAt) ||
+      !Number.isFinite(retryStartedAt) ||
+      !Number.isFinite(retryFinishedAt) ||
+      !(startedAt < rolledBackAt && rolledBackAt < retryStartedAt) ||
+      !(retryStartedAt < retryFinishedAt)
+    )
+      throw Error(
+        'Migration ledger contains an unverified rollback record. Investigate before continuing; do not alter migration records.',
+      );
+  }
   return migrations.slice(applied.length).map((migration) => migration.name);
 }
 

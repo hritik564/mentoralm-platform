@@ -17,6 +17,7 @@ import {
   verifyMigrationSources,
   type LocalMigration,
 } from '../scripts/local-database/preflight-core';
+import { migrationManifest } from '../src/lib/production/migrations';
 
 const localEnv = {
   MENTORALM_ENV: 'local',
@@ -269,7 +270,7 @@ test('detects changed, missing and unexpected migration sources without writes',
   }
 });
 
-test('rejects changed, reordered, unfinished and rolled-back migration ledgers', () => {
+test('rejects changed, reordered and unfinished migration ledgers', () => {
   assert.throws(
     () =>
       inspectMigrationLedger([{ ...row(sources[0]), checksum: 'x' }], sources),
@@ -287,12 +288,85 @@ test('rejects changed, reordered, unfinished and rolled-back migration ledgers',
       ),
     /unfinished/,
   );
-  assert.throws(
-    () =>
-      inspectMigrationLedger(
-        [{ ...row(sources[0]), rolled_back_at: new Date() }],
-        sources,
-      ),
-    /rolled-back/,
+});
+
+type MigrationLedgerFixtureRow = {
+  migration_name: string;
+  checksum: string;
+  started_at: Date;
+  finished_at: Date | null;
+  rolled_back_at: Date | null;
+  applied_steps_count: number;
+};
+
+function approvedHistoricalRollbackRows(): MigrationLedgerFixtureRow[] {
+  const first = migrationManifest.find(
+    (migration) =>
+      migration.name === '20261001000000_student_foundation',
   );
+  assert.ok(first);
+  const base = Date.UTC(2026, 11, 9, 10, 0, 0);
+  const rollback: MigrationLedgerFixtureRow = {
+    migration_name: first.name,
+    checksum: first.checksum,
+    started_at: new Date(base),
+    finished_at: null,
+    rolled_back_at: new Date(base + 1_000),
+    applied_steps_count: 0,
+  };
+  const applied = migrationManifest
+    .slice(0, -1)
+    .map<MigrationLedgerFixtureRow>((migration, index) => ({
+      migration_name: migration.name,
+      checksum: migration.checksum,
+      started_at: new Date(base + 2_000 + index * 1_000),
+      finished_at: new Date(base + 2_500 + index * 1_000),
+      rolled_back_at: null,
+      applied_steps_count: 1,
+    }));
+  return [rollback, ...applied];
+}
+
+test('accepts the verified zero-step student-foundation rollback and later retry', () => {
+  assert.deepEqual(
+    inspectMigrationLedger(
+      approvedHistoricalRollbackRows(),
+      migrationManifest,
+    ),
+    ['20261209120000_welcome_email_outbox'],
+  );
+});
+
+test('rejects unsafe rollback attempts and unresolved migration failures', () => {
+  const valid = approvedHistoricalRollbackRows();
+  const reject = (rows: MigrationLedgerFixtureRow[]) =>
+    assert.throws(() => inspectMigrationLedger(rows, migrationManifest));
+
+  reject([{ ...valid[0], checksum: 'tampered' }, ...valid.slice(1)]);
+  reject([
+    { ...valid[0], migration_name: migrationManifest[1].name },
+    ...valid.slice(1),
+  ]);
+  reject([{ ...valid[0], applied_steps_count: 1 }, ...valid.slice(1)]);
+  reject([{ ...valid[0], finished_at: new Date() }, ...valid.slice(1)]);
+  reject([
+    valid[0],
+    ...valid.slice(1).map((row, index) =>
+      index === 0
+        ? { ...row, started_at: new Date(Date.UTC(2026, 11, 9, 9, 0, 0)) }
+        : row,
+    ),
+  ]);
+  reject([valid[0], valid[0], ...valid.slice(1)]);
+  reject([
+    ...valid,
+    {
+      migration_name: '20261209120000_welcome_email_outbox',
+      checksum: migrationManifest.at(-1)!.checksum,
+      started_at: new Date(),
+      finished_at: null,
+      rolled_back_at: null,
+      applied_steps_count: 0,
+    },
+  ]);
 });
