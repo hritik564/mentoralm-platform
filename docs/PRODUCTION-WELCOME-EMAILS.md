@@ -8,7 +8,11 @@ Only a `user.created` whose `created_at` is at or after `WELCOME_EMAILS_ENABLED_
 
 The email uses the published Resend template configured by `RESEND_WELCOME_TEMPLATE_ID`, sends `USER_FIRST_NAME`, and uses `MentoraLM <hello@mentoralm.com>`. The outbox keeps a recipient snapshot only while sending or retrying, then clears the email and name when the row reaches a terminal state. Resend requests use a stable per-user idempotency key. Automated retries stop before Resend's idempotency window expires; uncertain sends move to manual review instead of risking a duplicate.
 
-The webhook acknowledges after durable enqueueing. Missing Resend configuration leaves the job queued and does not block Clerk account creation. `npm run prod:welcome-email-worker` processes a bounded batch when explicitly invoked. No Replit workflow or scheduler is configured by this change.
+The webhook acknowledges after durable enqueueing. Missing Resend configuration leaves the job queued and does not block Clerk account creation. `npm run prod:welcome-email-worker` processes a bounded batch when explicitly invoked.
+
+For local Development, `npm run dev:welcome-email-worker -- --confirm-development` first requires a current read-only Development preflight, then requires the explicit `--confirm-development` flag, local `mentoralm_dev` on loopback with the `mentoralm_dev_app` role, Clerk test keys, and Development Resend configuration. It is a one-shot command, not a workflow or scheduler. It must not run against a hosted or Production database.
+
+No Replit workflow or scheduler is configured by this change.
 
 ## Production activation gates
 
