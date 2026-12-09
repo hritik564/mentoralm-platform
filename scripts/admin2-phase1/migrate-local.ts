@@ -2,6 +2,7 @@ import { loadEnvConfig } from '@next/env';
 import { Client } from 'pg';
 import { execFileSync } from 'node:child_process';
 import { verifyReleaseManifest } from '../production/manifest';
+import { migrationManifest } from '../../src/lib/production/migrations';
 import {
   assertAdmin2MigrationBaseline,
   assertApprovedAdmin2PendingMigrations,
@@ -83,7 +84,10 @@ async function main() {
     const appliedCount = before.filter(
       (row) => !row.rolled_back_at && row.finished_at,
     ).length;
-    assertAdmin2MigrationBaseline(appliedCount, manifestCount);
+    assertAdmin2MigrationBaseline(
+      appliedCount,
+      migrationManifest.map((migration) => migration.name),
+    );
     const pending = (
       await import('../../src/lib/production/migrations')
     ).migrationManifest.filter(

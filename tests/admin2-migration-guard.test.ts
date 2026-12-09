@@ -7,6 +7,7 @@ import {
   validateLoopbackDatabaseUrl,
 } from '../scripts/admin2-phase1/guard';
 import { assertApprovedMigrationDirectories } from '../scripts/production/manifest';
+import { migrationManifest } from '../src/lib/production/migrations';
 
 const approved = [
   '20261207120000_admin2_program_metadata',
@@ -26,15 +27,23 @@ test('release migration guard accepts only the two approved Admin migrations', (
     ]),
   );
   assert.throws(() =>
+    assertApprovedAdmin2PendingMigrations([
+      ...approved,
+      '20261209120000_welcome_email_outbox',
+    ]),
+  );
+  assert.throws(() =>
     assertApprovedAdmin2PendingMigrations([approved[0], 'unexpected']),
   );
 });
 
 test('empty or incomplete Test databases cannot skip historical migrations', () => {
-  assert.throws(() => assertAdmin2MigrationBaseline(0, 31));
-  assert.throws(() => assertAdmin2MigrationBaseline(28, 31));
-  assert.doesNotThrow(() => assertAdmin2MigrationBaseline(29, 31));
-  assert.doesNotThrow(() => assertAdmin2MigrationBaseline(31, 31));
+  const names = migrationManifest.map(({ name }) => name);
+  assert.throws(() => assertAdmin2MigrationBaseline(0, names));
+  assert.throws(() => assertAdmin2MigrationBaseline(28, names));
+  assert.doesNotThrow(() => assertAdmin2MigrationBaseline(29, names));
+  assert.doesNotThrow(() => assertAdmin2MigrationBaseline(31, names));
+  assert.throws(() => assertAdmin2MigrationBaseline(32, []));
 });
 
 test('a missing migration directory is rejected before Prisma deploy', () => {

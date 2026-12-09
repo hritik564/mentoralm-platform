@@ -27,6 +27,7 @@ const codes = new Set([
   'MARKETPLACE_CLEANUP_COMPLETE',
   'MARKETPLACE_COORDINATION_UNAVAILABLE',
   'MARKETPLACE_CATALOGUE_UNAVAILABLE',
+  'WELCOME_WEBHOOK_UNAVAILABLE',
 
   'CONFIG_VALID',
   'CONFIG_INVALID',
@@ -42,6 +43,7 @@ export function safeRoute(path: string) {
   const p = path.split('?')[0];
   if (p === '/api/health' || p === '/api/readiness') return p;
   for (const family of [
+    '/api/webhooks',
     '/api/school-registration',
     '/school-registration',
     '/school-invite',

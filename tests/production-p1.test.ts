@@ -473,7 +473,7 @@ test('P1 readiness is minimal, false on failure and honest about unresolved Prod
     false,
   );
   assert.ok(
-    Object.values(providerReadiness()).every(
+    Object.values(providerReadiness({})).every(
       (v) => v === 'NOT CONFIGURED' || v === 'NOT PRODUCTION READY',
     ),
   );
@@ -483,14 +483,29 @@ test('P1 rate-limit boundary retains bounded local windows and refuses unsupport
   for (let i = 0; i < 10; i++) limiter.check('fixture', 'support', 0);
   assert.throws(() => limiter.check('fixture', 'support', 0));
   limiter.check('fixture', 'support', 60001);
-  const previous = process.env.MENTORALM_ENV;
+  const envKeys = [
+    'MENTORALM_ENV',
+    'RATE_LIMIT_BACKEND',
+    'UPSTASH_REDIS_REST_URL',
+    'UPSTASH_REDIS_REST_TOKEN',
+  ] as const;
+  const previous = Object.fromEntries(
+    envKeys.map((key) => [key, process.env[key]]),
+  );
   try {
+    // Force the fail-closed branch without calling a configured live Redis.
+    delete process.env.RATE_LIMIT_BACKEND;
+    delete process.env.UPSTASH_REDIS_REST_URL;
+    delete process.env.UPSTASH_REDIS_REST_TOKEN;
     process.env.MENTORALM_ENV = 'production';
     await assert.rejects(mutationLimiter.check('fixture', 'academic'), {
       code: 'UNAVAILABLE',
     });
   } finally {
-    process.env.MENTORALM_ENV = previous;
+    for (const key of envKeys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
   }
 });
 test('P1 HTTPS/host/origin and safe return controls ignore forwarded authorities', () => {

@@ -783,6 +783,33 @@ enum CommunicationDeliveryStatus {
   SUPPRESSED
 }
 
+enum WelcomeEmailStatus {
+  WAITING_VERIFICATION
+  PROCESSING
+  RETRY
+  SENT
+  REVIEW
+  SUPPRESSED
+}
+
+model WelcomeEmailOutbox {
+  id               String             @id @default(cuid())
+  clerkUserId      String             @unique
+  status           WelcomeEmailStatus @default(WAITING_VERIFICATION)
+  attemptCount     Int                @default(0)
+  firstAttemptAt   DateTime?          @db.Timestamptz(6)
+  nextAttemptAt    DateTime?          @db.Timestamptz(6)
+  leaseExpiresAt   DateTime?          @db.Timestamptz(6)
+  recipientEmail   String?
+  firstName        String?
+  resendEmailId    String?            @unique
+  lastErrorCode    String?
+  createdAt        DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime           @default(now()) @updatedAt @db.Timestamptz(6)
+
+  @@index([status, nextAttemptAt, leaseExpiresAt, createdAt])
+}
+
 model CommunicationPreference {
   userId    String
   user      User                 @relation(fields: [userId], references: [id], onDelete: Restrict)

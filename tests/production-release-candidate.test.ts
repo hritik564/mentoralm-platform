@@ -6,8 +6,8 @@ import { verifyReleaseManifest } from '../scripts/production/manifest';
 import { expectedPublicColumns } from '../scripts/production/schema-inventory';
 
 test('release candidate retains prior migrations and excludes deferred admission schema', () => {
-  assert.equal(migrationManifest.length, 31);
-  assert.equal(verifyReleaseManifest(), 31);
+  assert.equal(migrationManifest.length, 32);
+  assert.equal(verifyReleaseManifest(), 32);
   const names = migrationManifest.map(({ name }) => name);
   const nameSet = new Set<string>(names);
   assert.ok(names.includes('20261205120000_webinar_provider_mapping'));
@@ -17,6 +17,7 @@ test('release candidate retains prior migrations and excludes deferred admission
   assert.ok(
     !nameSet.has('20261208120000_school_batch_admission_authorization'),
   );
+  assert.ok(nameSet.has('20261209120000_welcome_email_outbox'));
   assert.equal(
     existsSync(
       'prisma/migrations/20261205120000_webinar_provider_mapping/migration.sql',
@@ -34,6 +35,12 @@ test('release candidate retains prior migrations and excludes deferred admission
       'prisma/migrations/20261208120000_school_batch_admission_authorization/migration.sql',
     ),
     false,
+  );
+  assert.equal(
+    existsSync(
+      'prisma/migrations/20261209120000_welcome_email_outbox/migration.sql',
+    ),
+    true,
   );
 
   const columns = expectedPublicColumns(
@@ -67,4 +74,21 @@ test('retained Admin schema migrations only add optional fields and constraints/
     );
     assert.doesNotMatch(sql, /ALTER\s+COLUMN\s+\w+\s+TYPE/i);
   }
+});
+
+test('welcome email migration is additive, idempotent per Clerk user, and has bounded runtime grants', () => {
+  const sql = readFileSync(
+    'prisma/migrations/20261209120000_welcome_email_outbox/migration.sql',
+    'utf8',
+  );
+  assert.doesNotMatch(
+    sql,
+    /^\s*(?:DROP\b|TRUNCATE\b|DELETE\s+FROM\b|UPDATE\s+)\b/im,
+  );
+  assert.match(sql, /UNIQUE INDEX "WelcomeEmailOutbox_clerkUserId_key"/);
+  assert.match(
+    sql,
+    /GRANT SELECT, INSERT, UPDATE ON TABLE "WelcomeEmailOutbox"/,
+  );
+  assert.doesNotMatch(sql, /\bGRANT\s+ALL\b|\bDELETE\b|\bTRUNCATE\b/i);
 });

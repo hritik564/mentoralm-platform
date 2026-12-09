@@ -137,6 +137,7 @@ async function main() {
       migrationInventory.pending.map((migration) => migration.name),
     );
     const pendingSchemaAdds = new Set<string>();
+    const pendingSchemaTables = new Set<string>();
     if (pendingNames.has('20261205120000_webinar_provider_mapping'))
       pendingSchemaAdds.add('BatchSessionLiveAccess.providerWebinarId');
     if (pendingNames.has('20261207120000_admin2_program_metadata')) {
@@ -148,10 +149,14 @@ async function main() {
       pendingSchemaAdds.add('BatchSession.sectionId');
       pendingSchemaAdds.add('BatchSession.completedAt');
     }
+    if (pendingNames.has('20261209120000_welcome_email_outbox'))
+      pendingSchemaTables.add('WelcomeEmailOutbox');
     const expectedColumns = expectedPublicColumns(
       readFileSync('prisma/schema.prisma', 'utf8'),
     ).filter(
-      (column) => !pendingSchemaAdds.has(`${column.table}.${column.column}`),
+      (column) =>
+        !pendingSchemaTables.has(column.table) &&
+        !pendingSchemaAdds.has(`${column.table}.${column.column}`),
     );
     const schemaDifferences = !exists
       ? {
@@ -168,6 +173,8 @@ async function main() {
         'nullable Program fields plus checks; no backfill; constraint validation/locks need live sizing review',
       '20261207150000_admin2_phase1_batch_sessions':
         'nullable Batch/BatchSession fields plus FK/check/indexes; no backfill; index/constraint locks need live sizing review',
+      '20261209120000_welcome_email_outbox':
+        'new outbox table and enum plus indexes; no backfill or user-record writes; adds only bounded DML grants to runtime roles',
     };
     const migrationRisks = migrationInventory.pending.map(({ name }) => ({
       name,

@@ -59,9 +59,10 @@ export function validateLoopbackDatabaseUrl(
 /** Require the untouched release prefix and only a suffix of its two Admin migrations. */
 export function assertAdmin2MigrationBaseline(
   appliedCount: number,
-  manifestCount: number,
+  manifestNames: readonly string[],
 ) {
-  if (appliedCount < manifestCount - approvedMigrations.length)
+  const firstApprovedIndex = manifestNames.indexOf(approvedMigrations[0]);
+  if (firstApprovedIndex < 0 || appliedCount < firstApprovedIndex)
     throw Error(
       'Test database is missing the verified historical migration baseline.',
     );
@@ -79,6 +80,6 @@ export function assertApprovedAdmin2PendingMigrations(
   );
   if (!expectedSuffix.every((name, index) => name === pendingNames[index]))
     throw Error(
-      'Only an ordered suffix of the three approved migrations may be pending.',
+      'Only an ordered suffix of the two approved Admin migrations may be pending.',
     );
 }
