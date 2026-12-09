@@ -75,6 +75,50 @@ test('host and discussion handoff boundaries reject spoofing, traversal and redi
   );
   assert.equal(lmsInternalPath('/learn/discussions/../x'), null);
 });
+test('Replit preview host is accepted only for the matching local development domain', () => {
+  const env = process.env as Record<string, string | undefined>;
+  const previous = {
+    mode: env.MENTORALM_ENV,
+    nodeEnv: env.NODE_ENV,
+    replitDomain: env.REPLIT_DEV_DOMAIN,
+    site: env.NEXT_PUBLIC_SITE_URL,
+    lms: env.NEXT_PUBLIC_LMS_ORIGIN,
+    admin: env.NEXT_PUBLIC_ADMIN_ORIGIN,
+    clerk: env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
+  };
+  env.MENTORALM_ENV = 'local';
+  env.NODE_ENV = 'development';
+  env.REPLIT_DEV_DOMAIN = 'preview.test.replit.dev';
+  delete env.NEXT_PUBLIC_SITE_URL;
+  delete env.NEXT_PUBLIC_LMS_ORIGIN;
+  delete env.NEXT_PUBLIC_ADMIN_ORIGIN;
+  delete env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
+  try {
+    assert.equal(approvedRequestHost('preview.test.replit.dev'), true);
+    assert.equal(approvedRequestHost('preview.test.replit.dev:5000'), true);
+    assert.equal(approvedRequestHost('other.replit.dev'), false);
+    env.NODE_ENV = 'production';
+    assert.equal(approvedRequestHost('preview.test.replit.dev'), false);
+  } finally {
+    if (previous.mode === undefined) delete env.MENTORALM_ENV;
+    else env.MENTORALM_ENV = previous.mode;
+    if (previous.nodeEnv === undefined) delete env.NODE_ENV;
+    else env.NODE_ENV = previous.nodeEnv;
+    if (previous.replitDomain === undefined)
+      delete env.REPLIT_DEV_DOMAIN;
+    else env.REPLIT_DEV_DOMAIN = previous.replitDomain;
+    if (previous.site === undefined) delete env.NEXT_PUBLIC_SITE_URL;
+    else env.NEXT_PUBLIC_SITE_URL = previous.site;
+    if (previous.lms === undefined) delete env.NEXT_PUBLIC_LMS_ORIGIN;
+    else env.NEXT_PUBLIC_LMS_ORIGIN = previous.lms;
+    if (previous.admin === undefined)
+      delete env.NEXT_PUBLIC_ADMIN_ORIGIN;
+    else env.NEXT_PUBLIC_ADMIN_ORIGIN = previous.admin;
+    if (previous.clerk === undefined)
+      delete env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
+    else env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = previous.clerk;
+  }
+});
 test('live identity configuration fails closed unless both production origins are explicit', () => {
   const previous = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
   process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY =

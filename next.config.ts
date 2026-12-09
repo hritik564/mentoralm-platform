@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
     unoptimized: true,
   },
   env: { MENTORALM_BUILD_PUBLIC_CONFIG_HASH: publicConfigurationHash() },
+  allowedDevOrigins: ['*.replit.dev', '**.replit.dev'],
   poweredByHeader: false,
   async headers() {
     return [

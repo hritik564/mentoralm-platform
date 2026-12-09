@@ -13,3 +13,33 @@ deploymentTarget = "cloudrun"
 [[ports]]
 localPort = 3000
 externalPort = 80
+
+[[ports]]
+localPort = 5000
+externalPort = 5000
+
+[nix]
+
+[workflows]
+runButton = "Project"
+
+[[workflows.workflow]]
+name = "Project"
+mode = "parallel"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Start application"
+
+[[workflows.workflow]]
+name = "Start application"
+author = "agent"
+
+[workflows.workflow.metadata]
+outputType = "webview"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "env -i PATH=\"$PATH\" HOME=\"$HOME\" REPLIT_DEV_DOMAIN=\"${REPLIT_DEV_DOMAIN:-}\" MENTORALM_ENV=local NODE_ENV=development RATE_LIMIT_BACKEND=process-local MENTORALM_PRIVATE_UPLOADS_ENABLED=false MENTORALM_SCHOOL_REGISTRATION_ENABLED=false PORT=5000 NEXT_TELEMETRY_DISABLED=1 node node_modules/next/dist/bin/next dev --hostname 0.0.0.0 --port 5000"
+waitForPort = 5000

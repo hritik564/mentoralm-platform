@@ -234,6 +234,15 @@ export function approvedRequestHost(
       parsed.hash
     )
       return false;
+    const replitDevDomain = process.env.REPLIT_DEV_DOMAIN?.toLowerCase();
+    if (
+      process.env.MENTORALM_ENV === 'local' &&
+      process.env.NODE_ENV !== 'production' &&
+      replitDevDomain?.endsWith('.replit.dev') &&
+      parsed.hostname === replitDevDomain &&
+      (!parsed.port || parsed.port === '5000')
+    )
+      return true;
     const allowed = [origins.website, origins.lms, deploymentAdminOrigin()]
       .filter(Boolean)
       .map((o) => new URL(o!).host);
