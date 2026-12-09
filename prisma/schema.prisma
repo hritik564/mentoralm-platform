@@ -807,7 +807,7 @@ model WelcomeEmailOutbox {
   createdAt        DateTime           @default(now()) @db.Timestamptz(6)
   updatedAt        DateTime           @default(now()) @updatedAt @db.Timestamptz(6)
 
-  @@index([status, nextAttemptAt, leaseExpiresAt, createdAt])
+  @@index([status, nextAttemptAt, leaseExpiresAt, createdAt], map: "WelcomeEmailOutbox_claim_idx")
 }
 
 model CommunicationPreference {

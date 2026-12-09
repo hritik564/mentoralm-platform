@@ -160,4 +160,9 @@ export const migrationManifest = [
     checksum:
       '58f06059ebc99aa9e70b464290a847e547712a95e00c80cbac0f002c69965d1c',
   },
+  {
+    name: '20261209130000_welcome_email_outbox_runtime_privileges',
+    checksum:
+      'de1e595a18dad7b58c1cba3afee4fc1d06714f3521bee17c93050a4a4eb0d321',
+  },
 ] as const;

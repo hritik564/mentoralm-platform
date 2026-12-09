@@ -174,7 +174,9 @@ async function main() {
       '20261207150000_admin2_phase1_batch_sessions':
         'nullable Batch/BatchSession fields plus FK/check/indexes; no backfill; index/constraint locks need live sizing review',
       '20261209120000_welcome_email_outbox':
-        'new outbox table and enum plus indexes; no backfill or user-record writes; adds only bounded DML grants to runtime roles',
+        'new outbox table and enum plus indexes; no backfill or user-record writes; followed by a table-scoped runtime DELETE revoke',
+      '20261209130000_welcome_email_outbox_runtime_privileges':
+        'revokes inherited runtime DELETE on the welcome outbox only; no row writes and no default-privilege changes',
     };
     const migrationRisks = migrationInventory.pending.map(({ name }) => ({
       name,

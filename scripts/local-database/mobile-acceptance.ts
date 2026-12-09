@@ -77,7 +77,7 @@ async function main() {
       allowEmptyLedger: true,
     },
   );
-  if (before.applied !== 0 || before.pending.length !== 32)
+  if (before.applied !== 0 || before.pending.length !== 33)
     throw Error(
       'Migration execution is permitted only against the newly initialized empty mobile acceptance database.',
     );
@@ -100,7 +100,10 @@ async function main() {
     migrationUrl,
     { requireCurrent: true },
   );
-  if (afterMigrator.applied !== 32 || afterMigrator.pending.length !== 0)
+  if (
+    afterMigrator.applied !== 33 ||
+    afterMigrator.pending.length !== 0
+  )
     throw Error('Post-migration release ledger verification failed.');
   await verifyMobileAcceptanceDatabase('app', appUrl, { requireCurrent: true });
   console.info(
@@ -108,7 +111,7 @@ async function main() {
       result: 'MIGRATION_PASS',
       database: 'mentoralm_mobile_test',
       port: 5435,
-      applied: 32,
+      applied: 33,
       failed: 0,
       pending: 0,
       retry: 'none',

@@ -6,8 +6,8 @@ import { verifyReleaseManifest } from '../scripts/production/manifest';
 import { expectedPublicColumns } from '../scripts/production/schema-inventory';
 
 test('release candidate retains prior migrations and excludes deferred admission schema', () => {
-  assert.equal(migrationManifest.length, 32);
-  assert.equal(verifyReleaseManifest(), 32);
+  assert.equal(migrationManifest.length, 33);
+  assert.equal(verifyReleaseManifest(), 33);
   const names = migrationManifest.map(({ name }) => name);
   const nameSet = new Set<string>(names);
   assert.ok(names.includes('20261205120000_webinar_provider_mapping'));
@@ -18,6 +18,9 @@ test('release candidate retains prior migrations and excludes deferred admission
     !nameSet.has('20261208120000_school_batch_admission_authorization'),
   );
   assert.ok(nameSet.has('20261209120000_welcome_email_outbox'));
+  assert.ok(
+    nameSet.has('20261209130000_welcome_email_outbox_runtime_privileges'),
+  );
   assert.equal(
     existsSync(
       'prisma/migrations/20261205120000_webinar_provider_mapping/migration.sql',
@@ -39,6 +42,12 @@ test('release candidate retains prior migrations and excludes deferred admission
   assert.equal(
     existsSync(
       'prisma/migrations/20261209120000_welcome_email_outbox/migration.sql',
+    ),
+    true,
+  );
+  assert.equal(
+    existsSync(
+      'prisma/migrations/20261209130000_welcome_email_outbox_runtime_privileges/migration.sql',
     ),
     true,
   );
@@ -91,4 +100,19 @@ test('welcome email migration is additive, idempotent per Clerk user, and has bo
     /GRANT SELECT, INSERT, UPDATE ON TABLE "WelcomeEmailOutbox"/,
   );
   assert.doesNotMatch(sql, /\bGRANT\s+ALL\b|\bDELETE\b|\bTRUNCATE\b/i);
+});
+
+test('welcome outbox privilege correction revokes only runtime DELETE on that table', () => {
+  const sql = readFileSync(
+    'prisma/migrations/20261209130000_welcome_email_outbox_runtime_privileges/migration.sql',
+    'utf8',
+  );
+  assert.match(
+    sql,
+    /REVOKE DELETE ON TABLE "WelcomeEmailOutbox" FROM mentoralm_runtime/,
+  );
+  assert.doesNotMatch(
+    sql,
+    /\bALTER DEFAULT PRIVILEGES\b|\bDROP\b|\bTRUNCATE\b|\bDELETE\s+FROM\b|\bUPDATE\b/i,
+  );
 });

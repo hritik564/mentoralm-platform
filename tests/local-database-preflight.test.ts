@@ -333,7 +333,7 @@ test('accepts the verified zero-step student-foundation rollback and later retry
       approvedHistoricalRollbackRows(),
       migrationManifest,
     ),
-    ['20261209120000_welcome_email_outbox'],
+    [migrationManifest.at(-1)!.name],
   );
 });
 

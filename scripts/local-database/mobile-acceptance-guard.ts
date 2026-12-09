@@ -99,9 +99,9 @@ export async function verifyMobileAcceptanceDatabase(
   url: URL,
   options: { allowEmptyLedger?: boolean; requireCurrent?: boolean } = {},
 ) {
-  if (migrationManifest.length !== 32)
+  if (migrationManifest.length !== 33)
     throw Error(
-      'Release manifest does not contain the approved 32 migrations.',
+      'Release manifest does not contain the approved 33 migrations.',
     );
   verifyMigrationSources(
     migrationManifest,

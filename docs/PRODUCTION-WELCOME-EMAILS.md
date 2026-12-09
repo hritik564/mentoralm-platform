@@ -18,7 +18,7 @@ No Replit workflow or scheduler is configured by this change.
 
 Do not activate until the owner separately approves and completes all of these:
 
-1. Review and apply the additive migration `20261209120000_welcome_email_outbox` through the guarded Production migration process. It creates only the outbox enum/table/indexes and grants the runtime role `SELECT`, `INSERT`, and `UPDATE` on the new table; it does not backfill users or change roles, enrollment, courses, or learning access.
+1. Review and apply the additive migrations `20261209120000_welcome_email_outbox` and `20261209130000_welcome_email_outbox_runtime_privileges` through the guarded Production migration process. The first creates only the outbox enum/table/indexes and grants the runtime role `SELECT`, `INSERT`, and `UPDATE`; the second revokes the inherited runtime `DELETE` privilege on this table only. Neither migration changes default privileges, backfills users, or changes roles, enrollment, courses, or learning access.
 2. Bind `CLERK_WEBHOOK_SIGNING_SECRET` and `RESEND_API_KEY` as Production secrets. The existing `CLERK_SECRET_KEY` is also required by the worker.
 3. Set the non-secret `RESEND_WELCOME_TEMPLATE_ID` to the approved published template ID and verify the sender domain in Resend.
 4. Set `WELCOME_EMAILS_ENABLED_AFTER` to the exact UTC rollout cutoff immediately before registering the webhook. Keep this value after activation; it is the no-backfill boundary.
