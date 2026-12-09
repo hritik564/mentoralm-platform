@@ -1,0 +1,1 @@
+- [Neon migration default privileges](neon-default-privileges.md) — verify effective table ACLs; explicit grants may not remove broader schema defaults.
