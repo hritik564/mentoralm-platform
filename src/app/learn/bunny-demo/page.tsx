@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 export const metadata = { robots: { index: false, follow: false } };
 
 /**
- * Development-only proof that a signed Bunny iframe can be displayed AFTER
+ * Staging-only proof that a signed Bunny iframe can be displayed AFTER
  * MentoraLM's canonical lesson entitlement check. It is intentionally not
  * linked from the LMS, does not change lesson publication, and uses no
  * persistent provider mapping. Never deploy this route as an LMS feature.
@@ -32,7 +32,7 @@ export default async function BunnyDemo({
   return (
     <main className="lms-section">
       <h1>Recording playback test</h1>
-      <p>{authorized.title} — Development-only Bunny Stream preview.</p>
+      <p>{authorized.title} — Staging-only Bunny Stream preview.</p>
       <div style={{ position: 'relative', paddingTop: '56.25%' }}>
         <iframe
           src={src}
