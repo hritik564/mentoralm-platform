@@ -17,7 +17,7 @@ const canonicalId = /^[a-zA-Z0-9_-]{1,100}$/;
 const videoGuid = /^[a-fA-F0-9-]{36}$/;
 
 export function bunnyDemoConfig(
-  env: NodeJS.ProcessEnv = process.env,
+  env: Partial<NodeJS.ProcessEnv> = process.env,
 ): BunnyDemoConfig | null {
   // Opt-in even for production-mode Next.js builds running in Development.
   if (env.MENTORALM_ENV !== 'staging') return null;
