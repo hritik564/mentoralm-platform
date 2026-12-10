@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { bunnyDemoConfig, signedBunnyDemoEmbed } from '../src/lib/lms/bunny-demo';
 
 const values = {
-  MENTORALM_ENV: 'development',
+  MENTORALM_ENV: 'staging',
   BUNNY_STREAM_DEMO_LIBRARY_ID: '838647',
   BUNNY_STREAM_DEMO_VIDEO_ID: '9ebb7225-7ec8-4b97-ad77-46e90ed1b7df',
   BUNNY_STREAM_DEMO_COURSE_ID: 'course-test',
@@ -12,9 +12,9 @@ const values = {
   BUNNY_STREAM_EMBED_TOKEN_KEY: 'an-example-secret-for-tests-only',
 };
 
-test('demo remains disabled unless explicitly running in Development', () => {
+test('demo remains disabled unless explicitly running in isolated Staging', () => {
   assert.equal(bunnyDemoConfig({ ...values, MENTORALM_ENV: 'production' }), null);
-  assert.equal(bunnyDemoConfig({ ...values, MENTORALM_ENV: 'staging' }), null);
+  assert.equal(bunnyDemoConfig({ ...values, MENTORALM_ENV: 'development' }), null);
   assert.equal(bunnyDemoConfig({ ...values, MENTORALM_ENV: undefined }), null);
 });
 
