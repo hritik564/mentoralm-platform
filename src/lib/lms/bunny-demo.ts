@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 /**
- * An explicitly configured, Development-only proof of concept.
+ * An explicitly configured, isolated-staging-only proof of concept.
  * This does not replace the canonical recording pipeline or persist assets.
  * Never expose the signing key or the Bunny API key to client code.
  */
@@ -20,7 +20,7 @@ export function bunnyDemoConfig(
   env: NodeJS.ProcessEnv = process.env,
 ): BunnyDemoConfig | null {
   // Opt-in even for production-mode Next.js builds running in Development.
-  if (env.MENTORALM_ENV !== 'development') return null;
+  if (env.MENTORALM_ENV !== 'staging') return null;
   const { BUNNY_STREAM_DEMO_LIBRARY_ID: libraryId,
     BUNNY_STREAM_DEMO_VIDEO_ID: videoId,
     BUNNY_STREAM_DEMO_COURSE_ID: courseId,
