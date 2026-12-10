@@ -29,7 +29,7 @@ jobs:
           cache: npm
       - name: Make a runner-local public-registry copy of the lockfile
         run: |
-          node -e "const fs=require('node:fs'); const p='package-lock.json'; const x=fs.readFileSync(p,'utf8'); fs.writeFileSync(p,x.replace(/https?:\\/\\/package-firewall\\.replit\\.internal\\/npm\\//g,'https://registry.npmjs.org/'));"
+          node -e 'const fs=require("node:fs");const p="package-lock.json";const x=fs.readFileSync(p,"utf8");fs.writeFileSync(p,x.replaceAll("http://package-firewall.replit.internal/npm/","https://registry.npmjs.org/").replaceAll("https://package-firewall.replit.internal/npm/","https://registry.npmjs.org/"));'
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --registry=https://registry.npmjs.org
       - name: Bunny signing unit tests
