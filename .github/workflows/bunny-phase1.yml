@@ -1,0 +1,38 @@
+name: Bunny Stream Phase 1 (isolated checks)
+
+on:
+  push:
+    branches:
+      - feature/bunny-stream-secure-playback-spike
+  pull_request:
+    paths:
+      - 'src/lib/lms/bunny-demo.ts'
+      - 'src/app/learn/bunny-demo/**'
+      - 'tests/bunny-demo.test.ts'
+      - '.github/workflows/bunny-phase1.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MENTORALM_ENV: development
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Bunny signing unit tests
+        run: NODE_OPTIONS=--conditions=react-server npx tsx --test tests/bunny-demo.test.ts
+      - name: TypeScript typecheck
+        run: |
+          npx prisma generate
+          npm run typecheck
+      - name: ESLint
+        run: npx eslint src/lib/lms/bunny-demo.ts src/app/learn/bunny-demo/page.tsx tests/bunny-demo.test.ts --max-warnings=0
