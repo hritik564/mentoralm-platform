@@ -47,3 +47,8 @@ jobs:
           npm run typecheck
       - name: ESLint
         run: npx eslint src/lib/lms/bunny-demo.ts src/app/learn/bunny-demo/page.tsx tests/bunny-demo.test.ts --max-warnings=0
+      - name: Production-mode build without provider credentials (no deployment)
+        env:
+          MENTORALM_ENV: local
+          NODE_ENV: production
+        run: npm run build
