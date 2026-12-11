@@ -10,6 +10,7 @@ on:
       - 'src/app/learn/bunny-demo/**'
       - 'tests/bunny-demo.test.ts'
       - 'tests/staging-private-storage.test.mjs'
+      - 'tests/bunny-staging-preflight.test.mjs'
       - 'src/lib/production/config-runtime.mjs'
       - '.github/workflows/bunny-phase1.yml'
   workflow_dispatch:
@@ -38,6 +39,8 @@ jobs:
         run: NODE_OPTIONS=--conditions=react-server npx tsx --test tests/bunny-demo.test.ts
       - name: Staging private-storage isolation tests
         run: node --test tests/staging-private-storage.test.mjs
+      - name: Full synthetic Staging security preflight
+        run: node --test tests/bunny-staging-preflight.test.mjs
       - name: TypeScript typecheck
         run: |
           npx prisma generate
