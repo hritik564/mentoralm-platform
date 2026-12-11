@@ -1,0 +1,54 @@
+name: Bunny Stream Phase 1 (isolated checks)
+
+on:
+  push:
+    branches:
+      - feature/bunny-stream-secure-playback-spike
+  pull_request:
+    paths:
+      - 'src/lib/lms/bunny-demo.ts'
+      - 'src/app/learn/bunny-demo/**'
+      - 'tests/bunny-demo.test.ts'
+      - 'tests/staging-private-storage.test.mjs'
+      - 'tests/bunny-staging-preflight.test.mjs'
+      - 'src/lib/production/config-runtime.mjs'
+      - '.github/workflows/bunny-phase1.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MENTORALM_ENV: development
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Make a runner-local public-registry copy of the lockfile
+        run: |
+          node -e 'const fs=require("node:fs");const p="package-lock.json";const x=fs.readFileSync(p,"utf8");fs.writeFileSync(p,x.replaceAll("http://package-firewall.replit.internal/npm/","https://registry.npmjs.org/").replaceAll("https://package-firewall.replit.internal/npm/","https://registry.npmjs.org/"));'
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --registry=https://registry.npmjs.org
+      - name: Bunny signing unit tests
+        run: NODE_OPTIONS=--conditions=react-server npx tsx --test tests/bunny-demo.test.ts
+      - name: Staging private-storage isolation tests
+        run: node --test tests/staging-private-storage.test.mjs
+      - name: Full synthetic Staging security preflight
+        run: node --test tests/bunny-staging-preflight.test.mjs
+      - name: TypeScript typecheck
+        run: |
+          npx prisma generate
+          npm run typecheck
+      - name: ESLint
+        run: npx eslint src/lib/lms/bunny-demo.ts src/app/learn/bunny-demo/page.tsx tests/bunny-demo.test.ts --max-warnings=0
+      - name: Production-mode build without provider credentials (no deployment)
+        env:
+          MENTORALM_ENV: local
+          NODE_ENV: production
+        run: npm run build
