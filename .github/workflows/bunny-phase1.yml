@@ -9,6 +9,8 @@ on:
       - 'src/lib/lms/bunny-demo.ts'
       - 'src/app/learn/bunny-demo/**'
       - 'tests/bunny-demo.test.ts'
+      - 'tests/staging-private-storage.test.mjs'
+      - 'src/lib/production/config-runtime.mjs'
       - '.github/workflows/bunny-phase1.yml'
   workflow_dispatch:
 
@@ -34,6 +36,8 @@ jobs:
         run: npm ci --ignore-scripts --registry=https://registry.npmjs.org
       - name: Bunny signing unit tests
         run: NODE_OPTIONS=--conditions=react-server npx tsx --test tests/bunny-demo.test.ts
+      - name: Staging private-storage isolation tests
+        run: node --test tests/staging-private-storage.test.mjs
       - name: TypeScript typecheck
         run: |
           npx prisma generate
