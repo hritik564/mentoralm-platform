@@ -233,42 +233,11 @@ export function validateEnvironment(env = process.env) {
       )
     )
       failures.push('STAGING_REPLIT_HOST');
-    const storageKeys = [
-      env.PRIVATE_STORAGE_PROVIDER,
-      env.PRIVATE_STORAGE_ENDPOINT,
-      env.PRIVATE_STORAGE_REGION,
-      env.PRIVATE_STORAGE_BUCKET,
-      env.PRIVATE_STORAGE_ACCESS_KEY_ID,
-      env.PRIVATE_STORAGE_SECRET_ACCESS_KEY,
-      env.STAGING_STORAGE_HOST,
-      env.STAGING_PRODUCTION_STORAGE_HOST,
-      env.STAGING_STORAGE_BUCKET,
-      env.STAGING_PRODUCTION_STORAGE_BUCKET,
-    ];
+    // Staging storage has an approved, branch-scoped Neon identity. This is
+    // stronger than depending on a Production storage host/bucket that may not
+    // exist yet. Explicit Production identities, if supplied, still deny collisions.
     try {
-      const endpoint = new URL(env.PRIVATE_STORAGE_ENDPOINT || '');
-      if (
-        env.PRIVATE_STORAGE_PROVIDER !== 's3-compatible' ||
-        storageKeys.some((value) => !value) ||
-        endpoint.protocol !== 'https:' ||
-        endpoint.username ||
-        endpoint.password ||
-        endpoint.search ||
-        endpoint.hash ||
-        endpoint.pathname !== '/' ||
-        endpoint.hostname !== (env.STAGING_STORAGE_HOST || '').toLowerCase() ||
-        endpoint.hostname ===
-          (env.STAGING_PRODUCTION_STORAGE_HOST || '').toLowerCase() ||
-        env.PRIVATE_STORAGE_BUCKET !== env.STAGING_STORAGE_BUCKET ||
-        env.PRIVATE_STORAGE_BUCKET === env.STAGING_PRODUCTION_STORAGE_BUCKET ||
-        !/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/i.test(
-          env.PRIVATE_STORAGE_BUCKET || '',
-        ) ||
-        !/^[a-z0-9-]{2,32}$/i.test(env.PRIVATE_STORAGE_REGION || '') ||
-        !env.PRIVATE_STORAGE_ACCESS_KEY_ID ||
-        !env.PRIVATE_STORAGE_SECRET_ACCESS_KEY
-      )
-        throw Error();
+      if (!stagingPrivateStorageIsolated(env)) throw Error();
     } catch {
       failures.push('isolated staging private object storage');
     }
@@ -469,6 +438,51 @@ export function neonDirectUrl(value, expected) {
   )
     throw new ConfigurationError(['Neon direct Singapore endpoint']);
   return u;
+}
+
+/**
+ * Staging-only, explicit identity allowlist. Neither credentials alone nor an
+ * unverified "Production storage absent" flag can grant access to arbitrary
+ * storage. Do not broaden this allowlist for Production deployments.
+ */
+export function stagingPrivateStorageIsolated(env) {
+  const approvedHost =
+    'br-quiet-sky-big831dg.storage.c-5.ap-southeast-1.aws.neon.tech';
+  const approvedBucket = 'mentoralm-stage-private-media';
+  const productionHost = env.STAGING_PRODUCTION_STORAGE_HOST || '';
+  const productionBucket = env.STAGING_PRODUCTION_STORAGE_BUCKET || '';
+  if (Boolean(productionHost) !== Boolean(productionBucket)) return false;
+  if (
+    productionHost &&
+    (!/^[a-z0-9.-]+$/i.test(productionHost) ||
+      !/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/i.test(productionBucket))
+  ) return false;
+  let endpoint;
+  try {
+    endpoint = new URL(env.PRIVATE_STORAGE_ENDPOINT || '');
+  } catch {
+    return false;
+  }
+  return (
+    env.MENTORALM_ENV === 'staging' &&
+    env.PRIVATE_STORAGE_PROVIDER === 's3-compatible' &&
+    endpoint.protocol === 'https:' &&
+    !endpoint.username &&
+    !endpoint.password &&
+    !endpoint.port &&
+    endpoint.pathname === '/' &&
+    !endpoint.search &&
+    !endpoint.hash &&
+    endpoint.hostname === approvedHost &&
+    env.STAGING_STORAGE_HOST === approvedHost &&
+    env.PRIVATE_STORAGE_REGION === 'ap-southeast-1' &&
+    env.PRIVATE_STORAGE_BUCKET === approvedBucket &&
+    env.STAGING_STORAGE_BUCKET === approvedBucket &&
+    Boolean(env.PRIVATE_STORAGE_ACCESS_KEY_ID) &&
+    Boolean(env.PRIVATE_STORAGE_SECRET_ACCESS_KEY) &&
+    (!productionHost || productionHost.toLowerCase() !== approvedHost) &&
+    (!productionBucket || productionBucket !== approvedBucket)
+  );
 }
 export function upstashConfiguration(env = process.env) {
   const u = new URL(env.UPSTASH_REDIS_REST_URL || '');
